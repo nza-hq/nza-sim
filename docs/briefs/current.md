@@ -1,6 +1,6 @@
 # Current brief
 
-**Brief 128 — Simulate v2: a room's reference (its ID in the client's schedule), carried to results by room — ACTIVE on `chris/128-room-ref`.** Brief [`active/128_room-ref.md`](active/128_room-ref.md) (Claude Chat for Chris, 1 Dec 2026; Hartpury room passports backlog item 1). Design-note extract [`../design-notes/128_room-ref.md`](../design-notes/128_room-ref.md). Plan only (`PlanRoom.ref`, `PlanRoom.source_key`), results by room joined on zone id, CSV; no schema change, no engine change.
+**Brief 128 — Simulate v2: a room's reference (its ID in the client's schedule), carried to results by room — ACTIVE on `chris/128-room-ref`.** Brief [`active/128_room-ref.md`](active/128_room-ref.md) (Claude Chat for Chris, 1 Dec 2026; Hartpury room passports backlog item 1). Design-note extract [`../design-notes/128_room-ref.md`](../design-notes/128_room-ref.md). Plan only (`PlanRoom.ref`, `PlanRoom.source_key`), results by room joined on zone id, CSV; no schema change, no engine change. P1–P2 done (fields, persistence, copy rule, duplicate asks; anchor 133.2). Stopped before P3: the Rooms step screens are the editor thread's (trigger 4). P4 waits on Chris: the run gives per-zone demand, not per-zone end use × fuel (`annual.by_zone` is never filled).
 
 **Brief 123 — Simulate v2: roof shapes (flat, mono-pitch, gable, hip; a drawn roof later) — ACTIVE.** Brief [`active/123_roof-shapes.md`](active/123_roof-shapes.md) (Linzie 17 Nov 10:03, 10:29). Editor thread P0–P3, P6, P7 on `sim2/123-roof-shapes`; engine thread P4–P5 (unheated loft, referee).
 
