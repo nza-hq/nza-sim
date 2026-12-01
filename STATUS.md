@@ -2,6 +2,16 @@
 
 > **Reconciled 2026-05-28** as part of Brief 72 Part 1. Source: `git log --oneline 9fde212..286f57c` (Brief 64 close → tip-of-main at brief landing). Sections below for Briefs 65–71 are git-grounded — every claim is anchored to one or more commit SHAs from that range. The Brief-64-and-earlier sections that follow stay as a historical snapshot (Brief 23-tagged in CLAUDE.md is now technically out of date for that tag; the canonical sources remain `git log`, `docs/briefs/active/`, `docs/briefs/archive/`).
 
+## 🔧 Brief 128: a room's reference, carried to results by room: ACTIVE 1 Dec 2026 on `chris/128-room-ref`
+
+Claude Chat for Chris, 1 Dec 2026 (Hartpury room passports, backlog item 1). Brief: `docs/briefs/active/128_room-ref.md`; design-note extract `docs/design-notes/128_room-ref.md`. Every room gets two optional words in the Plan, `ref` (the client's room ID, typed) and `source_key` (the source record's key, kept, never made up), and the results come back by room, joined on zone id, with a CSV. Plan only: no schema change (2.12), no engine change.
+
+- **P1 (landed):** brief, design-note extract, `current.md`. No code.
+- **Session start (1 Dec):** local `main` fast-forwarded 440 commits to `origin/main` @ `ab836e7`. Number 128 checked free across all branches. No branch adds `ref`/`source_key` to `PlanRoom` or a by-room view (the `byRoom`/`spaceByRoom` hits are the window-spacing helper and a cache). Frontend packages installed with `npm install --package-lock=false`: `main`'s `package-lock.json` is behind `package.json` (supabase, vitest, zod, polygon-clipping, yaml missing from it), so `npm ci` refuses; the lockfile is left as it is (out of scope, noted under Known issues).
+- **Before (main @ `ab836e7`):** anchor `node scripts/_brief93_anchor.mjs --fixture` → `"source": "fixture:validation/fixtures/bridgewater_anchor_v2.yaml"`, `"eui_kwh_per_m2": 133.2`. Full suite `npx vitest run` (frontend): 65 files, 634 passed, 4 skipped (638).
+- **Found for P4 (to escalate before P4 starts):** `results.annual.by_zone` is declared in `thermal/schema/results.ts` but no engine fills it. The workspace's run `Summary` (`sim2/run/seam.ts`) gives each zone its heating and cooling demand (kWh), floor area and balance; end use × fuel exists only for the building (`energy.end_uses`) and per system (`energy.systems`). The systems engine holds fuel per system group, not per zone, so per-zone end use × fuel would need apportioning, which the brief rules out. The zone-id join itself holds (`Summary.zones[].id` is the document zone id, which `toDocument` writes from the plan zone).
+- **Next:** P2, the fields, persistence and duplicate asks.
+
 ## 🔧 Brief 127: the results explorer (Explore tab): IN REVIEW 19 Nov 2026 on `sim2/127-results-explorer`
 
 Linzie asked on 18 Nov at 12:34 and again on 19 Nov at 00:30 to "layer lots of different data points" at room level, IES-style, and to see load shapes to check the tool is working. Brief: `docs/briefs/active/127_results-explorer.md`. Plan page: https://claude.ai/artifact/39XRDnugLYCShBYXxRfiHF.
@@ -7860,6 +7870,8 @@ All checklist items:
 - **Issue #10** [S1] HVAC plant emitted-but-muted in State 1 (contract violation per Brief 30 Principle 4). Scoped fix: Brief 30 Phase 1.1 strip.
 
 **Operational / housekeeping:**
+- **Two briefs numbered 123** in `docs/briefs/active/`: `123_roof-shapes.md` and `123_run-in-energyplus.md` (found at Brief 128's session start, 1 Dec 2026). Not resolved there; needs one renumbered.
+- **`frontend/package-lock.json` is behind `package.json`** on `main` @ `ab836e7` (`@supabase/supabase-js`, `vitest`, `zod`, `polygon-clipping`, `yaml` and their dependencies missing from it), so `npm ci` refuses. Install with `npm install --force` (Windows) or `npm install --package-lock=false` until the lockfile is regenerated in its own commit (found at Brief 128's session start).
 - Building hardcoded as `hotel_bedroom` zone type — multi-zone not yet supported.
 - **uvicorn must be restarted** after backend code changes (no `--reload` in `go.bat`).
 - Full-year hourly data requires EnergyPlus `.sql` output file on disk.
