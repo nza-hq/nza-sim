@@ -10,7 +10,7 @@ import { flowLs } from '../../thermal/engine/ventilation'
 import { lightingWm2 } from '../../thermal/engine/lighting'
 import { freshAirOf } from './toDocument'
 import { system } from '../library/library'
-import { type Plan, type PlanRoom, type SpaceType, lightingBy, ringArea, roomLuminaires } from './plan'
+import { type Plan, type PlanRoom, type SpaceType, floorsOf, lightingBy, ringArea, roomLuminaires } from './plan'
 
 export type RoomAsks = {
   area_m2: number
@@ -69,4 +69,42 @@ export function roomAsks(plan: Plan, room: PlanRoom): RoomAsks {
     else { light_w = l.watts; light_how = l.items.map((i) => `${i.count} × ${i.type.watts} W`).join(' + ') }
   }
   return { area_m2, people, fresh_l_s, fresh_why, fresh_from_space, light_w, light_wm2: light_w != null ? light_w / area_m2 : null, light_how }
+}
+
+/**
+ * Brief 128 (decision 5): one reference, or one linked record, on more than one room. Flagged, never blocking: the run
+ * still goes ahead, and a room with no reference raises nothing. Every floor is checked. One ask per repeated value,
+ * naming every room that has it. Values are compared exactly as stored (no format rule, decision 6).
+ */
+export type DuplicateAsk = {
+  field: 'ref' | 'source_key'
+  value: string
+  rooms: { id: string; name: string; floor: string }[]
+  text: string
+}
+
+export function duplicateAsks(plan: Plan): DuplicateAsk[] {
+  const floors = floorsOf(plan)
+  const many = floors.length > 1
+  const out: DuplicateAsk[] = []
+  for (const field of ['ref', 'source_key'] as const) {
+    const by = new Map<string, DuplicateAsk['rooms']>()
+    for (const f of floors) {
+      for (const r of f.rooms) {
+        const v = r[field]
+        if (typeof v !== 'string' || v === '') continue
+        const list = by.get(v) ?? []
+        list.push({ id: r.id, name: r.name, floor: f.name })
+        by.set(v, list)
+      }
+    }
+    for (const [value, rooms] of by) {
+      if (rooms.length < 2) continue
+      const named = rooms.map((r) => (many ? `${r.name} (${r.floor.toLowerCase()})` : r.name))
+      const list = named.length === 2 ? named.join(' and ') : `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}`
+      const what = field === 'ref' ? 'Reference' : 'Linked record'
+      out.push({ field, value, rooms, text: `${what} ${value} is on ${rooms.length} rooms: ${list}.` })
+    }
+  }
+  return out
 }

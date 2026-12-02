@@ -37,6 +37,20 @@ export type PlanRoom = {
   /** 19 Nov 2026 (Linzie: "the number of luminaires and the output of each one"): the room's luminaires, how many of
    * each luminaire type. Used when its space type's lighting is counted by luminaires. */
   luminaires?: Array<{ type: string; count: number }>
+  /** Brief 128: the room's ID in the client's own schedule (Hartpury: `12345-Z1-00-001`), typed by a person and shown
+   * beside its name. Stored trimmed; absent when none is given. Never made up, never checked for format, never a key
+   * here (`id` stays the plan's key). A copy of a room does not take it. */
+  ref?: string
+  /** Brief 128: the immutable key of the record this room came from (a decodED room passport's id), kept exactly as
+   * loaded and shown read-only; NZA Sim never sets or changes it. Absent when the room came from no record. A copy of
+   * a room does not take it. */
+  source_key?: string
+}
+/** Brief 128: a room's reference as typed: trimmed, and empty clears it (the key is removed, not stored as ""). Only
+ * the room on the floor being edited (`rooms`), as every room edit. */
+export function setRoomRef(plan: Plan, id: string, typed: string): Plan {
+  const ref = typed.trim()
+  return { ...plan, rooms: plan.rooms.map((r) => { if (r.id !== id) return r; const { ref: _was, ...rest } = r; return ref ? { ...rest, ref } : rest }) }
 }
 /** A zone: a group of rooms that the model treats as one air volume, with what is assigned to it. Null is unset. */
 export type PlanZone = { id: string; name: string; use: string | null; heating: string | null; cooling: string | null }

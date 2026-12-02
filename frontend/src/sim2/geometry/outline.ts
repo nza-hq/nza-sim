@@ -227,7 +227,9 @@ export function copyBlock(plan: Plan, i: number): Changed {
   const dx = Math.max(...xs) - Math.min(...bx) + 5
   const f = (p: XY): XY => [p[0] + dx, p[1]]
   let n = plan.next.room
-  const rooms = roomsOfBlock(plan, i).map((r) => ({ ...r, id: `r${n}`, name: `Room ${n++}`, ring: r.ring.map(f) }))
+  // Brief 128: a copy is a new room, so it takes neither the reference nor the linked record (two rooms with one
+  // reference are what the duplicate ask exists to catch).
+  const rooms = roomsOfBlock(plan, i).map(({ ref: _ref, source_key: _key, ...r }) => ({ ...r, id: `r${n}`, name: `Room ${n++}`, ring: r.ring.map(f) }))
   const runs = wallRuns(plan.blocks)
   const ring = b.map(f)
   const newRuns = wallRuns([...plan.blocks, ring]).filter((r) => r.block === plan.blocks.length)
