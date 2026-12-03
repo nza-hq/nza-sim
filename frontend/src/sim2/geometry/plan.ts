@@ -84,6 +84,10 @@ export type PlanSystem = {
   bypass?: boolean | null
   bypass_above_c?: number | null
   bypass_outdoor_min_c?: number | null
+  /** 3 Dec 2026 (student tower): ventilation, a heat recovery (0 to 1, MVHR only) and specific fan power (W per l/s)
+   * typed over the template's; null or absent: the template's. */
+  heat_recovery?: number | null
+  sfp?: number | null
 }
 /** Brief 114: a system's pumps as typed; each null is not stated. `default_from`: the source "Use defaults" filled them
  * from, cleared on any edit. `schedule`: a profile key, with runs 'schedule' only. */
@@ -199,6 +203,8 @@ export type FabricElement = 'wall' | 'glazing' | 'door' | 'roof' | 'floor' | 'pa
 export type FabricType = {
   id: string; element: FabricElement; name: string; construction: string | null; u: number | null
   /** Brief 118: the construction set it came from, until changed by hand. */ template?: string | null
+  /** 3 Dec 2026 (glazing only): a g-value the user typed over the construction's (0 to 1); null or absent: the construction's. */
+  g?: number | null
   /** Brief 115 (windows only): how the window opens. Null or left out: it does not open. Every figure typed; null not set. */
   opening?: WindowOpening | null
   /** Brief 115 (windows only): a trickle vent in each window's frame. Null or left out: none. */
