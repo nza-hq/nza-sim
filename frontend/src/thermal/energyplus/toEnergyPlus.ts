@@ -535,8 +535,9 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
         for (let h = 0; h < H; h++) oaRun[h] += q * v.running[h]
         continue
       }
-      // Weather-driven air: an extract fan's air is in the room's air above (its make-up air through the openings).
-      if (v.kind === 'mev' && airOf(zi)) continue
+      // Weather-driven air: an extract fan's air is in the room's air above (its make-up air through the openings),
+      // except in a room with no outside paths, where the run keeps the fan's own air (3 Dec 2026: an inner WC had none).
+      if (v.kind === 'mev' && airOf(zi) && ours.zones[zi].air!.extract_in_balance !== false) continue
       const vn = epName(`${zn}_${v.id}`)
       put('Schedule:File', vn, cols.add(vn, v.running))
       put('ZoneVentilation:DesignFlowRate', vn, {

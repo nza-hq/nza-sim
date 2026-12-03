@@ -279,6 +279,23 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
   const ceilings: { room: number; loft: number; surface_id: string; h: number }[] = []
   /** Conditioned zones that touch (an inside surface between them), for 'iso13790_zones'. */
   const links: [number, number][] = []
+  // Permanent vents (trickle vents, louvres) on any outside surface, a window's frame included (3 Dec 2026: the
+  // vents on windows were skipped, so a trickle vent changed nothing in this estimate).
+  const addVents = (s: (typeof doc.surfaces)[number], path: string) => {
+    const T = Z[zIndex.get(s.zone_a)!]
+    s.openings.forEach((o, j) => {
+        if (o.kind !== 'permanent_vent' || !(o.area_m2 > 0)) return
+        const p = `${path}.openings[${j}]`
+        if (o.cd == null) throw new ModelError('required', `${p}.cd`)
+        let mode = o.flow_mode
+        if (mode == null) {
+          if (!weatherAir) throw new ModelError('required', `${p}.flow_mode`)
+          mode = 'single_sided'; nullFlowMode = true
+        }
+        const v: Vent = { surface_id: s.id, area_m2: o.area_m2, cd: o.cd, flow_mode: mode as Vent['flow_mode'] }
+        T.vents += wrap(() => ventCoefficient(v, doc.building.site.exposure, p))
+    })
+  }
   const seen = new Set<string>()
   doc.zones.forEach((zone, zi) => {
     for (const id of zone.surfaces) {
@@ -359,6 +376,7 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
         // The schema's window_count is across the facade on each storey: the surface has that many on each of its zone's storeys.
         T.glazingCounts.push(s.window_count != null && s.window_count > 0 ? s.window_count * doc.zones[za].storeys : null)
         T.glazingGroups.push(`${s.facade ?? ''}|${s.azimuth_deg ?? ''}|${s.tilt_deg}`)
+        addVents(s, path)
         continue
       }
       const outside = (s.kind === 'wall' || s.kind === 'roof' || s.kind === 'floor') && s.zone_b === 'outside'
@@ -385,18 +403,7 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
         } else T.gainLines.push({ term: 'opaque_solar_absorbed', surface_id: s.id, wh: zeros() })
         if (e.f_sky > 0) T.gainLines.push({ term: 'sky_longwave', surface_id: s.id, wh: W.hours.map((n) => -rse * ua * e.f_sky * e.h_re * K.delta_theta_sky_k * n) })
       }
-      s.openings.forEach((o, j) => {
-        if (o.kind !== 'permanent_vent' || !(o.area_m2 > 0)) return
-        const p = `${path}.openings[${j}]`
-        if (o.cd == null) throw new ModelError('required', `${p}.cd`)
-        let mode = o.flow_mode
-        if (mode == null) {
-          if (!weatherAir) throw new ModelError('required', `${p}.flow_mode`)
-          mode = 'single_sided'; nullFlowMode = true
-        }
-        const v: Vent = { surface_id: s.id, area_m2: o.area_m2, cd: o.cd, flow_mode: mode as Vent['flow_mode'] }
-        T.vents += wrap(() => ventCoefficient(v, doc.building.site.exposure, p))
-      })
+      addVents(s, path)
     }
   })
   if (nullFlowMode) notes.push('Vents with no flow mode (weather-driven air) are taken as single-sided here.')

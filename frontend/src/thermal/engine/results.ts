@@ -52,7 +52,9 @@ export interface ZoneResults {
    * how far the windows were open (0 to 1 of their widest, the hour's mean); and the hours any window was open.
    */
   /** Brief 115: weather-driven air. `leakage` 'q50_over_20': a room with no outside wall keeps today's leakage (review F4). */
-  air?: { inflow_kg_per_h: Float64Array; window_open_fraction: Float64Array; hours_windows_open: number; leakage: 'weather' | 'q50_over_20' }
+  air?: { inflow_kg_per_h: Float64Array; window_open_fraction: Float64Array; hours_windows_open: number; leakage: 'weather' | 'q50_over_20'
+    /** True where an extract fan's air is in the room's pressure balance (in inflow_kg_per_h); false for a room with no outside paths, whose fan keeps its own conductance (review F4). */
+    extract_in_balance?: boolean }
   hourly: {
     theta_air_c: Float64Array
     theta_operative_c: Float64Array

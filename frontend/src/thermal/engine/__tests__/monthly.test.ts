@@ -110,3 +110,15 @@ describe('monthly estimate (Brief 122 P1)', () => {
     for (const z of int.zones) expect(closes(z)).toBeLessThan(1e-6)
   })
 })
+
+describe('monthly estimate: vents on windows (3 Dec 2026)', () => {
+  it('a trickle vent in a window frame counts, as one on a wall does', () => {
+    const { doc, lib } = box({ glazing: true, dark: false })
+    const g = doc.surfaces.find((s: any) => s.kind === 'glazing')
+    g.openings = [{ kind: 'permanent_vent', area_m2: 0.01, cd: 0.6, flow_mode: 'single_sided' }]
+    const z = runMonthly(doc, W, lib, OPTS).zones[0]!
+    const vents = z.breakdown.filter((l) => l.term === 'permanent_vents').reduce((s, l) => s + l.kwh, 0)
+    expect(vents).toBeLessThan(0)
+    expect(closes(z)).toBeLessThan(1e-6)
+  })
+})

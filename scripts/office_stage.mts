@@ -5,7 +5,7 @@
  *
  * Run from frontend/:
  *   npx vite-node ../scripts/office_stage.mts <plan.json> <weather.epw> <out.json> <level> [heat °C] [mutations,comma] [ep|noep]
- * Plan mutations (before the document is built): air_today, air_weather, q50=<n>, tb=<n>, room_heights (per-wing heights).
+ * Plan mutations (before the document is built): air_today, air_weather, q50=<n>, tb=<n>, trickle=<mm²>.
  * Document mutations (after the level is applied): cool=<°C> (every heated zone also cooled), no_windows (opening
  * windows removed), free (no heating or cooling anywhere: free running), heat_always=<°C>, no_gains.
  */
@@ -34,11 +34,16 @@ if (val('air_today') != null) plan = { ...plan, building: { ...plan.building!, a
 if (val('air_weather') != null) plan = { ...plan, building: { ...plan.building!, air_method: 'weather_driven' } }
 if (val('q50') != null) plan = { ...plan, building: { ...plan.building!, q50: Number(val('q50')) } }
 if (val('tb') != null) plan = { ...plan, building: { ...plan.building!, tb_multiplier: Number(val('tb')) } }
+// trickle=<mm²>: every opening window type without a trickle vent gets one (winter fresh air for the free-running core).
+if (val('trickle') != null) plan = { ...plan, fabric_types: plan.fabric_types.map((f) => (f.element === 'glazing' && !f.trickle ? { ...f, trickle: { area_mm2: Number(val('trickle')), cd: 0.6, flow_mode: 'single_sided' as const } } : f)) }
 const built = buildDocument(plan)
 if (!built.ok) throw new Error(JSON.stringify(built.issues.slice(0, 10), null, 1))
 let doc = levelDocument(ModelDocument.parse(built.doc), level, level === 'fabric' ? heatC : null)
 if (val('cool') != null) for (const z of doc.zones) if (z.conditioning !== 'unconditioned') z.setpoints.cool_c = Number(val('cool'))
 if (val('heat_always') != null) for (const z of doc.zones) if (z.conditioning !== 'unconditioned') Object.assign(z.setpoints, { heat_c: Number(val('heat_always')), setback_c: null, hours_ref: null, heat_ref: null })
+// win_any_hour: opening windows may open at any hour (night cooling); win_open=<0..1>: how far they open.
+if (val('win_any_hour') != null) for (const c of doc.controls) if (c.target.kind === 'window') (c as { hours_ref: unknown }).hours_ref = null
+if (val('win_open') != null) for (const c of doc.controls) if (c.target.kind === 'window') (c as { open_fraction?: number }).open_fraction = Number(val('win_open'))
 if (val('no_windows') != null) { for (const s of doc.surfaces) s.openings = s.openings.filter((o) => o.kind !== 'operable'); doc.controls = doc.controls.filter((c) => c.target.kind !== 'window') }
 if (val('free') != null) for (const z of doc.zones) if (z.conditioning !== 'unconditioned') Object.assign(z.setpoints, { heat_c: null, cool_c: null, setback_c: null, hours_ref: null, heat_ref: null, cool_ref: null })
 if (val('no_finishes') != null) for (const s of doc.surfaces) { (s as { inside_finish?: unknown }).inside_finish = null; (s as { inside_finish_b?: unknown }).inside_finish_b = null }
