@@ -22,7 +22,7 @@ import type { ModelDocument } from '../schema/model'
 import type { ConstructionBody, Element, Layer } from './elements'
 import { ElementError, innerElement, opaqueElement, windowElement } from './elements'
 import { AirError, infiltration, ventCoefficient, type Vent } from './air'
-import { BridgingError, computeBridging } from './bridging'
+import { BridgingError, computeBridging, exposedOutline } from './bridging'
 import { ENGINE_CONSTANTS as K, heatFlowDirection } from './constants'
 import { GainsError, zoneGains } from './gains'
 import { GlazingError, simpleGlazingAngular, simpleGlazingOptics } from './glazing'
@@ -262,11 +262,11 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
   interface ZB {
     lossLines: { term: BreakdownLine['term']; surface_id: string | null; profile_id?: string; h: number; ground: boolean }[]
     gainLines: { term: BreakdownLine['term']; surface_id: string | null; profile_id?: string; wh: number[] }[]
-    cm: number; envelopeArea: number; glazingAreas: number[]; glazingGroups: string[]; hasRoof: boolean; hasGround: boolean; sharedSlabs: number
+    cm: number; envelopeArea: number; glazingAreas: number[]; glazingGroups: string[]; hasRoof: boolean; hasGround: boolean; sharedSlabs: number; slabAbove: boolean; slabBelow: boolean; glazingCounts: (number | null)[]
     vents: number; inside: { area: number; alpha: number | null; window: { t: number; a: number; n: number } | null; floor: boolean }[]
     tr: number[]; beam: number[]; paneIn: number[]
   }
-  const Z: ZB[] = doc.zones.map(() => ({ lossLines: [], gainLines: [], cm: 0, envelopeArea: 0, glazingAreas: [], glazingGroups: [], hasRoof: false, hasGround: false, sharedSlabs: 0, vents: 0, inside: [], tr: zeros(), beam: zeros(), paneIn: zeros() }))
+  const Z: ZB[] = doc.zones.map(() => ({ lossLines: [], gainLines: [], cm: 0, envelopeArea: 0, glazingAreas: [], glazingGroups: [], hasRoof: false, hasGround: false, sharedSlabs: 0, slabAbove: false, slabBelow: false, glazingCounts: [], vents: 0, inside: [], tr: zeros(), beam: zeros(), paneIn: zeros() }))
   let nullFlowMode = false
   const ceilings: { room: number; loft: number; surface_id: string; h: number }[] = []
   const seen = new Set<string>()
@@ -297,7 +297,11 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
           const room = ua ? zb : za, loft = ua ? za : zb
           Z[room].envelopeArea += s.area_m2
           ceilings.push({ room, loft, surface_id: s.id, h: e.u_w_per_m2k * s.area_m2 })
-        } else if ((s.kind === 'floor' || s.kind === 'ceiling') && zb !== za) { Z[za].sharedSlabs++; Z[zb].sharedSlabs++ }
+        } else if ((s.kind === 'floor' || s.kind === 'ceiling') && zb !== za) {
+          // A level counts once (as the hourly run, model.ts).
+          if (s.kind === 'ceiling') { Z[za].slabAbove = true; Z[zb].slabBelow = true } else { Z[za].slabBelow = true; Z[zb].slabAbove = true }
+          for (const q of [za, zb]) Z[q].sharedSlabs = +Z[q].slabAbove + +Z[q].slabBelow
+        }
         continue
       }
       const T = Z[za]
@@ -340,6 +344,8 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
         }
         T.inside.push({ area: s.area_m2, alpha: null, window: win, floor: false })
         T.glazingAreas.push(s.area_m2)
+        // The schema's window_count is across the facade on each storey: the surface has that many on each of its zone's storeys.
+        T.glazingCounts.push(s.window_count != null && s.window_count > 0 ? s.window_count * doc.zones[za].storeys : null)
         T.glazingGroups.push(`${s.facade ?? ''}|${s.azimuth_deg ?? ''}|${s.tilt_deg}`)
         continue
       }
@@ -390,19 +396,21 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
   if (options.internal_gains === 'profiles') gains = wrap(() => zoneGains(doc, weather.hours))
 
   const P = MONTHLY_CONSTANTS
+  const exposed = exposedOutline(doc.zones)
   const pre = doc.zones.map((zone, zi) => {
     const T = Z[zi], path = `zones[${zi}]`
     const volume = zone.area_m2 * zone.height_m
     const inf = wrap(() => infiltration({ q50: zone.infiltration_q50, ach: zone.infiltration_ach, envelope_area_m2: T.envelopeArea, volume_m3: volume, path }))
     const areaUA = T.lossLines.reduce((s, l) => s + l.h, 0)
     const windowPerimeter = T.glazingGroups.reduce((s, g, j) => {
-      const A = facadeArea.get(g)!, a = T.glazingAreas[j]
+      const A = facadeArea.get(g)!, a = T.glazingAreas[j], n = T.glazingCounts[j]
+      if (n != null && a > 0) return s + 4 * Math.sqrt(n * a)  // as the hourly run (model.ts)
       return s + (A > 0 && a > 0 ? 4 * Math.sqrt(A) * (a / A) : 0)
     }, 0)
     const br = wrap(() => computeBridging({
       tb: doc.building.thermal_bridging, polygon: zone.polygon, storeys: zone.storeys, storey_height_m: zone.height_m,
       glazing_areas_m2: T.glazingAreas, area_ua_w_per_k: areaUA,
-      zone_share: { has_roof: T.hasRoof, has_ground: T.hasGround, shared_slabs: T.sharedSlabs, window_perimeter_m: windowPerimeter },
+      zone_share: { has_roof: T.hasRoof, has_ground: T.hasGround, shared_slabs: T.sharedSlabs, window_perimeter_m: windowPerimeter, ...(exposed[zi] ? { exposed: exposed[zi]! } : {}) },
     }))
     return { volume, inf, areaUA, br }
   })
