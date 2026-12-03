@@ -176,6 +176,7 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
   const airOf = (zi: number) => (weatherAir && ours.zones[zi].air?.leakage === 'weather' ? ours.zones[zi].air! : null)
   if (weatherAir && ours.zones.some((z) => !z.air)) throw new EnergyPlusInputError('the hourly run has no weather-driven air for every room (run it again)', 'building.air.method')
   const shaded: string[] = []
+  const blindControls = new Map<string, { zone: string; mat: string; setpoint: number; windows: string[] }>()
   const ep: Record<string, Record<string, Obj>> = {}
   const put = (type: string, name: string, o: Obj) => { (ep[type] ??= {})[name] = o }
   const cols = new Columns(H)
@@ -424,6 +425,22 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
           const gn = epName(g.id)
           put('FenestrationSurface:Detailed', gn, { surface_type: 'Window', construction_name: glazing(gu, gg), building_surface_name: sname, multiplier: 1, ...windowVertices(rect(o, f, x, m, wg, hw)) })
           if (wf > 0) put('FenestrationSurface:Detailed', `${gn}_frame`, { surface_type: 'Window', construction_name: glazing(gu, 0.0001), building_surface_name: sname, multiplier: 1, ...windowVertices(rect(o, f, x + wg, m, wf, hw)) })
+          // 3 Dec 2026: a blind people close (blinds.ts) as EnergyPlus's InteriorShade, closed when the sun on the
+          // window is above the stated W/m² (OnIfHighSolarOnWindow). The frame strip takes none.
+          if (g.blind) {
+            const b = g.blind
+            const mat = epName(`Blind t${b.solar_transmittance} r${b.solar_reflectance}`)
+            put('WindowMaterial:Shade', mat, {
+              solar_transmittance: b.solar_transmittance, solar_reflectance: b.solar_reflectance,
+              visible_transmittance: b.solar_transmittance, visible_reflectance: b.solar_reflectance,
+              infrared_hemispherical_emissivity: 0.9, infrared_transmittance: 0, thickness: 0.001, conductivity: 0.1,
+            })
+            const key = `${zn}|${mat}|${b.closes_above_w_per_m2}`
+            const c = blindControls.get(key) ?? { zone: zn, mat, setpoint: b.closes_above_w_per_m2, windows: [] as string[] }
+            c.windows.push(gn)
+            blindControls.set(key, c)
+            note('Blinds: each closes as EnergyPlus\'s interior shade (WindowShadingControl, OnIfHighSolarOnWindow at the stated W/m²); EnergyPlus also works the blind\'s own temperature and the air behind it, which the run does not.')
+          }
           if (g.shading?.overhang?.depth_m || g.shading?.fins?.left_depth_m || g.shading?.fins?.right_depth_m) {
             shaded.push(g.id)
           }
@@ -623,6 +640,17 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
   const vars = ['Zone Ideal Loads Supply Air Sensible Heating Energy', 'Zone Ideal Loads Supply Air Sensible Cooling Energy', 'Zone Mean Air Temperature', 'Zone Operative Temperature']
   vars.forEach((v, i) => put('Output:Variable', `Output:Variable ${i + 1}`, { key_value: '*', variable_name: v, reporting_frequency: 'Hourly' }))
 
+  // One shading control per room and blind, numbered within the room (EnergyPlus takes several per zone in sequence).
+  const seq = new Map<string, number>()
+  for (const c of blindControls.values()) {
+    const n = (seq.get(c.zone) ?? 0) + 1
+    seq.set(c.zone, n)
+    put('WindowShadingControl', epName(`${c.zone} blinds ${n}`), {
+      zone_name: c.zone, shading_control_sequence_number: n, shading_type: 'InteriorShade', shading_device_material_name: c.mat,
+      shading_control_type: 'OnIfHighSolarOnWindow', setpoint: c.setpoint, shading_control_is_scheduled: 'No', glare_control_is_active: 'No',
+      multiple_surface_control_type: 'Sequential', fenestration_surfaces: c.windows.map((w) => ({ fenestration_surface_name: w })),
+    })
+  }
   if (shaded.length) notes.unshift(`Overhangs and fins are not carried (EnergyPlus needs each window's real size and position, which the model does not hold yet), so ${shaded.length === 1 ? 'one window has' : `${shaded.length} windows have`} more sun in EnergyPlus than in NZA Sim: ${shaded.join(', ')}.`)
   return { epjson: ep, schedules_csv: cols.csv(), zones, notes }
 }

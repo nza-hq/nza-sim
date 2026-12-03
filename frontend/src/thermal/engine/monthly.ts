@@ -29,6 +29,7 @@ import { GlazingError, simpleGlazingAngular, simpleGlazingOptics } from './glazi
 import { finishLayers, groundTemperature, ModelError, surfaceLayers, zoneSetpointHours } from './model'
 import type { BreakdownLine } from './results'
 import { shadingFactor } from './shading'
+import { BlindError, blindClosed, blindOptics, checkBlind, type Blind } from './blinds'
 import { solarOnSurface, type SolarOptions } from './solar'
 import type { SurfaceIrradiance, Weather } from './types'
 
@@ -135,8 +136,8 @@ function sunOn(weather: Weather, W: MonthlyWeather, solar: SolarOptions, az: num
   return s
 }
 
-function opticsOn(weather: Weather, W: MonthlyWeather, sun: MonthlySun, az: number, tilt: number, u: number, g: number, path: string): MonthlyOptics {
-  const k = `${az}|${tilt}|${u}|${g}`
+function opticsOn(weather: Weather, W: MonthlyWeather, sun: MonthlySun, az: number, tilt: number, u: number, g: number, path: string, blind: Blind | null = null, sf = 1): MonthlyOptics {
+  const k = `${az}|${tilt}|${u}|${g}|${blind ? JSON.stringify(blind) + '|' + sf : ''}`
   let o = W.optics.get(k)
   if (o) return o
   const op = simpleGlazingOptics(u, g, path), ang = simpleGlazingAngular(u, g, op, path)
@@ -148,7 +149,10 @@ function opticsOn(weather: Weather, W: MonthlyWeather, sun: MonthlySun, az: numb
     const dif = irr.diffuse[h] + irr.reflected[h]
     let tb = 0, ab = 0
     if (irr.direct[h] > 0) { const p = ang.at(irr.cos_incidence[h]); tb = irr.direct[h] * p.t; ab = irr.direct[h] * (1 - p.t - p.r) }
-    o.t[m] += tb + dif * ang.t_dif; o.beam[m] += tb; o.a[m] += ab + dif * ang.a_dif
+    const t = tb + dif * ang.t_dif
+    // A blind closed this hour (blinds.ts, as the hourly run): part back out, part into the glass, no beam on the floor.
+    if (blind && blindClosed(blind, irr.total[h] * sf)) { const bo = blindOptics(blind, ang); o.t[m] += t * (1 - bo.out - bo.glass); o.a[m] += ab + dif * ang.a_dif + t * bo.glass; continue }
+    o.t[m] += t; o.beam[m] += tb; o.a[m] += ab + dif * ang.a_dif
   }
   W.optics.set(k, o)
   return o
@@ -345,6 +349,7 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
         const hasShading = !!(s.shading?.overhang?.depth_m || s.shading?.fins?.left_depth_m || s.shading?.fins?.right_depth_m)
         if (hasShading && s.facade == null) throw new ModelError('shading needs the facade label', `${path}.facade`)
         const sf = s.facade ? shadingFactor(s.facade, s.shading) : 1
+        if (s.blind) { try { checkBlind(s.blind, `${path}.blind`) } catch (e) { if (e instanceof BlindError) throw new ModelError(e.message.slice(e.path.length + 2), e.path); throw e } }
         const optical = options.glazing_solar === 'optical'
         const e: Element = wrap(() => windowElement({ id: s.id, area_m2: s.area_m2, tilt_deg: s.tilt_deg, u, emissivity: s.thermal_emissivity, path, optics: optical ? { interior_transmitted: 0, interior_absorbed: 0 } : null }))
         T.lossLines.push({ term: 'conduction', surface_id: s.id, h: u * s.area_m2, ground: false })
@@ -360,13 +365,14 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
           const r = 2 / e.g[0], n = (rse + r / 2) * u
           win = { t: (1 - ff) * ang.t_dif, a: (1 - ff) * ang.a_dif + ff, n }
           if (sun) {
-            const o = wrap(() => opticsOn(weather, W, sun, s.azimuth_deg ?? 0, s.tilt_deg, u, g, path))
+            const o = wrap(() => opticsOn(weather, W, sun, s.azimuth_deg ?? 0, s.tilt_deg, u, g, path, s.blind ?? null, sf))
             const tr = o.t.map((x) => x * share * s.area_m2)
             T.gainLines.push({ term: 'solar_transmitted', surface_id: s.id, wh: tr })
             T.gainLines.push({ term: 'glazing_solar_absorbed', surface_id: s.id, wh: o.a.map((x) => x * share * s.area_m2 * n) })
             for (let m = 0; m < 12; m++) { T.tr[m] += tr[m]; T.beam[m] += o.beam[m] * share * s.area_m2 }
           }
         } else if (sun) {
+          if (s.blind) throw new ModelError("a blind needs the optical window model (glazing_solar 'optical')", `${path}.blind`)
           const tr = sun.total.map((x) => x * g * K.glazing_angle_factor * share * s.area_m2)
           T.gainLines.push({ term: 'solar_transmitted', surface_id: s.id, wh: tr })
           for (let m = 0; m < 12; m++) T.tr[m] += tr[m]

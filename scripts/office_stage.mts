@@ -34,6 +34,9 @@ if (val('air_today') != null) plan = { ...plan, building: { ...plan.building!, a
 if (val('air_weather') != null) plan = { ...plan, building: { ...plan.building!, air_method: 'weather_driven' } }
 if (val('q50') != null) plan = { ...plan, building: { ...plan.building!, q50: Number(val('q50')) } }
 if (val('tb') != null) plan = { ...plan, building: { ...plan.building!, tb_multiplier: Number(val('tb')) } }
+// blinds=<W/m²>: every window type gets a light roller blind (solar transmittance 0.1, reflectance 0.5), closed above
+// that sun on the window.
+if (val('blinds') != null) plan = { ...plan, fabric_types: plan.fabric_types.map((f) => (f.element === 'glazing' ? { ...f, blind: { solar_transmittance: 0.1, solar_reflectance: 0.5, closes_above_w_per_m2: Number(val('blinds')) } } : f)) }
 // trickle=<mm²>: every opening window type without a trickle vent gets one (winter fresh air for the free-running core).
 if (val('trickle') != null) plan = { ...plan, fabric_types: plan.fabric_types.map((f) => (f.element === 'glazing' && !f.trickle ? { ...f, trickle: { area_mm2: Number(val('trickle')), cd: 0.6, flow_mode: 'single_sided' as const } } : f)) }
 const built = buildDocument(plan)

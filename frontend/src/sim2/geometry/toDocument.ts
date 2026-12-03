@@ -248,6 +248,16 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
   // A fabric type's construction: its library key, or `unassigned:<element>` while none is chosen (a type other than
   // the element's first adds its id, so the types stay apart); a U-value the user typed rides on it as an override.
   const typeOf = new Map(plan.fabric_types.map((t) => [t.id, t]))
+  const blindNoted = new Set<string>()
+  const blindOf = (typeId: string | null | undefined) => {
+    const b = typeId ? typeOf.get(typeId)?.blind : null
+    if (!b) return {}
+    if (b.solar_transmittance == null || b.solar_reflectance == null || b.closes_above_w_per_m2 == null) {
+      if (!blindNoted.has(typeId!)) { blindNoted.add(typeId!); notes.push(`${typeOf.get(typeId!)!.name}: give the blind's solar transmittance, reflectance and the sun it closes above (Fabric, Windows); until then it is left out`) }
+      return {}
+    }
+    return { blind: { position: 'interior' as const, solar_transmittance: b.solar_transmittance, solar_reflectance: b.solar_reflectance, closes_above_w_per_m2: b.closes_above_w_per_m2 } }
+  }
   const UNSET: Record<FabricElement, string> = { wall: 'external_wall', glazing: 'glazing', door: 'external_door', roof: 'roof', floor: 'ground_floor', partition: 'internal_wall', intermediate: 'interior_floor' }
   const constructionOf = (type: string) => {
     const t = typeOf.get(type)
@@ -404,6 +414,8 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
         // Same mapping as today's tool (building.shading_overhang → overhang, offset 0); one depth per glazing surface,
         // so it is written only when every window on it has the same depth.
         ...(shade(wins)),
+        // 3 Dec 2026: the window type's blind (closed above a stated sun on the window), every figure typed.
+        ...blindOf(w.glazing),
       }, 'glazing'))
     }
   }

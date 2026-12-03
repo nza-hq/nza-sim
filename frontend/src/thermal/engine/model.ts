@@ -17,6 +17,7 @@ import { ElementError, innerElement, layerFaceNode, opaqueElement, windowElement
 import { runNetwork } from './network'
 import type { BreakdownLine, ModelResults, PlantResults, ZoneResults } from './results'
 import { shadingFactor } from './shading'
+import { BlindError, blindClosed, blindOptics, checkBlind } from './blinds'
 import { solarOnSurface, type SolarOptions } from './solar'
 import { simpleGlazingAngular, simpleGlazingOptics } from './glazing'
 import type { Weather } from './types'
@@ -256,6 +257,9 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
         const hasShading = !!(s.shading?.overhang?.depth_m || s.shading?.fins?.left_depth_m || s.shading?.fins?.right_depth_m)
         if (hasShading && facade == null) throw new ModelError('shading needs the facade label', `${path}.facade`)
         const sf = facade ? shadingFactor(facade, s.shading) : 1
+        const blind = s.blind ?? null
+        let blindHours = 0
+        if (blind) { try { checkBlind(blind, `${path}.blind`) } catch (e) { if (e instanceof BlindError) throw new ModelError(e.message.slice(e.path.length + 2), e.path); throw e } }
         const optical = options.glazing_solar === 'optical'
         if (options.glazing_solar != null && options.glazing_solar !== 'g_value' && !optical) throw new ModelError("'g_value' or 'optical'", 'options.glazing_solar')
         const op = optical ? simpleGlazingOptics(u, g, path) : null
@@ -289,20 +293,27 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
             opticalCache.set(ok, o)
           }
           const share = (1 - ff) * sf
+          // A blind people close (blinds.ts): in an hour it is closed, part of the sun through the glass goes back out
+          // and part into the glass; the rest stays in the room as diffuse (no beam on the floor).
+          const bo = blind ? blindOptics(blind, ang) : null
           for (let h = 0; h < H; h++) {
-            w[h] = o.t[h] * share * s.area_m2
+            const closed = blind != null && blindClosed(blind, sun.total[h] * sf)
+            const through = o.t[h] * share
+            w[h] = through * s.area_m2 * (closed ? 1 - bo!.out - bo!.glass : 1)
             Z.solarTransmitted[h] += w[h]
-            if (sp?.beam_on_floor) Z.solarBeam[h] += o.beam[h] * share * s.area_m2
+            if (sp?.beam_on_floor && !closed) Z.solarBeam[h] += o.beam[h] * share * s.area_m2
             // Absorbed in the pane, per m² of window: the glass share of the opening only (the frame takes no solar here).
-            a[h] = o.a[h] * share
+            a[h] = o.a[h] * share + (closed ? through * bo!.glass : 0)
+            if (closed && sun.total[h] > 0) blindHours++
           }
         } else if (sun) {
+          if (blind) throw new ModelError("a blind needs the optical window model (glazing_solar 'optical')", `${path}.blind`)
           const f = g * fw * (1 - ff) * sf * s.area_m2
           for (let h = 0; h < H; h++) { w[h] = sun.total[h] * f; Z.solarTransmitted[h] += w[h] }
           if (sp?.beam_on_floor) for (let h = 0; h < H; h++) Z.solarBeam[h] += Math.min(sun.direct[h] * f, w[h])
         }
         Z.transmittedBySurface.push({ id: s.id, w })
-        Z.glazingInfo.push({ surface_id: s.id, g_value: g, frame_fraction: ff, shading_factor: sf })
+        Z.glazingInfo.push({ surface_id: s.id, g_value: g, frame_fraction: ff, shading_factor: sf, ...(blind ? { blind_closed_hours: blindHours } : {}) })
         Z.glazingAreas.push(s.area_m2)
         // The schema's window_count is across the facade on each storey: the surface has that many on each of its zone's storeys.
         Z.glazingCounts.push(s.window_count != null && s.window_count > 0 ? s.window_count * doc.zones[za].storeys : null)

@@ -255,6 +255,12 @@ export const Surface = z
     window_count: z.number().int().nonnegative().optional(),
     /** Glazing only. */
     shading: Shading.optional(),
+    /** Glazing only (3 Dec 2026): a blind people close on the window's inside face, closed when the sun on the window
+     * is above closes_above_w_per_m2 (thermal/engine/blinds.ts). Null or left out: none. */
+    blind: z.object({
+      position: z.literal('interior'), solar_transmittance: finite.min(0).max(1), solar_reflectance: finite.min(0).max(1),
+      closes_above_w_per_m2: nonNeg,
+    }).strict().nullable().optional(),
     /** Walls carry the vents and openings in them. */
     openings: z.array(Opening),
     /**

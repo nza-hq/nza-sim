@@ -41,7 +41,7 @@ export interface ZoneResults {
   conductances: {
     /** H = U·A per element, W/K, with U the stated (ISO 6946) U the element carries. */
     elements: { surface_id: string; kind: string; area_m2: number; u_w_per_m2k: number; h_w_per_k: number }[]
-    glazing: { surface_id: string; g_value: number; frame_fraction: number; shading_factor: number }[]
+    glazing: { surface_id: string; g_value: number; frame_fraction: number; shading_factor: number; /** Hours the window's blind was closed (3 Dec 2026). */ blind_closed_hours?: number }[]
     infiltration: Infiltration
     /** Each vent's flow per unit wind speed, m³/s per m/s; H = ρc · Σ coefficient · v each hour. */
     vents: { surface_id: string; area_m2: number; cd: number; flow_mode: string; m3s_per_ms: number }[]

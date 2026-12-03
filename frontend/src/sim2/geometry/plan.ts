@@ -202,7 +202,12 @@ export type FabricType = {
   opening?: WindowOpening | null
   /** Brief 115 (windows only): a trickle vent in each window's frame. Null or left out: none. */
   trickle?: TrickleVent | null
+  /** 3 Dec 2026 (windows only): a blind people close on the inside, closed when the sun on the window is above
+   * closes_above_w_per_m2. Null or left out: none. Every figure typed; null not set. */
+  blind?: WindowBlind | null
 }
+/** An interior blind or curtain (thermal/engine/blinds.ts). Typical roller blind: transmittance 0.1, reflectance 0.5. */
+export type WindowBlind = { solar_transmittance: number | null; solar_reflectance: number | null; closes_above_w_per_m2: number | null }
 export const WINDOW_STYLES = [
   { key: 'side_hung', name: 'Side-hung', angle: true },
   { key: 'top_hung', name: 'Top-hung', angle: true },

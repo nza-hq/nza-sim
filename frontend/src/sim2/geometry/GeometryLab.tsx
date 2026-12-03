@@ -43,7 +43,7 @@ import { FinishInfo, FinishRows } from './Finishes'
 import { carpetIn } from './toDocument'
 import { FRESH_AIR_BASES, LIGHTING_BY, type LightingBy, type LuminaireType, lightingBy, roomLuminaires, roomHeight, floorHeights } from './plan'
 import { roomAsks, roomPeople } from './asks'
-import { ALWAYS, newPlan, AIR_TERRAINS, WINDOW_STYLES, type WindowOpening, type WindowRule, type WindowStyle, type TrickleVent, type BuildingInputs, type DhwInputs, EMITTER_KINDS, type EmitterKind, type EmitterType, isWet, coolingKind, noDhw, FABRIC_ELEMENTS, type FabricElement, noBuildingInputs, type FabricType, type OtherLoadInput, type OwnProfile, type ProfileType, type ProjectInfo, removeFloor, FLOOR_NAMES, isTemperature, tempRange, newOwnProfile, type Plan, type PlanControl, type PlanPumps, CONTROLLERS, MONTHS, monthsText, noPumps, type PlanSystem, SERVICES, type Service, type SpaceType, type Span, USES, type XY, floorsOf, onFloor, allWindows, along, blankZone, compass16, dist, emptyPlan, floorArea, ringArea, profileOf, profilesOfKind, upgradePlan, wallRuns } from './plan'
+import { ALWAYS, newPlan, AIR_TERRAINS, WINDOW_STYLES, type WindowOpening, type WindowRule, type WindowStyle, type TrickleVent, type WindowBlind, type BuildingInputs, type DhwInputs, EMITTER_KINDS, type EmitterKind, type EmitterType, isWet, coolingKind, noDhw, FABRIC_ELEMENTS, type FabricElement, noBuildingInputs, type FabricType, type OtherLoadInput, type OwnProfile, type ProfileType, type ProjectInfo, removeFloor, FLOOR_NAMES, isTemperature, tempRange, newOwnProfile, type Plan, type PlanControl, type PlanPumps, CONTROLLERS, MONTHS, monthsText, noPumps, type PlanSystem, SERVICES, type Service, type SpaceType, type Span, USES, type XY, floorsOf, onFloor, allWindows, along, blankZone, compass16, dist, emptyPlan, floorArea, ringArea, profileOf, profilesOfKind, upgradePlan, wallRuns } from './plan'
 import { ApplyBarTarget, ChooseList, GivePanel, type Item, type Kind, type NavSection, Sw, type Swatch } from './ApplyPanels'
 import Icon, { type IconName } from '../icons/Icon'
 import { LIBRARY, construction, constructionsFor, system, systemsFor } from '../library/library'
@@ -1882,6 +1882,18 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
               )}
               <p className="gl-hint">The maker's equivalent area for one vent (2,500 to 5,000 mm² is common). Always open. {wd ? 'Placed at the window head; the room\'s pressure decides which way air goes.' : 'Today\'s method needs whether air crosses the room.'}</p>
             </>}
+            <h4>Blind</h4>
+            <label className="gl-row gl-librow"><span>Each window has a blind people close</span><input type="checkbox" aria-label={`${at.name} have blinds`} checked={!!at.blind} onChange={(e) => setFT(at.id, { blind: e.target.checked ? { solar_transmittance: 0.1, solar_reflectance: 0.5, closes_above_w_per_m2: 200 } : null })} /></label>
+            {at.blind && (() => {
+              const bl = at.blind!
+              const setB = (q: Partial<WindowBlind>) => setFT(at.id, { blind: { ...bl, ...q } })
+              return <>
+                {n('Closed when the sun on the window is above', bl.closes_above_w_per_m2, (x) => setB({ closes_above_w_per_m2: x }), 25, 'W/m²')}
+                {n('Blind fabric: solar transmittance', bl.solar_transmittance, (x) => setB({ solar_transmittance: x }), 0.05, undefined, 1)}
+                {n('Blind fabric: solar reflectance (window side)', bl.solar_reflectance, (x) => setB({ solar_reflectance: x }), 0.05, undefined, 1)}
+                <p className="gl-hint">On the inside of the glass. Ticking fills a light roller blind (transmittance 0.1, reflectance 0.5) closed above 200 W/m² of sun on the window; change any you know. A closed blind sends part of the sun back out through the glass; the rest still warms the room. EnergyPlus checks it as an interior shade.</p>
+              </>
+            })()}
           </>
         })()}
         <p className="gl-hint">{usage(at).n ? `Used on ${usage(at).text}: a change here changes all of it. Copy it for an exception.` : 'Not used yet.'}{elem === 'door' ? " The library's door is a draft awaiting Chris's review; type a U if you know the door's." : ''}{elem === 'partition' ? " Every wall between zones takes this type. The library's internal wall is a draft (plaster, block, plaster from existing library layers) waiting for Chris to check." : ''}</p>
