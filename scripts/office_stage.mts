@@ -61,7 +61,10 @@ const inst = instantEstimate(doc, { weather })
 const instMs = performance.now() - t
 t = performance.now()
 // iso_films: ISO 52016-1's fixed surface films (the referee options) at the product's quarter hours, for U·A checks.
-const options = val('iso_films') != null ? { ...runOptionsFor(doc), surface_physics: RUN_OPTIONS.surface_physics, air_heat_capacity: undefined } : runOptionsFor(doc)
+let options = val('iso_films') != null ? { ...runOptionsFor(doc), surface_physics: RUN_OPTIONS.surface_physics, air_heat_capacity: undefined } : runOptionsFor(doc)
+// out_fixed: only the outside film back to ISO's fixed (sky from the fixed 11 K too); in_fixed: only the inside film.
+if (val('out_fixed') != null) options = { ...options, surface_physics: { ...options.surface_physics!, outside_convection: 'fixed', outside_longwave: undefined } }
+if (val('in_fixed') != null) options = { ...options, surface_physics: { ...options.surface_physics!, inside_convection: 'by_tilt' } }
 const run = simulate(doc, { weather, options, level: 'systems' })
 const runMs = performance.now() - t
 if (!run.ok) throw new Error('run: ' + JSON.stringify(run.missing))
