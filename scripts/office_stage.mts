@@ -43,6 +43,8 @@ const built = buildDocument(plan)
 if (!built.ok) throw new Error(JSON.stringify(built.issues.slice(0, 10), null, 1))
 let doc = levelDocument(ModelDocument.parse(built.doc), level, level === 'fabric' ? heatC : null)
 if (val('cool') != null) for (const z of doc.zones) if (z.conditioning !== 'unconditioned') z.setpoints.cool_c = Number(val('cool'))
+// cool_set: every cooled room's cooling setpoint (its cooling profile dropped).
+if (val('cool_set') != null) for (const z of doc.zones) if (z.setpoints.cool_c != null) Object.assign(z.setpoints, { cool_c: Number(val('cool_set')), cool_ref: null })
 if (val('heat_always') != null) for (const z of doc.zones) if (z.conditioning !== 'unconditioned') Object.assign(z.setpoints, { heat_c: Number(val('heat_always')), setback_c: null, hours_ref: null, heat_ref: null })
 // win_any_hour: opening windows may open at any hour (night cooling); win_open=<0..1>: how far they open.
 if (val('win_any_hour') != null) for (const c of doc.controls) if (c.target.kind === 'window') (c as { hours_ref: unknown }).hours_ref = null
@@ -50,6 +52,9 @@ if (val('win_open') != null) for (const c of doc.controls) if (c.target.kind ===
 if (val('no_windows') != null) { for (const s of doc.surfaces) s.openings = s.openings.filter((o) => o.kind !== 'operable'); doc.controls = doc.controls.filter((c) => c.target.kind !== 'window') }
 if (val('free') != null) for (const z of doc.zones) if (z.conditioning !== 'unconditioned') Object.assign(z.setpoints, { heat_c: null, cool_c: null, setback_c: null, hours_ref: null, heat_ref: null, cool_ref: null })
 if (val('no_finishes') != null) for (const s of doc.surfaces) { (s as { inside_finish?: unknown }).inside_finish = null; (s as { inside_finish_b?: unknown }).inside_finish_b = null }
+// occ_x: people per m² × the factor (a density stated as m² per person is divided); equip_x: equipment W/m² × the factor.
+if (val('occ_x') != null) for (const pr of doc.profiles) if (pr.kind === 'occupancy') { const f = Number(val('occ_x')); pr.density.value = /per_person|m2_per/.test(pr.density.basis) ? pr.density.value / f : pr.density.value * f }
+if (val('equip_x') != null) for (const pr of doc.profiles) if (pr.kind === 'equipment') for (const k of ['magnitude', 'active', 'baseload'] as const) { const m = (pr as Record<string, unknown>)[k] as { value: number } | null | undefined; if (m) m.value *= Number(val('equip_x')) }
 if (val('no_gains') != null) for (const z of doc.zones) z.profile_refs = { occupancy: null, lighting: [], equipment: [], auxiliary: [] }
 doc = ModelDocument.parse(doc)
 

@@ -311,6 +311,7 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
   const ventAll = zoneVentilation(doc, weather.hours)
   const spAll = zoneSetpointHours(doc, weather.hours)
   const emAll = zoneEmitters(doc)
+  let singleRoomCap = false
   const coolAll = zoneCooling(doc)
   let anyMass = false
 
@@ -603,6 +604,17 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
         if (em.slab) note('Underfloor heating: EnergyPlus gives its heat to the room\'s air, not into the floor slab.')
       }
       if (cu) il.maximum_total_cooling_capacity = r6(cu.cap_w)
+      // 3 Dec 2026 (office stress test): a system with a capacity that is the only one of its service in one room limits
+      // that room as the run does (a server room's 8 kW split). Systems shared by several rooms are not passed (noted).
+      for (const svc of ['heating', 'cooling'] as const) {
+        const own = doc.system_groups.filter((g) => g.enabled && g.service === svc && g.zones.includes(zone.id))
+        const g = own.length === 1 ? own[0]! : null
+        if (!g || g.capacity_kw == null || g.zones.length !== 1) continue
+        const w = g.capacity_kw * 1000
+        if (svc === 'heating') { il.heating_limit = 'LimitCapacity'; il.maximum_sensible_heating_capacity = r6(Math.min(w, em ? em.cap_w : Infinity)) }
+        else { il.cooling_limit = 'LimitCapacity'; il.maximum_total_cooling_capacity = r6(Math.min(w, cu ? cu.cap_w : Infinity)) }
+        singleRoomCap = true
+      }
       if (oaFlow > 0) {
         const oaName = `${zn} MVHR`
         const runFrac = Float64Array.from(oaRun, (x) => x / oaFlow)
@@ -623,8 +635,9 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
   })
 
   if (anyMass) note('Internal mass: a surface with both faces in its room, as the hourly run has it.')
-  if (doc.system_groups.some((g) => g.enabled && (g.service === 'heating' || g.service === 'cooling') && g.capacity_kw != null)) {
-    note('System capacity (kW) is not given to EnergyPlus yet: its rooms are limited only by their own emitters and units.')
+  if (singleRoomCap) note('System capacity (kW): a system that is the only heating or cooling in one room limits that room in EnergyPlus as in the hourly run.')
+  if (doc.system_groups.some((g) => g.enabled && (g.service === 'heating' || g.service === 'cooling') && g.capacity_kw != null && g.zones.length > 1)) {
+    note('System capacity (kW) of a system serving several rooms is not given to EnergyPlus yet: those rooms are limited only by their own emitters and units.')
   }
   note('Energy: EnergyPlus gives each room\'s heating and cooling; the fuel and electricity come from those through the systems\' stated efficiencies, the same conversion the hourly run uses. Lighting, equipment, hot water, pumps and fans are the same inputs in both.')
 
