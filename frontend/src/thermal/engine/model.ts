@@ -11,7 +11,7 @@ import { infiltration, ventCoefficient, ventConductance, type Vent } from './air
 import { AIR_LINES, AirflowError, airWeather, buildAirModels, siteTerrain, zoneAirStep, type ZoneAirModel } from './airflow'
 import { outsideFace, outsideFaceZ, rainInputs, skyInfrared, windowLayout } from './outsideConvection'
 import { ScheduleError, scheduleFractions, temperatureHours } from './pumps'
-import { computeBridging } from './bridging'
+import { computeBridging, exposedOutline } from './bridging'
 import { ENGINE_CONSTANTS as K } from './constants'
 import { ElementError, innerElement, layerFaceNode, opaqueElement, windowElement, type ConstructionBody, type Element, type Layer } from './elements'
 import { runNetwork } from './network'
@@ -151,6 +151,11 @@ interface ZoneBuild {
   hasGround: boolean
   /** Floors and ceilings shared with another zone. */
   sharedSlabs: number
+  /** 3 Dec 2026: the slab above and the slab below shared with another zone (a level counts once, however many zones share it). */
+  slabAbove: boolean
+  slabBelow: boolean
+  /** Per glazing surface: its window count, when the document states it (sim2 documents do). */
+  glazingCounts: (number | null)[]
 }
 
 /**
@@ -177,7 +182,7 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
   const surfaceOf: number[] = []  // per element: its surface's index in doc.surfaces (Brief 125)
   const zones: ZoneBuild[] = doc.zones.map(() => ({
     transmittedBySurface: [], solarTransmitted: new Float64Array(H), solarBeam: new Float64Array(H), vents: [], glazingInfo: [],
-    glazingAreas: [], glazingGroups: [], envelopeArea: 0, hasRoof: false, hasGround: false, sharedSlabs: 0,
+    glazingAreas: [], glazingGroups: [], envelopeArea: 0, hasRoof: false, hasGround: false, sharedSlabs: 0, slabAbove: false, slabBelow: false, glazingCounts: [],
   }))
   const seen = new Set<string>()
   // Surfaces with the same orientation see the same sun, and windows with the same orientation, U and g the same
@@ -223,7 +228,14 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
         // loft's eaves), and its area is in the room's envelope for leakage: the air barrier is at the ceiling (P4.2).
         const loftA = doc.zones[za].conditioning === 'unconditioned', loftB = doc.zones[zbZone].conditioning === 'unconditioned'
         if (loftA !== loftB) zones[loftA ? zbZone : za].envelopeArea += s.area_m2
-        else if ((s.kind === 'floor' || s.kind === 'ceiling') && zbZone !== za) { Z.sharedSlabs++; zones[zbZone].sharedSlabs++ }
+        else if ((s.kind === 'floor' || s.kind === 'ceiling') && zbZone !== za) {
+          // 3 Dec 2026 (office and tower stress tests): a level counts once. A room under six rooms has one slab above,
+          // not six; counting surfaces gave it six half-perimeters of intermediate-floor junction.
+          const up = s.kind === 'ceiling'
+          if (up) { Z.slabAbove = true; zones[zbZone].slabBelow = true } else { Z.slabBelow = true; zones[zbZone].slabAbove = true }
+          Z.sharedSlabs = +Z.slabAbove + +Z.slabBelow
+          zones[zbZone].sharedSlabs = +zones[zbZone].slabAbove + +zones[zbZone].slabBelow
+        }
         continue
       }
       Z.envelopeArea += s.area_m2
@@ -292,6 +304,8 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
         Z.transmittedBySurface.push({ id: s.id, w })
         Z.glazingInfo.push({ surface_id: s.id, g_value: g, frame_fraction: ff, shading_factor: sf })
         Z.glazingAreas.push(s.area_m2)
+        // The schema's window_count is across the facade on each storey: the surface has that many on each of its zone's storeys.
+        Z.glazingCounts.push(s.window_count != null && s.window_count > 0 ? s.window_count * doc.zones[za].storeys : null)
         Z.glazingGroups.push(`${facade ?? ''}|${s.azimuth_deg ?? ''}|${s.tilt_deg}`)
         continue
       }
@@ -403,7 +417,10 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
   const facadeArea = new Map<string, number>()
   for (const Z of built.zones) Z.glazingGroups.forEach((g, j) => facadeArea.set(g, (facadeArea.get(g) ?? 0) + Z.glazingAreas[j]))
   const windowPerimeter = (Z: ZoneBuild) => Z.glazingGroups.reduce((s, g, j) => {
-    const A = facadeArea.get(g)!, a = Z.glazingAreas[j]
+    const A = facadeArea.get(g)!, a = Z.glazingAreas[j], n = Z.glazingCounts[j]
+    // 3 Dec 2026 (tower and office stress tests): a surface that states its windows' count has n windows of a/n m²
+    // each, 4·√(n·a) m of window edge; 4·√A per facade counted a facade of 130 punched windows as one big window.
+    if (n != null && a > 0) return s + 4 * Math.sqrt(n * a)
     return s + (A > 0 && a > 0 ? 4 * Math.sqrt(A) * (a / A) : 0)
   }, 0)
 
@@ -434,6 +451,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
   const mevInBalance = doc.zones.map((_, zi) => !!airModels && airModels[zi].cracks.length + airModels[zi].vents.length + airModels[zi].windows.length > 0)
   // Air, bridging and ground, per zone.
   const tg = groundTemperature(weather)
+  const exposed = exposedOutline(doc.zones)
   const air = doc.zones.map((zone, zi) => {
     const Z = built.zones[zi]
     const path = `zones[${zi}]`
@@ -452,8 +470,8 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
     const areaUA = elements.reduce((s, e, k) => s + (zoneA[k] === zi && e.boundary !== 'zone' ? e.u_w_per_m2k * e.area_m2 : 0), 0)
     const bridging = computeBridging({
       tb: doc.building.thermal_bridging, polygon: zone.polygon, storeys: zone.storeys, storey_height_m: zone.height_m,
-      glazing_areas_m2: Z.glazingAreas, area_ua_w_per_k: areaUA,
-      ...(network ? { zone_share: { has_roof: Z.hasRoof, has_ground: Z.hasGround, shared_slabs: Z.sharedSlabs, window_perimeter_m: windowPerimeter(Z) } } : {}),
+      glazing_areas_m2: Z.glazingAreas, glazing_counts: Z.glazingCounts, area_ua_w_per_k: areaUA,
+      ...(network ? { zone_share: { has_roof: Z.hasRoof, has_ground: Z.hasGround, shared_slabs: Z.sharedSlabs, window_perimeter_m: windowPerimeter(Z), ...(exposed[zi] ? { exposed: exposed[zi]! } : {}) } } : {}),
     })
     return { volume, inf, ventH, Hve, bridging }
   })
