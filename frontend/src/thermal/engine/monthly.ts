@@ -29,6 +29,7 @@ import { GlazingError, simpleGlazingAngular, simpleGlazingOptics } from './glazi
 import { finishLayers, groundTemperature, ModelError, surfaceLayers, zoneSetpointHours } from './model'
 import type { BreakdownLine } from './results'
 import { shadingFactor } from './shading'
+import { VentilationError, zoneVentilation, type ZoneVentilation } from './ventilation'
 import { BlindError, blindClosed, blindOptics, checkBlind, type Blind } from './blinds'
 import { solarOnSurface, type SolarOptions } from './solar'
 import type { SurfaceIrradiance, Weather } from './types'
@@ -69,6 +70,10 @@ export interface MonthlyOptions {
    * What a room gives to or takes from the others of its zone is its 'interzone' line.
    */
   coupling?: 'alone' | 'iso13790_zones'
+  /** 3 Dec 2026 (student tower thread): 'document' counts each zone's mechanical ventilation (MVHR at its flow ×
+   * (1 − recovery), extract and supply fans, natural entries) hour by hour, as the hourly run's ventilation.ts gives it;
+   * absent or 'none' leaves it out (the referees). */
+  ventilation?: 'none' | 'document'
 }
 
 export interface MonthlyZone {
@@ -419,6 +424,19 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
   for (const T of Z) T.glazingGroups.forEach((g, j) => facadeArea.set(g, (facadeArea.get(g) ?? 0) + T.glazingAreas[j]))
   let gains: ReturnType<typeof zoneGains> = doc.zones.map(() => null)
   if (options.internal_gains === 'profiles') gains = wrap(() => zoneGains(doc, weather.hours))
+  // Mechanical ventilation, the hourly run's own conductances (ventilation.ts), summed by month as Σ H and Σ H·θe, so
+  // each month's loss at a setpoint θ is θ·ΣH − ΣH·θe, hour by hour.
+  let mech: { id: string; sumH: number[]; sumHte: number[] }[][] = doc.zones.map(() => [])
+  if (options.ventilation === 'document') {
+    let zv: ZoneVentilation[][]
+    try { zv = zoneVentilation(doc, weather.hours) } catch (e) { if (e instanceof VentilationError) throw new ModelError(e.message.slice(e.path.length + 2), e.path); throw e }
+    mech = zv.map((list) => list.map((v) => {
+      const sumH = zeros(), sumHte = zeros()
+      for (let h = 0; h < weather.hours.count; h++) { const m = weather.hours.month[h] - 1; sumH[m] += v.h_w_per_k[h]; sumHte[m] += v.h_w_per_k[h] * weather.hours.dry_bulb[h] }
+      return { id: v.id, sumH, sumHte }
+    }))
+    if (mech.some((l) => l.length)) notes.push('Mechanical ventilation: each system\'s air hour by hour at its schedule, flow and heat recovery, as the hourly run takes it (an extract fan at its own flow here, not through the room\'s pressure balance).')
+  } else notes.push('Mechanical ventilation is not in this estimate.')
 
   const P = MONTHLY_CONSTANTS
   const exposed = exposedOutline(doc.zones)
@@ -521,7 +539,7 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
     const heatC = zone.setpoints.heat_c, coolC = zone.setpoints.cool_c
     const lines = new Map<string, BreakdownLine>()
     const add = (term: BreakdownLine['term'], surface_id: string | null, kwh: number, extra: Partial<BreakdownLine> = {}) => {
-      const k = `${term}|${surface_id}|${extra.profile_id ?? ''}`
+      const k = `${term}|${surface_id}|${extra.profile_id ?? ''}|${extra.ventilation_id ?? ''}`
       const l = lines.get(k) ?? { term, surface_id, ...extra, kwh: 0 }
       l.kwh += kwh
       lines.set(k, l)
@@ -531,15 +549,16 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
     for (let m = 0; m < 12; m++) {
       const n = W.hours[m]
       if (n === 0) { mo.push({ qhtH: 0, qhtC: 0, qgn: 0, h: 0 }); continue }
-      const te = W.theta_e[m], Hve = inf.h_w_per_k + ventH[m]
+      const te = W.theta_e[m], Hve = inf.h_w_per_k + ventH[m] + mech[zi]!.reduce((t, v) => t + v.sumH[m]! / n, 0)
       const tau = cm / 3600 / (Htr + Hve)
       tauH += tau * n / weather.hours.count
       // Losses at a setpoint (positive Wh = heat out), by line.
       const lossAt = (theta: number) => {
-        const out: { term: BreakdownLine['term']; surface_id: string | null; wh: number }[] = T.lossLines.map((l) => ({ term: l.term, surface_id: l.surface_id, wh: l.h * (theta - (l.ground ? W.tg : te)) * n }))
+        const out: { term: BreakdownLine['term']; surface_id: string | null; ventilation_id?: string; wh: number }[] = T.lossLines.map((l) => ({ term: l.term, surface_id: l.surface_id, wh: l.h * (theta - (l.ground ? W.tg : te)) * n }))
         out.push({ term: 'bridging', surface_id: null, wh: br.total_w_per_k * (theta - te) * n })
         out.push({ term: 'infiltration', surface_id: null, wh: inf.h_w_per_k * (theta - te) * n })
         out.push({ term: 'permanent_vents', surface_id: null, wh: ventH[m] * (theta - te) * n })
+        for (const v of mech[zi]!) out.push({ term: 'mechanical_ventilation', surface_id: null, ventilation_id: v.id, wh: theta * v.sumH[m]! - v.sumHte[m]! })
         return out
       }
       const Qgn = T.gainLines.reduce((s, l) => s + l.wh[m], 0)
@@ -549,7 +568,7 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
       const QhtH = lossH.reduce((s, l) => s + l.wh, 0)
       const QhtC = coolC != null ? lossAt(coolC).reduce((s, l) => s + l.wh, 0) : 0
       mo.push({ qhtH: QhtH, qhtC: QhtC, qgn: Qgn, h: Htr + Hve })
-      for (const l of lossH) add(l.term, l.surface_id, -l.wh / 1000)
+      for (const l of lossH) add(l.term, l.surface_id, -l.wh / 1000, l.ventilation_id ? { ventilation_id: l.ventilation_id } : {})
       for (const l of T.gainLines) add(l.term, l.surface_id, l.wh[m] / 1000, l.profile_id ? { profile_id: l.profile_id } : {})
     }
     const sum = (a: number[]) => a.reduce((s, x) => s + x, 0)

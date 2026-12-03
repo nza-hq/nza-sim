@@ -126,3 +126,26 @@ describe('runModel with ventilation and gains', () => {
     })
   }
 })
+
+describe('the instant (monthly) estimate counts ventilation (3 Dec 2026, student tower thread)', () => {
+  it('one line per entry, ρc·q·(1 − η) × Σ(θ − θe) by hand; MVHR recovery changes the estimate', async () => {
+    const { runMonthly } = await import('../monthly')
+    const doc = await bridgewater()
+    const opts = { solar: REFEREE_OPTIONS.solar, glazing_solar: 'optical' as const, internal_gains: 'none' as const }
+    const without = runMonthly(doc, WEATHER, LIB, opts).zones[0]!
+    const withV = runMonthly(doc, WEATHER, LIB, { ...opts, ventilation: 'document' }).zones[0]!
+    const lines = withV.breakdown.filter((l) => l.term === 'mechanical_ventilation')
+    expect(lines.map((l) => l.ventilation_id)).toHaveLength(3)
+    const theta = doc.zones[0]!.setpoints.heat_c!
+    const v = zoneVentilation(doc, WEATHER.hours)[0]!
+    let hand = 0
+    for (const x of v) for (let h = 0; h < WEATHER.hours.count; h++) hand += x.h_w_per_k[h] * (theta - WEATHER.hours.dry_bulb[h])
+    expect(-lines.reduce((s, l) => s + l.kwh, 0)).toBeCloseTo(hand / 1000, 3)
+    expect(withV.heating_kwh).toBeGreaterThan(without.heating_kwh)
+    expect(Math.abs(withV.breakdown.reduce((s, l) => s + l.kwh, 0))).toBeLessThan(1e-6)
+    const noRec = structuredClone(doc)
+    for (const e of noRec.zones[0]!.ventilation as any[]) if (e.recovery_sensible_pct) e.recovery_sensible_pct = 0
+    const r0 = runMonthly(noRec, WEATHER, LIB, { ...opts, ventilation: 'document' }).zones[0]!
+    expect(r0.heating_kwh).toBeGreaterThan(withV.heating_kwh)
+  })
+})
