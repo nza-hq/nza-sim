@@ -60,6 +60,14 @@ export interface MonthlyOptions {
   solar: SolarOptions
   glazing_solar: 'g_value' | 'optical'
   internal_gains: 'none' | 'profiles'
+  /**
+   * 3 Dec 2026 (extended office stress test): 'alone' (the default) takes each room alone, heat between rooms not
+   * counted. 'iso13790_zones' takes rooms that touch (a partition, floor or ceiling between them) and whose setpoints
+   * differ by no more than 4 K as one zone, after ISO 13790:2008 6.3.2's zoning condition: their losses, gains and heat
+   * capacity are summed, the month is worked once, and the result is shared back in proportion to what each room asks.
+   * What a room gives to or takes from the others of its zone is its 'interzone' line.
+   */
+  coupling?: 'alone' | 'iso13790_zones'
 }
 
 export interface MonthlyZone {
@@ -269,6 +277,8 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
   const Z: ZB[] = doc.zones.map(() => ({ lossLines: [], gainLines: [], cm: 0, envelopeArea: 0, glazingAreas: [], glazingGroups: [], hasRoof: false, hasGround: false, sharedSlabs: 0, slabAbove: false, slabBelow: false, glazingCounts: [], vents: 0, inside: [], tr: zeros(), beam: zeros(), paneIn: zeros() }))
   let nullFlowMode = false
   const ceilings: { room: number; loft: number; surface_id: string; h: number }[] = []
+  /** Conditioned zones that touch (an inside surface between them), for 'iso13790_zones'. */
+  const links: [number, number][] = []
   const seen = new Set<string>()
   doc.zones.forEach((zone, zi) => {
     for (const id of zone.surfaces) {
@@ -298,10 +308,12 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
           Z[room].envelopeArea += s.area_m2
           ceilings.push({ room, loft, surface_id: s.id, h: e.u_w_per_m2k * s.area_m2 })
         } else if ((s.kind === 'floor' || s.kind === 'ceiling') && zb !== za) {
+          links.push([za, zb])
           // A level counts once (as the hourly run, model.ts).
           if (s.kind === 'ceiling') { Z[za].slabAbove = true; Z[zb].slabBelow = true } else { Z[za].slabBelow = true; Z[zb].slabAbove = true }
           for (const q of [za, zb]) Z[q].sharedSlabs = +Z[q].slabAbove + +Z[q].slabBelow
         }
+        if (!ua && !ub && zb !== za && s.kind !== 'floor' && s.kind !== 'ceiling') links.push([za, zb])
         continue
       }
       const T = Z[za]
@@ -427,7 +439,10 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
   for (const c of ceilings) Z[c.room].lossLines.push({ term: 'interzone', surface_id: c.surface_id, h: c.h * loftB.get(c.loft)!.b, ground: false })
   if (loftB.size) notes.push('An unheated loft is taken by ISO 13789\'s adjustment factor: solar on a cold roof\'s slopes is not counted in this estimate.')
   const roomTheta = (zi: number) => doc.zones[zi].setpoints.heat_c ?? doc.zones[zi].setpoints.cool_c
-  const zones: MonthlyZone[] = doc.zones.map((zone, zi) => {
+  type MonthData = { qhtH: number; qhtC: number; qgn: number; h: number }
+  const pending = new Map<number, { mo: MonthData[]; cm: number; heatC: number | null; coolC: number | null; add: (term: BreakdownLine['term'], surface_id: string | null, kwh: number, extra?: Partial<BreakdownLine>) => void }>()
+  const P0 = MONTHLY_CONSTANTS
+  const zones: (MonthlyZone & { lines?: Map<string, BreakdownLine> })[] = doc.zones.map((zone, zi) => {
     const T = Z[zi], path = `zones[${zi}]`
     const { volume, inf, br } = pre[zi]
     const areaUA = pre[zi].areaUA
@@ -498,15 +513,14 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
       l.kwh += kwh
       lines.set(k, l)
     }
-    const heat = zeros(), cool = zeros()
     let tauH = 0
+    const mo: MonthData[] = []
     for (let m = 0; m < 12; m++) {
       const n = W.hours[m]
-      if (n === 0) continue
+      if (n === 0) { mo.push({ qhtH: 0, qhtC: 0, qgn: 0, h: 0 }); continue }
       const te = W.theta_e[m], Hve = inf.h_w_per_k + ventH[m]
       const tau = cm / 3600 / (Htr + Hve)
       tauH += tau * n / weather.hours.count
-      const a = P.a_0 + tau / P.tau_0_h
       // Losses at a setpoint (positive Wh = heat out), by line.
       const lossAt = (theta: number) => {
         const out: { term: BreakdownLine['term']; surface_id: string | null; wh: number }[] = T.lossLines.map((l) => ({ term: l.term, surface_id: l.surface_id, wh: l.h * (theta - (l.ground ? W.tg : te)) * n }))
@@ -520,37 +534,102 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
       if (shown == null) throw new ModelError('the monthly estimate needs a heating or cooling setpoint', `${path}.setpoints.heat_c`)
       const lossH = lossAt(shown)
       const QhtH = lossH.reduce((s, l) => s + l.wh, 0)
-      let QH = 0, QC = 0
-      let saved = 0
-      if (heatC != null && QhtH > 0) {
-        const cont = Math.max(0, QhtH - util(Qgn / QhtH, a) * Qgn)
-        const fhr = atSetpoint[zi]![m]!
-        const aRed = fhr >= 1 ? 1 : Math.max(fhr, Math.min(1, 1 - P.b_red * (P.tau_H0_h / tau) * (Qgn / QhtH) * (1 - fhr)))
-        QH = aRed * cont
-        saved = cont - QH
-      }
-      if (coolC != null) {
-        const QhtC = lossAt(coolC).reduce((s, l) => s + l.wh, 0)
-        QC = QhtC > 0 ? Math.max(0, Qgn - util(QhtC / Qgn, a) * QhtC) : Math.max(0, Qgn - QhtC)
-        if (!(Qgn > 0)) QC = Math.max(0, -QhtC)
-      }
-      heat[m] = QH / 1000; cool[m] = QC / 1000
+      const QhtC = coolC != null ? lossAt(coolC).reduce((s, l) => s + l.wh, 0) : 0
+      mo.push({ qhtH: QhtH, qhtC: QhtC, qgn: Qgn, h: Htr + Hve })
       for (const l of lossH) add(l.term, l.surface_id, -l.wh / 1000)
       for (const l of T.gainLines) add(l.term, l.surface_id, l.wh[m] / 1000, l.profile_id ? { profile_id: l.profile_id } : {})
-      add('heating', null, QH / 1000)
-      if (saved > 0) add('intermittent_heating', null, saved / 1000)
-      add('cooling', null, -QC / 1000)
-      // Closes the month (Rule 9): the gain not used at the heating setpoint, less what cooling removed.
-      add('gains_not_used', null, (QhtH - Qgn - QH - saved + QC) / 1000)
     }
     const sum = (a: number[]) => a.reduce((s, x) => s + x, 0)
+    pending.set(zi, { mo, cm, heatC, coolC, add })
     return {
-      zone_id: zone.id, floor_m2: zone.area_m2, heating_kwh: sum(heat), cooling_kwh: sum(cool),
-      monthly: { heating_kwh: heat, cooling_kwh: cool }, breakdown: [...lines.values()],
+      zone_id: zone.id, floor_m2: zone.area_m2, heating_kwh: 0, cooling_kwh: 0,
+      monthly: { heating_kwh: zeros(), cooling_kwh: zeros() }, breakdown: [] as BreakdownLine[], lines,
       h_tr_w_per_k: Htr, h_ve_w_per_k: inf.h_w_per_k + K.rho_c_air * T.vents * (sum(W.wind.map((v, m) => v * W.hours[m])) / weather.hours.count),
       c_m_j_per_k: cm, tau_h: tauH,
     }
   })
+
+  // Zones worked together (options.coupling): rooms alone by default; with 'iso13790_zones', rooms that touch and whose
+  // setpoints differ by no more than 4 K (ISO 13790:2008 6.3.2), joined room by room.
+  const root = doc.zones.map((_, i) => i)
+  const find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i]!)))
+  if (options.coupling === 'iso13790_zones') {
+    const range = new Map<number, { h: [number, number] | null; c: [number, number] | null }>()
+    for (const [i, P] of pending) range.set(i, { h: P.heatC != null ? [P.heatC, P.heatC] : null, c: P.coolC != null ? [P.coolC, P.coolC] : null })
+    const join = (a: [number, number] | null, b: [number, number] | null): [number, number] | null | false => {
+      if ((a == null) !== (b == null)) return false
+      if (a == null || b == null) return null
+      const r: [number, number] = [Math.min(a[0], b[0]), Math.max(a[1], b[1])]
+      return r[1] - r[0] <= 4 + 1e-9 ? r : false
+    }
+    for (const [a, b] of links) {
+      if (!pending.has(a) || !pending.has(b)) continue
+      const ra = find(a), rb = find(b)
+      if (ra === rb) continue
+      const A = range.get(ra)!, B = range.get(rb)!
+      const h = join(A.h, B.h), c = join(A.c, B.c)
+      if (h === false || c === false) continue
+      root[rb] = ra
+      range.set(ra, { h, c })
+    }
+  }
+  const groups = new Map<number, number[]>()
+  for (const i of pending.keys()) { const r = find(i); groups.set(r, [...(groups.get(r) ?? []), i]) }
+  if ([...groups.values()].some((g) => g.length > 1)) notes.push(`Rooms that touch and whose setpoints are within 4 K are worked as one zone (ISO 13790 6.3.2): ${groups.size} zones from ${pending.size} rooms. Heat between them is each room's "between rooms" line.`)
+  for (const members of groups.values()) {
+    const Ps = members.map((i) => pending.get(i)!)
+    const cmG = Ps.reduce((s, P) => s + P.cm, 0)
+    for (let m = 0; m < 12; m++) {
+      if (W.hours[m] === 0) continue
+      const hG = Ps.reduce((s, P) => s + P.mo[m]!.h, 0)
+      const QhtH = Ps.reduce((s, P) => s + P.mo[m]!.qhtH, 0)
+      const QhtC = Ps.reduce((s, P) => s + P.mo[m]!.qhtC, 0)
+      const Qgn = Ps.reduce((s, P) => s + P.mo[m]!.qgn, 0)
+      const tau = cmG / 3600 / hG
+      const a = P0.a_0 + tau / P0.tau_0_h
+      const heated = Ps[0]!.heatC != null, cooled = Ps[0]!.coolC != null
+      let QH = 0, QC = 0, saved = 0, etaH = 1, etaC = 1
+      if (heated && QhtH > 0) {
+        etaH = util(Qgn / QhtH, a)
+        const cont = Math.max(0, QhtH - etaH * Qgn)
+        // The share of hours at the heating setpoint, weighted by each room's conductance.
+        const fhr = Ps.reduce((s, P, k) => s + P.mo[m]!.h * atSetpoint[members[k]!]![m]!, 0) / hG
+        const aRed = fhr >= 1 ? 1 : Math.max(fhr, Math.min(1, 1 - P0.b_red * (P0.tau_H0_h / tau) * (Qgn / QhtH) * (1 - fhr)))
+        QH = aRed * cont
+        saved = cont - QH
+      }
+      if (cooled) {
+        etaC = QhtC > 0 && Qgn > 0 ? util(QhtC / Qgn, a) : 1
+        QC = QhtC > 0 ? Math.max(0, Qgn - etaC * QhtC) : Math.max(0, Qgn - QhtC)
+        if (!(Qgn > 0)) QC = Math.max(0, -QhtC)
+      }
+      // Shared back in proportion to what each room asks at the zone's utilisation.
+      const share = (w: number[], total: number) => { const t = w.reduce((s, x) => s + x, 0); return w.map((x) => (t > 0 ? (total * x) / t : total / w.length)) }
+      const hW = share(Ps.map((P) => Math.max(0, P.mo[m]!.qhtH - etaH * P.mo[m]!.qgn)), QH)
+      const sW = share(Ps.map((P) => Math.max(0, P.mo[m]!.qhtH - etaH * P.mo[m]!.qgn)), saved)
+      const cW = share(Ps.map((P) => Math.max(0, P.mo[m]!.qgn - etaC * P.mo[m]!.qhtC)), QC)
+      // The zone's gain not used (Rule 9: it closes the zone's month), shared by each room's gains.
+      const unused = QhtH - Qgn - QH - saved + QC
+      const uW = Qgn > 0 ? Ps.map((P) => (unused * P.mo[m]!.qgn) / Qgn) : share(Ps.map((P) => Math.max(0, P.mo[m]!.qhtH)), unused)
+      Ps.forEach((P, k) => {
+        const zr = zones[members[k]!]!
+        zr.monthly.heating_kwh[m] = hW[k]! / 1000
+        zr.monthly.cooling_kwh[m] = cW[k]! / 1000
+        P.add('heating', null, hW[k]! / 1000)
+        if (sW[k]! > 0) P.add('intermittent_heating', null, sW[k]! / 1000)
+        P.add('cooling', null, -cW[k]! / 1000)
+        P.add('gains_not_used', null, uW[k]! / 1000)
+        // What the room gives to (negative) or takes from the other rooms of its zone; the zone's lines sum to zero.
+        const own = P.mo[m]!.qhtH - P.mo[m]!.qgn - hW[k]! - sW[k]! + cW[k]! - uW[k]!
+        if (Ps.length > 1) P.add('interzone', null, own / 1000)
+      })
+    }
+  }
+  for (const z of zones as (MonthlyZone & { lines?: Map<string, BreakdownLine> })[]) {
+    if (z.lines) { z.breakdown = [...z.lines.values()]; delete z.lines }
+    z.heating_kwh = z.monthly.heating_kwh.reduce((s, x) => s + x, 0)
+    z.cooling_kwh = z.monthly.cooling_kwh.reduce((s, x) => s + x, 0)
+  }
   void Zn
   return { engine: 'monthly-static', method: 'ISO 52016-1 monthly quasi-steady', constants: MONTHLY_CONSTANTS, zones, notes, run_ms: now() - t0 }
 }
