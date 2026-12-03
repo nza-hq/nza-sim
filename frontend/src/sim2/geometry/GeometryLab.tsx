@@ -2821,6 +2821,15 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
             </div>
             {w.rule === 'temperature' && num('Open above', w.open_above_c, (n) => setW({ open_above_c: n }), 'Windows open above')}
             {w.rule === 'temperature' && sp.heat_c != null && <p className="gl-hint">Above the heating's {sp.heat_c} °C, and only when it is warmer inside than out.</p>}
+            {w.rule === 'temperature' && <div className="gl-row gl-librow"><span>Less when cold</span>
+              <input type="checkbox" aria-label="Open less when it is cold outside" checked={w.modulation != null} onChange={(e) => setW({ modulation: e.target.checked ? { full_open_below_dk: 5, min_open_above_dk: 15, min_fraction: 0.1 } : null })} />
+            </div>}
+            {w.rule === 'temperature' && w.modulation && <>
+              <div className="gl-row gl-typed"><span>Fully open below</span><Num value={w.modulation.full_open_below_dk} step={1} min={0} onCommit={(n) => { if (Number.isFinite(n) && n >= 0) setW({ modulation: { ...w.modulation!, full_open_below_dk: n } }) }} /><span>K inside − outside</span></div>
+              <div className="gl-row gl-typed"><span>Least open above</span><Num value={w.modulation.min_open_above_dk} step={1} min={0} onCommit={(n) => { if (Number.isFinite(n) && n > w.modulation!.full_open_below_dk) setW({ modulation: { ...w.modulation!, min_open_above_dk: n } }) }} /><span>K</span></div>
+              <div className="gl-row gl-typed"><span>Least open</span><Num value={w.modulation.min_fraction} step={0.05} min={0} max={1} onCommit={(n) => { if (Number.isFinite(n) && n >= 0 && n <= 1) setW({ modulation: { ...w.modulation!, min_fraction: n } }) }} /><span>of How far</span></div>
+              <p className="gl-hint">As EnergyPlus's venting opening factor: in winter the windows are only cracked open, which is how people use them. Without it a warm classroom opens fully even at 0 °C outside, and the heating replaces that air.</p>
+            </>}
             <div className="gl-row gl-typed"><span>How far</span><Num value={w.open_fraction ?? ''} step={0.1} min={0} max={1} onCommit={(n) => setW({ open_fraction: Number.isFinite(n) && n >= 0 && n <= 1 ? n : null })} /></div>
             <div className="gl-row gl-librow"><span>{w.rule === 'timetable' ? 'Open in' : 'May open in'}</span>
               <select className="gl-sel" aria-label="Window hours" value={w.hours ?? 'always_on'} onChange={(e) => setW({ hours: e.target.value === 'always_on' ? null : e.target.value })}>

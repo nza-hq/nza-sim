@@ -13,6 +13,7 @@ import { RunClient, type InstantAnswer, type RunAnswer, type WeatherAnswer } fro
 import { BUCKET, listOrganisationWeather, saveToOrganisation } from './weather'
 import type { InstantEstimate, Level, Missing, Summary, WhatIf } from './seam'
 import { EmitterSizing } from './EmitterSizing'
+import { Overheating } from './Overheating'
 import { EnergyPlusButton, EnergyPlusCompare, useEnergyPlus } from './EnergyPlusCompare'
 // @ts-expect-error untyped JS from today's app (Brief 110b: reused, not redrawn)
 import LiveResultsStrip from '../../components/shared/LiveResultsStrip.jsx'
@@ -558,6 +559,7 @@ export function ResultsBody({ run, focusZone }: { run: Run; focusZone?: string |
           )}
 
           <EmitterSizing summary={s} whatIf={run.whatIf} onWhatIf={run.setWhatIf} />
+          <Overheating summary={s} />
 
           <h3>
             By zone <i>estimate</i>

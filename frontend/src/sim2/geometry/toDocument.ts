@@ -948,6 +948,7 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
           id: `ctl_window_${z.id}`, target: { kind: 'window', ref: z.id as string }, controller: wr.controller,
           hours_ref: wr.hours && wr.hours !== 'always_on' ? scheduleRef(wr.hours) : null, note: null,
           rule: wr.rule, open_fraction: wr.open_fraction, open_above_c: wr.rule === 'temperature' ? wr.open_above_c : null,
+          ...(wr.rule === 'temperature' && wr.modulation ? { modulation: { ...wr.modulation } } : {}),
           operation: wr.controller === 'manual' ? 'by_hand' : 'automated',
         } as never)
       }
