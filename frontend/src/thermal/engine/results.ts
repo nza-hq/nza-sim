@@ -53,6 +53,8 @@ export interface ZoneResults {
    */
   /** Brief 115: weather-driven air. `leakage` 'q50_over_20': a room with no outside wall keeps today's leakage (review F4). */
   air?: { inflow_kg_per_h: Float64Array; window_open_fraction: Float64Array; hours_windows_open: number; leakage: 'weather' | 'q50_over_20' }
+  /** Brief 128: an MVHR summer bypass in the zone: the share of each hour it was open, and the hours it opened. */
+  mvhr_bypass?: { open_fraction: Float64Array; hours_open: number }
   hourly: {
     theta_air_c: Float64Array
     theta_operative_c: Float64Array

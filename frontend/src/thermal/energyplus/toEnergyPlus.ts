@@ -531,8 +531,13 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
         // stated recovery every hour, as the model states it (no summer bypass). EnergyPlus's own ideal-loads heat
         // recovery bypasses itself whenever that helps, which the model does not state (Bridgewater: half the cooling).
         const q = v.flow_m3s * (1 - v.recovery)
-        oaFlow += q
-        for (let h = 0; h < H; h++) oaRun[h] += q * v.running[h]
+        // Brief 128: a summer bypass gives EnergyPlus the run's hours: open for a share f of the hour, the outdoor air is
+        // q·(1 − η) + q·η·f. EnergyPlus checks the heat of the bypassed air, not the decision to open (as for windows).
+        const byp = v.bypass && v.recovery > 0 ? ours.zones[zi].mvhr_bypass?.open_fraction ?? null : null
+        if (v.bypass && v.recovery > 0 && !byp) throw new Error(`zone "${zone.id}": the run's MVHR bypass hours are missing`)
+        oaFlow += byp ? v.flow_m3s : q
+        for (let h = 0; h < H; h++) oaRun[h] += (q + (byp ? v.flow_m3s * v.recovery * byp[h] : 0)) * v.running[h]
+        if (byp) note('MVHR summer bypass: EnergyPlus is given the hours the hourly run opened it (the outdoor air at its full flow, no recovery, for that share of the hour), so it checks the heat of the bypassed air but not the decision to open.')
         continue
       }
       // Weather-driven air: an extract fan's air is in the room's air above (its make-up air through the openings).

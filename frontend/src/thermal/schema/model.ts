@@ -309,6 +309,13 @@ export const Ventilation = z
     recovery_sensible_pct: finite.nullable().optional(),
     recovery_latent_pct: finite.nullable().optional(),
     summer_bypass: z.boolean().nullable().optional(),
+    /**
+     * Brief 128 (3 Dec 2026): with `summer_bypass: true`, both required. The bypass opens (supply air is outdoor air, no
+     * recovery) when the room's air is above `bypass_above_c`, the outdoor air is cooler than the room and not below
+     * `bypass_outdoor_min_c`; otherwise the stated recovery. °C. Optional: older documents state no bypass.
+     */
+    bypass_above_c: finite.nullable().optional(),
+    bypass_outdoor_min_c: finite.nullable().optional(),
     defrost_penalty_kwh: finite.nullable().optional(),
     control_mechanism: z.string().nullable().optional(),
     control_schedule_ref: z.string().nullable().optional(),

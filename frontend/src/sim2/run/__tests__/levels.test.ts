@@ -54,7 +54,7 @@ describe('run copies (Rule 8: removed, not muted)', () => {
     // The document itself is not changed.
     expect(d.zones[4].emitters.length).toBe(1)
   })
-  it('spaces: no mechanical ventilation, emitter, system or lighting; the zones\' own setpoints, people and equipment stay', async () => {
+  it('spaces: no ventilation system, emitter, system or lighting; the rooms\' fresh air as outdoor air; the zones\' own setpoints, people and equipment stay', async () => {
     const d = await doc()
     expect(d.profiles.some((p) => p.kind === 'lighting')).toBe(true)
     const s = levelDocument(d, 'spaces')
@@ -63,6 +63,9 @@ describe('run copies (Rule 8: removed, not muted)', () => {
     expect(s.profiles).toEqual(d.profiles.filter((p) => p.kind !== 'lighting'))
     for (const [i, z] of s.zones.entries()) {
       expect(z.ventilation.every((v) => v.kind === 'natural')).toBe(true)
+      // Brief 128: each system entry's air stays, at the same flow and hours, with no recovery, bypass or fans.
+      expect(z.ventilation.map((v) => [v.id, v.flow_rate, v.flow_rate_basis, v.control_schedule_ref])).toEqual(d.zones[i].ventilation.filter((v) => v.kind !== 'none').map((v) => [v.id, v.flow_rate, v.flow_rate_basis, v.control_schedule_ref]))
+      expect(z.ventilation.every((v) => v.recovery_sensible_pct == null && v.sfp_w_per_l_s == null && !v.summer_bypass)).toBe(true)
       expect(z.emitters).toEqual([])
       expect(z.setpoints).toEqual(d.zones[i].setpoints)
       expect(z.profile_refs).toEqual({ ...d.zones[i].profile_refs, lighting: [] })
@@ -107,10 +110,12 @@ describe('simulate at each level', () => {
     expect(f.summary.building.cooling_kwh).toBe(0)
     expect(f.summary.fabric_heat_c).toBe(21)
     expect(f.summary.zones.every((z) => z.heated && !z.cooled)).toBe(true)
-    // Without gains the fabric needs more heat than the spaces with theirs.
+    // Brief 128: + Spaces carries the rooms' fresh air as outdoor air (Bridgewater's 1,425 l/s with no recovery), so it
+    // can need more heat than the fabric alone; it loses heat through that air.
     const sp = runs.spaces as Extract<typeof runs.spaces, { ok: true }>
-    expect(f.summary.building.heating_kwh).toBeGreaterThan(sp.summary.building.heating_kwh)
-    expect(sp.summary.breakdown.map((l) => l.term)).not.toContain('mechanical_ventilation')
+    expect(sp.summary.breakdown.filter((l) => l.term === 'mechanical_ventilation').reduce((t, l) => t + l.kwh, 0)).toBeLessThan(0)
+    // Brief 128: the rooms' fresh air is in + Spaces' balance (Linzie: "Spaces is demand, Systems is energy").
+    expect(sp.summary.breakdown.map((l) => l.term)).toContain('mechanical_ventilation')
   })
   it('fabric without a stated temperature is named, not defaulted', async () => {
     const r = simulate(await doc(), { weather: WEATHER, level: 'fabric' })

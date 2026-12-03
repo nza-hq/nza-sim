@@ -129,7 +129,12 @@ export function levelDocument(doc: ModelDocument, level: Level, heatC: number | 
   d.system_groups = []
   for (const z of d.zones) {
     z.emitters = []
-    z.ventilation = level === 'fabric' ? [] : z.ventilation.filter((v) => v.kind === 'natural')
+    // Brief 128 (Linzie, "Spaces is demand, Systems is energy"): at + Spaces a ventilation system is gone (Rule 8), but the
+    // fresh air its rooms' space types ask for stays, as plain outdoor air at the same flow and hours: no heat recovery,
+    // no bypass, no fans. The system's recovery and fans come with it at + Systems.
+    z.ventilation = level === 'fabric' ? [] : z.ventilation.flatMap((v) => v.kind === 'natural' ? [v]
+      : v.kind === 'mvhr' || v.kind === 'mev' ? [{ ...v, kind: 'natural' as const, label: `${v.label ?? v.id}: fresh air the rooms need, as outdoor air (no system)`, recovery_sensible_pct: null, recovery_latent_pct: null, summer_bypass: null, bypass_above_c: null, bypass_outdoor_min_c: null, sfp_w_per_l_s: null }]
+      : [])
     z.profile_refs.lighting = []
   }
   d.profiles = d.profiles.filter((p) => p.kind !== 'lighting')
@@ -403,6 +408,9 @@ const WORDS: [RegExp, (m: RegExpMatchArray, doc: ModelDocument | null, message: 
   [/^zones\[(\d+)\]\.ventilation\[(\d+)\]\.flow_rate(_basis)?$/, (m, d) => `Set the ventilation flow for ${zoneName(d, m[1])}.`],
   [/^zones\[(\d+)\]\.ventilation\[(\d+)\]\.control_schedule_ref$/, (m, d) => `Say when the ventilation runs in ${zoneName(d, m[1])}.`],
   [/^zones\[(\d+)\]\.ventilation\[(\d+)\]\.recovery_sensible_pct$/, (m, d) => `Set the MVHR heat recovery for ${zoneName(d, m[1])}.`],
+  // Brief 128: a summer bypass needs both its temperatures (Systems, the MVHR's Summer bypass).
+  [/^zones\[(\d+)\]\.ventilation\[(\d+)\]\.bypass_above_c$/, (m, d) => `The MVHR serving ${zoneName(d, m[1])} has a summer bypass: set the room temperature it opens above (Systems).`],
+  [/^zones\[(\d+)\]\.ventilation\[(\d+)\]\.bypass_outdoor_min_c$/, (m, d) => `The MVHR serving ${zoneName(d, m[1])} has a summer bypass: set the least outdoor temperature it opens at (Systems).`],
   [/^building\.thermal_bridging\./, () => 'Set the thermal bridging for the building.'],
   [/^building\.site\.exposure$/, () => 'Set the site exposure (sheltered, normal or exposed).'],
   [/^zones\[(\d+)\]\.profile_refs\.lighting$/, (m, d) => `Lighting in ${zoneName(d, m[1])} is stated in lux, so it needs a lighting system with its efficacy (W/m² per 100 lux).`],

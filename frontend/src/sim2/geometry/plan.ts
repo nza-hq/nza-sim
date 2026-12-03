@@ -80,6 +80,10 @@ export type PlanSystem = {
   /** Brief 114: ventilation, how the fans are told to run, and with demand the least share of the flow. */
   runs?: 'continuous' | 'schedule' | 'demand' | null
   demand_min?: number | null
+  /** Brief 128: an MVHR's summer bypass: on (with both temperatures, °C), off (false) or not stated (null/absent). */
+  bypass?: boolean | null
+  bypass_above_c?: number | null
+  bypass_outdoor_min_c?: number | null
 }
 /** Brief 114: a system's pumps as typed; each null is not stated. `default_from`: the source "Use defaults" filled them
  * from, cleared on any edit. `schedule`: a profile key, with runs 'schedule' only. */

@@ -9,7 +9,7 @@
  */
 import { infiltration, ventCoefficient, ventConductance, type Vent } from './air'
 import { AIR_LINES, AirflowError, airWeather, buildAirModels, siteTerrain, zoneAirStep, type ZoneAirModel } from './airflow'
-import { outsideFace, outsideFaceZ, rainInputs, skyInfrared, windowLayout } from './outsideConvection'
+import { outdoorAirRhoCp, outsideFace, outsideFaceZ, rainInputs, skyInfrared, windowLayout } from './outsideConvection'
 import { ScheduleError, scheduleFractions, temperatureHours } from './pumps'
 import { computeBridging, exposedOutline } from './bridging'
 import { ENGINE_CONSTANTS as K } from './constants'
@@ -410,6 +410,8 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
   const weatherAir = doc.building.air.method === 'weather_driven'
   const network = weatherAir || plantGroups.length > 0 || Zn > 1 || elements.some((e) => e.boundary === 'zone') || (options.time_step?.steps_per_hour ?? 1) > 1
     || options.surface_physics?.inside_convection === 'tarp' || options.surface_physics?.outside_convection === 'doe2' || options.air_heat_capacity === 'outdoor' || doc.zones.some((z) => z.emitters.some((e) => e.kind === 'underfloor'))
+    // Brief 128: an MVHR's summer bypass decides each step from the room's air (an air line, as windows are).
+    || doc.zones.some((z) => z.ventilation.some((v) => v.enabled && v.summer_bypass === true))
 
   // The window junction over several zones: 4√A per facade (all its glazing, every zone), shared out by area. On one
   // zone with one glazing surface per facade this is Engine 1's 4√A per surface; cutting a facade into storeys does
@@ -479,6 +481,33 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
   // Brief 115: weather-driven air, per zone, and what it recorded each hour.
   const airInflow: Float64Array[] = [], airOpen: Float64Array[] = []
   let airAtOf: (zi: number) => ((h: number, room_c: number, te: number, out: Float64Array, w: number, frac: number) => void) | null = () => null
+  // Brief 128: each MVHR with a summer bypass, an air line after the weather-driven ones (none without weather air).
+  // Open (the room's air at the step before above its temperature, outside cooler than the room and not below its
+  // least): the supply air is outdoor air, so the line adds the recovered share ρc·q·η·running back to the outdoor air,
+  // at the outdoor air's ρc when the run uses it (as the network scales the mechanical lines).
+  const nWeatherLines = weatherAir ? AIR_LINES.length : 0
+  const bypassOf = mech.map((ms) => ms.flatMap((m, j) => (m.bypass && m.recovery > 0 ? [{ m, j }] : [])))
+  const bypassOpen = bypassOf.map((b) => (b.length ? new Float64Array(H) : null))
+  const bypassRc = (() => {
+    if (options.air_heat_capacity !== 'outdoor') return null
+    const pr = weather.hours.pressure, hw = airWeather(weather.hours, weather.header.elevation).w
+    return (h: number, te: number, frac: number) => {
+      const hp = h > 0 ? h - 1 : Math.min(23, H - 1)
+      return outdoorAirRhoCp(te, pr[hp] + (pr[h] - pr[hp]) * frac, hw[hp] + (hw[h] - hw[hp]) * frac) / K.rho_c_air
+    }
+  })()
+  const bypassLines = (zi: number, h: number, room: number, te: number, out: Float64Array, w: number, frac: number) => {
+    const b = bypassOf[zi]
+    const open = te < room ? 1 : 0
+    let any = 0
+    for (let k = 0; k < b.length; k++) {
+      const { m } = b[k]
+      const on = open && room > m.bypass!.above_c && te >= m.bypass!.outdoor_min_c && m.running[h] > 0
+      out[nWeatherLines + k] = on ? K.rho_c_air * m.flow_m3s * m.recovery * m.running[h] * (bypassRc ? bypassRc(h, te, frac) : 1) : 0
+      if (on) any = 1
+    }
+    if (w > 0 && any) bypassOpen[zi]![h] += w
+  }
   if (weatherAir) {
     // Review F3: under weather-driven air an extract fan (MEV) is a fixed flow out of the room, in its pressure
     // balance; its air arrives through leakage, vents and windows (their lines), so its own conductance is not added
@@ -497,11 +526,15 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
     for (let zi = 0; zi < Zn; zi++) { airInflow.push(new Float64Array(H)); airOpen.push(new Float64Array(H)) }
     airAtOf = (zi) => {
       const m = airModels![zi]
+      const byp = bypassOf[zi].length > 0
       return (h, room, te, out, w, frac) => {
         const st = zoneAirStep(m, wx, h, room, te, out, frac)
         if (w > 0) { airInflow[zi][h] += w * st.m_in * 3600; airOpen[zi][h] += w * st.open_factor }
+        if (byp) bypassLines(zi, h, room, te, out, w, frac)
       }
     }
+  } else {
+    airAtOf = (zi) => (bypassOf[zi].length ? (h, room, te, out, w, frac) => bypassLines(zi, h, room, te, out, w, frac) : null)
   }
 
   // Internal gains per zone (Brief 105 Part 2).
@@ -701,7 +734,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
         initial_c: zone.setpoints.heat_c ?? weather.hours.dry_bulb[0],
         heating_cap_w: capOf(zi), heating_cap_at: capAtOf(zi), heating_convective_fraction: hcfHeatOf(zi), cooling_cap_w: coolCapOf(zi),
         heating_source: sourceOf(zi),
-        ...(weatherAir ? { air_at: airAtOf(zi), air_lines: AIR_LINES.length } : {}),
+        ...(weatherAir || bypassOf[zi].length ? { air_at: airAtOf(zi), air_lines: nWeatherLines + bypassOf[zi].length } : {}),
       })),
       elements: elements.map((element, k) => ({
         element, zone_a: zoneA[k], zone_b: zoneB[k], solar_absorbed_w_per_m2: absorbed[k],
@@ -764,7 +797,9 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
         mech[zi].forEach((m, j) => { if (!(mevInBalance[zi] && m.kind === 'mev')) mechW[j] += (v * m.h_w_per_k[h]) / tot })
       }
     }
-    if (al) { infW += kwh(al[0]) * 1000; ventW += kwh(al[1]) * 1000 }
+    if (al && weatherAir) { infW += kwh(al[0]) * 1000; ventW += kwh(al[1]) * 1000 }
+    // Brief 128: a bypass's air is its MVHR's: in that entry's line (Rule 9, one line per entry).
+    bypassOf[zi].forEach(({ j }, k) => { mechW[j] += kwh(al![nWeatherLines + k]) * 1000 })
     // Brief 123: an unheated loft has no heating or cooling line (nothing serves it), not a zero one.
     if (doc.zones[zi].conditioning !== 'unconditioned') {
       lines.push({ term: 'heating', surface_id: null, kwh: kwh(run.heating_w) })
@@ -787,8 +822,8 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
     lines.push({ term: 'infiltration', surface_id: null, kwh: infW / 1000 })
     lines.push({ term: 'permanent_vents', surface_id: null, kwh: ventW / 1000 })
     mech[zi].forEach((m, j) => lines.push({ term: 'mechanical_ventilation', surface_id: null, ventilation_id: m.id, kwh: mechW[j] / 1000 }))
-    if (al && airModels![zi].windows.length) lines.push({ term: 'window_ventilation', surface_id: null, kwh: kwh(al[2]) })
-    if (al && airModels![zi].turbulence && airModels![zi].windows.length) lines.push({ term: 'single_sided_turbulence', surface_id: null, kwh: kwh(al[3]) })
+    if (al && weatherAir && airModels![zi].windows.length) lines.push({ term: 'window_ventilation', surface_id: null, kwh: kwh(al[2]) })
+    if (al && weatherAir && airModels![zi].turbulence && airModels![zi].windows.length) lines.push({ term: 'single_sided_turbulence', surface_id: null, kwh: kwh(al[3]) })
     for (const t of Z.transmittedBySurface) lines.push({ term: 'solar_transmitted', surface_id: t.id, kwh: kwh(t.w) })
     if (options.glazing_solar === 'optical') lines.push({ term: 'solar_lost_through_glazing', surface_id: null, kwh: kwh(run.solar_lost_w) })
     if (options.other_gains) lines.push({ term: 'other_gains', surface_id: null, kwh: kwh(run.other_gains_w) })
@@ -868,6 +903,8 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       },
       emitters: em ? { cap_w: em.cap_w, radiant_fraction: em.radiant_fraction, hours_at_cap: atCap, emitters: em.emitters, slab: em.slab } : null,
       cooling_units: cu ? { cap_w: cu.cap_w, hours_at_cap: atCoolCap, units: cu.units } : null,
+      // Brief 128: the share of each hour an MVHR's summer bypass was open, and the hours it opened at all.
+      ...(bypassOpen[zi] ? { mvhr_bypass: { open_fraction: bypassOpen[zi]!, hours_open: bypassOpen[zi]!.reduce((t, x) => t + (x > 0 ? 1 : 0), 0) } } : {}),
       ...(weatherAir ? { air: { inflow_kg_per_h: airInflow[zi], window_open_fraction: airOpen[zi], hours_windows_open: airOpen[zi].reduce((t, x) => t + (x > 0 ? 1 : 0), 0), leakage: airModels![zi].fixed_leakage ? 'q50_over_20' as const : 'weather' as const } } : {}),
       breakdown: lines,
       closure,
