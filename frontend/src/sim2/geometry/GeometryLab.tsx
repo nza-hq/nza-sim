@@ -41,7 +41,7 @@ import { CLOSE_PX, SNAP_PX, createDrawCore } from './ported/drawCore'
 import { type Hit, ccw, labelAt, nearestEdge, squareCut, zoneAt, zoneTint } from './ported/zones'
 import { FinishInfo, FinishRows } from './Finishes'
 import { carpetIn } from './toDocument'
-import { FRESH_AIR_BASES, LIGHTING_BY, type LightingBy, type LuminaireType, lightingBy, roomLuminaires } from './plan'
+import { FRESH_AIR_BASES, LIGHTING_BY, type LightingBy, type LuminaireType, lightingBy, roomLuminaires, roomHeight, floorHeights } from './plan'
 import { roomAsks, roomPeople } from './asks'
 import { ALWAYS, newPlan, AIR_TERRAINS, WINDOW_STYLES, type WindowOpening, type WindowRule, type WindowStyle, type TrickleVent, type BuildingInputs, type DhwInputs, EMITTER_KINDS, type EmitterKind, type EmitterType, isWet, coolingKind, noDhw, FABRIC_ELEMENTS, type FabricElement, noBuildingInputs, type FabricType, type OtherLoadInput, type OwnProfile, type ProfileType, type ProjectInfo, removeFloor, FLOOR_NAMES, isTemperature, tempRange, newOwnProfile, type Plan, type PlanControl, type PlanPumps, CONTROLLERS, MONTHS, monthsText, noPumps, type PlanSystem, SERVICES, type Service, type SpaceType, type Span, USES, type XY, floorsOf, onFloor, allWindows, along, blankZone, compass16, dist, emptyPlan, floorArea, ringArea, profileOf, profilesOfKind, upgradePlan, wallRuns } from './plan'
 import { ApplyBarTarget, ChooseList, GivePanel, type Item, type Kind, type NavSection, Sw, type Swatch } from './ApplyPanels'
@@ -3515,6 +3515,20 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
                   <span>Storey height</span>
                   <Num value={plan.storey_height_m} unit="m" step={0.1} min={2} onCommit={(v) => v > 0 && commit({ ...plan, storey_height_m: v })} />
                 </div>
+                {(plan.floors?.length ?? 0) > 1 && (() => {
+                  // 3 Dec 2026: this floor's own height (a tall ground floor); blank keeps the building's.
+                  const i = plan.active_floor ?? 0, f = plan.floors![i]!
+                  const setFH = (v: number | undefined) => commit({ ...plan, floors: plan.floors!.map((x, k) => (k === i ? (v == null ? (({ height_m: _h, ...rest }) => rest)(x) : { ...x, height_m: v }) : x)) })
+                  return (
+                    <>
+                      <div className="gl-row">
+                        <span>{f.name} height</span>
+                        <Num value={f.height_m ?? plan.storey_height_m} unit="m" step={0.1} min={2} onCommit={(v) => v > 0 && setFH(v)} />
+                      </div>
+                      {f.height_m != null && <p className="gl-hint"><button type="button" className="gl-btn quiet" onClick={() => setFH(undefined)}>Use the storey height</button></p>}
+                    </>
+                  )
+                })()}
                 <div className="gl-btns">
                   <button type="button" className="gl-btn quiet" onClick={() => fitTo(plan.blocks.flat())}>Fit to screen</button>
                   <button type="button" className="gl-btn quiet" onClick={() => { commit({ ...newPlan(), storey_height_m: plan.storey_height_m }); setSel(null); toMode('outline'); setTool('rect') }}>Clear all</button>
@@ -3833,7 +3847,7 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
                 ) : (
                   <b>{selRooms.length} rooms</b>
                 )}
-                <small>{f1(selRooms.reduce((t, r) => t + ringArea(r.ring), 0))} m² · ground floor</small>
+                <small>{f1(selRooms.reduce((t, r) => t + ringArea(r.ring), 0))} m² · {(floorsOf(plan)[plan.active_floor ?? 0]?.name ?? 'Ground floor').toLowerCase()}</small>
               </div>
               <button type="button" className="gl-x" aria-label="Close" onClick={() => setSel(null)}>×</button>
             </div>
@@ -3849,6 +3863,22 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
                 </div>
                 <p className="gl-hint">A zone is a group of rooms the model treats as one space.</p>
               </div>
+              {(() => {
+                // 3 Dec 2026 (office stress test): a room's own floor-to-floor height (a wing built at another height).
+                const fh = floorHeights(plan)[plan.active_floor ?? 0] ?? plan.storey_height_m
+                const hs = [...new Set(selRooms.map((r) => roomHeight({ storey_height_m: fh }, r)))]
+                const own = selRooms.some((r) => r.height_m != null)
+                const setH = (v: number | undefined) => commit({ ...plan, rooms: plan.rooms.map((r) => (selRooms.some((x) => x.id === r.id) ? (v == null ? (({ height_m: _h, ...rest }) => rest)(r) : { ...r, height_m: v }) : r)) })
+                return (
+                  <div className="gl-sec">
+                    <div className="gl-row">
+                      <span>Height, floor to floor</span>
+                      <Num value={hs.length === 1 ? hs[0]! : ""} unit="m" step={0.1} min={2} onCommit={(v) => v > 0 && setH(v)} />
+                    </div>
+                    <p className="gl-hint">{own ? <>Set for {one ? 'this room' : 'these rooms'}. <button type="button" className="gl-btn quiet" onClick={() => setH(undefined)}>Use the floor's {fh} m</button></> : `The floor's height, ${fh} m. Type another for a part of the building built at a different height.`}</p>
+                  </div>
+                )
+              })()}
               <div className="gl-sec">
                 <div className="gl-btns">
                   {selRooms.length > 1 && (

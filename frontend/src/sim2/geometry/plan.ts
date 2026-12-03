@@ -37,6 +37,9 @@ export type PlanRoom = {
   /** 19 Nov 2026 (Linzie: "the number of luminaires and the output of each one"): the room's luminaires, how many of
    * each luminaire type. Used when its space type's lighting is counted by luminaires. */
   luminaires?: Array<{ type: string; count: number }>
+  /** 3 Dec 2026 (office stress test: a 1960s core at 3.3 m, a 1990s wing at 3.6 m, a 2020s extension at 4.0 m): this
+   * room's floor-to-floor height, m. Absent: its floor's height (PlanFloor.height_m), else the building's storey height. */
+  height_m?: number
 }
 /** A zone: a group of rooms that the model treats as one air volume, with what is assigned to it. Null is unset. */
 export type PlanZone = { id: string; name: string; use: string | null; heating: string | null; cooling: string | null }
@@ -483,11 +486,28 @@ export type ProjectInfo = { reference?: string; client?: string; address?: strin
 
 /** One floor of a building with more than one (Plan.floors). Rooms, zones and windows keep ids unique over the whole
  * building; a zone's rooms are all on one floor. */
-export type PlanFloor = { name: string; blocks: XY[][]; rooms: PlanRoom[]; windows: Win[]; wall_spans: TypeSpan[]; roof?: RoofRecipe; roof_parts?: RoofPart[]; curves?: WallCurve[] }
+export type PlanFloor = {
+  name: string; blocks: XY[][]; rooms: PlanRoom[]; windows: Win[]; wall_spans: TypeSpan[]; roof?: RoofRecipe; roof_parts?: RoofPart[]; curves?: WallCurve[]
+  /** 3 Dec 2026: this floor's floor-to-floor height, m (a tall ground floor, a plant floor). Absent: the building's storey height. */
+  height_m?: number
+}
+/** 3 Dec 2026: a room's floor-to-floor height: its own, else its floor's (the plan being edited carries its floor's
+ * height as `storey_height_m` while it is built, see toDocument), else the building's storey height. */
+export const roomHeight = (plan: Pick<Plan, 'storey_height_m'>, r: Pick<PlanRoom, 'height_m'>) => (r.height_m != null && r.height_m > 0 ? r.height_m : plan.storey_height_m)
+/** The tallest room on the floor being edited (windows and doors are checked against it; each zone's own walls against
+ * its own height when the document is built). */
+export const tallestRoom = (plan: Pick<Plan, 'storey_height_m' | 'rooms' | 'floors' | 'active_floor'>) => {
+  const fh = plan.floors?.[plan.active_floor ?? 0]?.height_m
+  const base = fh != null && fh > 0 ? fh : plan.storey_height_m
+  return Math.max(base, ...plan.rooms.map((r) => roomHeight({ storey_height_m: base }, r)))
+}
+/** Each floor's floor-to-floor height (its own, else the building's storey height), ground first. */
+export const floorHeights = (plan: Plan): number[] => floorsOf(plan).map((f) => (f.height_m != null && f.height_m > 0 ? f.height_m : plan.storey_height_m))
 
 /** Every floor, ground first, the one being edited as it is now. A plan with no `floors` is one floor. */
 export function floorsOf(plan: Plan): PlanFloor[] {
-  const here: PlanFloor = { name: plan.floors?.[plan.active_floor ?? 0]?.name ?? 'Ground floor', blocks: plan.blocks, rooms: plan.rooms, windows: plan.windows, wall_spans: plan.wall_spans, ...(plan.roof ? { roof: plan.roof } : {}), ...(plan.roof_parts ? { roof_parts: plan.roof_parts } : {}), ...(plan.curves ? { curves: plan.curves } : {}) }
+  const was = plan.floors?.[plan.active_floor ?? 0]
+  const here: PlanFloor = { name: was?.name ?? 'Ground floor', ...(was?.height_m != null ? { height_m: was.height_m } : {}), blocks: plan.blocks, rooms: plan.rooms, windows: plan.windows, wall_spans: plan.wall_spans, ...(plan.roof ? { roof: plan.roof } : {}), ...(plan.roof_parts ? { roof_parts: plan.roof_parts } : {}), ...(plan.curves ? { curves: plan.curves } : {}) }
   if (!plan.floors?.length) return [here]
   return plan.floors.map((f, i) => (i === (plan.active_floor ?? 0) ? here : f))
 }
@@ -655,7 +675,7 @@ export function allWindows(plan: Plan): { windows: PlacedWindow[]; problems: Arr
     const run = runs[w.wall]
     if (!run) problems.push({ set: w.id, why: 'Its wall is gone' })
     else if (w.t_m < -1e-6 || w.t_m + w.width_m > run.length_m + 1e-6) problems.push({ set: w.id, why: 'It runs off the end of its wall' })
-    else if (w.sill_m + w.height_m > plan.storey_height_m + 1e-9) problems.push({ set: w.id, why: 'It is taller than the storey' })
+    else if (w.sill_m + w.height_m > tallestRoom(plan) + 1e-9) problems.push({ set: w.id, why: 'It is taller than the storey' })
     else windows.push({ set: w.id, wall: w.wall, offset_m: w.t_m, width_m: w.width_m, height_m: w.height_m, sill_m: w.sill_m, shading_m: w.shading_m, door: !!w.door })
   }
   return { windows, problems }

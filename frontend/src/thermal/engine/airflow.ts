@@ -516,7 +516,7 @@ export function buildAirModels(doc: DocLike, envelopeArea: number[], hoursOf: (r
     let rule: WindowRule | null = null
     if (windows.length) {
       const ci = doc.controls.findIndex((c) => c.target.kind === 'window' && c.target.ref === zone.id)
-      if (ci < 0) throw new AirflowError(`zone "${zone.id}" has opening windows: give it a window rule on the control map`, `${zp}`)
+      if (ci < 0) throw new AirflowError(`"${zone.name || zone.id}" has opening windows: give it a window rule on the control map (Controls, Windows for its space type)`, `${zp}`)
       const c = doc.controls[ci], cp = `controls[${ci}]`
       if (c.rule == null) throw new AirflowError('the window rule: temperature or timetable', `${cp}.rule`)
       if (c.rule === 'adaptive') throw new AirflowError('adaptive window rules are not modelled yet (Brief 115 follow-up); use temperature or timetable', `${cp}.rule`)

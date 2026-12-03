@@ -6,7 +6,7 @@
  * Windows are single items on a wall run (left edge `t_m`); a window belongs to the piece its middle is on. Wall types
  * are stretches of a run; a piece's type is the one at its middle (the default type where none is set).
  */
-import { type FabricElement, type Plan, type Span, type Win, edgesOf, layoutIn, wallRuns } from './plan'
+import { type FabricElement, type Plan, type Span, type Win, edgesOf, layoutIn, tallestRoom, wallRuns } from './plan'
 
 /** A room's stretch of an outside wall. */
 export type WallPiece = Span & { room: string; zone: string; length_m: number }
@@ -81,13 +81,13 @@ export function setOpeningsIn(plan: Plan, s: Span, win: WindowSpec | null, door:
   if (!n && !m) return { plan: { ...plan, windows: keep } }
   if (n) {
     // The window checks (size, sill, storey height) on their own first.
-    const l = layoutIn({ ...s, t1: s.t0 + 1e9 }, win!, plan.storey_height_m)
+    const l = layoutIn({ ...s, t1: s.t0 + 1e9 }, win!, tallestRoom(plan))
     if ('why' in l) return l
   }
   if (m) {
     if (!Number.isInteger(m)) return { why: 'Number of doors must be a whole number' }
     if (!(door!.width_m > 0) || !(door!.height_m > 0)) return { why: 'Door size must be more than zero' }
-    if (door!.height_m > plan.storey_height_m + 1e-9) return { why: `A ${door!.height_m} m door is taller than the storey (${plan.storey_height_m} m)` }
+    if (door!.height_m > tallestRoom(plan) + 1e-9) return { why: `A ${door!.height_m} m door is taller than the storey (${tallestRoom(plan)} m)` }
   }
   const slots = new Set(doorSlots(n, m))
   const items = Array.from({ length: n + m }, (_, i) => slots.has(i))
@@ -118,7 +118,7 @@ export function changeWindow(plan: Plan, id: string, to: Partial<Pick<Win, 't_m'
     windows: plan.windows.map((w) => {
       if (w.id !== id) return w
       const L = runs[w.wall]?.length_m ?? w.t_m + w.width_m
-      const H = plan.storey_height_m
+      const H = tallestRoom(plan)
       const width = to.width_m ?? w.width_m
       const height = Math.min(H, to.height_m ?? w.height_m)
       const door = to.door ?? !!w.door
