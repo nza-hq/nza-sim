@@ -647,6 +647,46 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
   const vars = ['Zone Ideal Loads Supply Air Sensible Heating Energy', 'Zone Ideal Loads Supply Air Sensible Cooling Energy', 'Zone Mean Air Temperature', 'Zone Operative Temperature']
   vars.forEach((v, i) => put('Output:Variable', `Output:Variable ${i + 1}`, { key_value: '*', variable_name: v, reporting_frequency: 'Hourly' }))
 
+  // Dec 2026 (BB101 school test): each zone's long-wave view factors, given. The model holds no plan for a room's
+  // inside surfaces (partitions and floors between rooms are placed as rectangles facing one way), so EnergyPlus's own
+  // approximate view factors could not see between a corridor's many same-facing partitions: its ScriptF exchange then
+  // lost 7.9 MWh a year in four corridors of the teaching block ("view factors not complete … unenclosed zone"). Given
+  // instead: F_ij = A_j / ΣA over the zone's surfaces (net walls, windows, floors, ceilings, partitions), reciprocal and
+  // summing to 1, the same area-weighted exchange the hourly run's star node makes (network.ts).
+  {
+    const area = (pts: Vec[]) => {
+      let c: Vec = [0, 0, 0]
+      for (let k = 0; k < pts.length; k++) c = add(c, cross(pts[k], pts[(k + 1) % pts.length]))
+      return 0.5 * Math.hypot(c[0], c[1], c[2])
+    }
+    const byZone = new Map<string, { name: string; a: number }[]>()
+    const hostArea = new Map<string, number>()
+    for (const [name, o] of Object.entries(ep['BuildingSurface:Detailed'] ?? {})) {
+      const pts = (o.vertices as Array<Record<string, number>>).map((v) => [v.vertex_x_coordinate, v.vertex_y_coordinate, v.vertex_z_coordinate] as Vec)
+      hostArea.set(name, area(pts))
+    }
+    const subs = new Map<string, { name: string; a: number }[]>()
+    for (const [name, o] of Object.entries(ep['FenestrationSurface:Detailed'] ?? {})) {
+      const pts: Vec[] = []
+      for (let k = 1; k <= 4; k++) pts.push([o[`vertex_${k}_x_coordinate`] as number, o[`vertex_${k}_y_coordinate`] as number, o[`vertex_${k}_z_coordinate`] as number])
+      const host = o.building_surface_name as string
+      subs.set(host, [...(subs.get(host) ?? []), { name, a: area(pts) }])
+    }
+    for (const [name, o] of Object.entries(ep['BuildingSurface:Detailed'] ?? {})) {
+      const zn = o.zone_name as string
+      const own = subs.get(name) ?? []
+      const net = hostArea.get(name)! - own.reduce((t, x) => t + x.a, 0)
+      byZone.set(zn, [...(byZone.get(zn) ?? []), { name, a: net }, ...own])
+    }
+    for (const [zn, list] of byZone) {
+      const tot = list.reduce((t, x) => t + x.a, 0)
+      if (!(tot > 0)) continue
+      const view_factors: Obj[] = []
+      for (const i of list) for (const j of list) view_factors.push({ from_surface: i.name, to_surface: j.name, view_factor: r6(j.a / tot) })
+      put('ZoneProperty:UserViewFactors:BySurfaceName', `${zn} view factors`, { zone_or_zonelist_or_space_or_spacelist_name: zn, view_factors })
+    }
+    note('Long-wave between a room\'s inside surfaces: each surface sees the others in proportion to their area (EnergyPlus is given these view factors), as the hourly run takes it; the model holds no plan of the room\'s inside to work them out from.')
+  }
   if (shaded.length) notes.unshift(`Overhangs and fins are not carried (EnergyPlus needs each window's real size and position, which the model does not hold yet), so ${shaded.length === 1 ? 'one window has' : `${shaded.length} windows have`} more sun in EnergyPlus than in NZA Sim: ${shaded.join(', ')}.`)
   return { epjson: ep, schedules_csv: cols.csv(), zones, notes }
 }
