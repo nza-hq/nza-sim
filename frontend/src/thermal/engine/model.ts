@@ -16,8 +16,8 @@ import { ENGINE_CONSTANTS as K } from './constants'
 import { ElementError, innerElement, layerFaceNode, opaqueElement, windowElement, type ConstructionBody, type Element, type Layer } from './elements'
 import { runNetwork } from './network'
 import type { BreakdownLine, ModelResults, PlantResults, ZoneResults } from './results'
-import { shadingFactor } from './shading'
-import { solarOnSurface, type SolarOptions } from './solar'
+import { checkFrame, frameBeamFraction, frameDiffuseFactor, shadingFactor } from './shading'
+import { solarOnSurface, sunTrack, type SolarOptions } from './solar'
 import { simpleGlazingAngular, simpleGlazingOptics } from './glazing'
 import type { Weather } from './types'
 import { runZone } from './zone'
@@ -103,6 +103,13 @@ export interface RunOptions {
    * the diffuse transmittance and is absorbed at the diffuse absorptance (the frame share absorbs). No F_W.
    */
   glazing_solar?: 'g_value' | 'optical'
+  /**
+   * How window shading is worked out (Dec 2026). Absent or 'factor': today's tool's correlation, one factor all year by
+   * facade (shading.ts shadingFactor). 'geometric': a window frame (shading.frame) shades the beam by the sun's position
+   * each hour and the sky by the frame's view of it (shading.ts frameBeamFraction / frameDiffuseFactor). Today's
+   * tool's overhang and fins state no window size, so they keep the factor under either.
+   */
+  shading?: 'factor' | 'geometric'
   /**
    * Share of transmitted solar given straight to the air node (Brief 104 Part 1b). Absent: ISO 52016-1 Annex B's
    * default, ENGINE_CONSTANTS.solar_convective_fraction (0.1). EnergyPlus gives none to the air: all of it lands on
@@ -241,9 +248,26 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
         const ff = s.frame_fraction
         if (ff == null) throw new ModelError('required', `${path}.frame_fraction`)
         const facade = s.facade
-        const hasShading = !!(s.shading?.overhang?.depth_m || s.shading?.fins?.left_depth_m || s.shading?.fins?.right_depth_m)
-        if (hasShading && facade == null) throw new ModelError('shading needs the facade label', `${path}.facade`)
-        const sf = facade ? shadingFactor(facade, s.shading) : 1
+        const hasShading = !!(s.shading?.overhang?.depth_m || s.shading?.fins?.left_depth_m || s.shading?.fins?.right_depth_m || s.shading?.frame?.depth_m)
+        if (options.shading != null && options.shading !== 'factor' && options.shading !== 'geometric') throw new ModelError("'factor' or 'geometric'", 'options.shading')
+        const geometric = options.shading === 'geometric'
+        const fr = geometric && s.shading?.frame?.depth_m ? s.shading.frame : null
+        if (fr && (s.shading?.overhang?.depth_m || s.shading?.fins?.left_depth_m || s.shading?.fins?.right_depth_m)) {
+          throw new ModelError('a window frame and an overhang or fins on one surface would shade it twice', `${path}.shading`)
+        }
+        if (hasShading && !fr && facade == null) throw new ModelError('shading needs the facade label', `${path}.facade`)
+        if (fr) { try { checkFrame(fr, `${path}.shading.frame`) } catch (e) { throw new ModelError((e as Error).message, `${path}.shading.frame`) } }
+        // Geometric: beam by the sun's position each hour, the sky by the frame's view of it; ground-reflected unshaded
+        // (shading.ts says why).
+        let fb: Float64Array | null = null, fd = 1
+        if (fr && s.tilt_deg <= 90 + 1e-9) {
+          const tr = sunTrack(weather, options.solar)
+          fb = new Float64Array(H)
+          const gs = ((s.azimuth_deg ?? 0) * Math.PI) / 180
+          for (let h = 0; h < H; h++) if (tr.up[h]) fb[h] = frameBeamFraction(fr, tr.sinAlt[h], tr.cosAlt[h], tr.az[h] - gs)
+          fd = frameDiffuseFactor(fr)
+        }
+        let sf = fr ? 1 : facade ? shadingFactor(facade, s.shading) : 1
         const optical = options.glazing_solar === 'optical'
         if (options.glazing_solar != null && options.glazing_solar !== 'g_value' && !optical) throw new ModelError("'g_value' or 'optical'", 'options.glazing_solar')
         const op = optical ? simpleGlazingOptics(u, g, path) : null
@@ -277,13 +301,40 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
             opticalCache.set(ok, o)
           }
           const share = (1 - ff) * sf
-          for (let h = 0; h < H; h++) {
-            w[h] = o.t[h] * share * s.area_m2
-            Z.solarTransmitted[h] += w[h]
-            if (sp?.beam_on_floor) Z.solarBeam[h] += o.beam[h] * share * s.area_m2
-            // Absorbed in the pane, per m² of window: the glass share of the opening only (the frame takes no solar here).
-            a[h] = o.a[h] * share
+          if (fb) {
+            // Shaded by the frame: the beam's transmitted and absorbed parts by the sunlit share, diffuse by the view.
+            let shaded = 0, open = 0
+            for (let h = 0; h < H; h++) {
+              const dif = sun.diffuse[h] + sun.reflected[h], difS = sun.diffuse[h] * fd + sun.reflected[h]
+              const tb = o.beam[h], ab = o.a[h] - dif * ang.a_dif
+              const t = tb * fb[h] + difS * ang.t_dif
+              w[h] = t * share * s.area_m2
+              Z.solarTransmitted[h] += w[h]
+              if (sp?.beam_on_floor) Z.solarBeam[h] += tb * fb[h] * share * s.area_m2
+              a[h] = (ab * fb[h] + difS * ang.a_dif) * share
+              shaded += t; open += o.t[h]
+            }
+            sf = open > 0 ? shaded / open : 1
+          } else {
+            for (let h = 0; h < H; h++) {
+              w[h] = o.t[h] * share * s.area_m2
+              Z.solarTransmitted[h] += w[h]
+              if (sp?.beam_on_floor) Z.solarBeam[h] += o.beam[h] * share * s.area_m2
+              // Absorbed in the pane, per m² of window: the glass share of the opening only (the frame takes no solar here).
+              a[h] = o.a[h] * share
+            }
           }
+        } else if (sun && fb) {
+          const f = g * fw * (1 - ff) * s.area_m2
+          let shaded = 0, open = 0
+          for (let h = 0; h < H; h++) {
+            const beam = sun.direct[h] * fb[h]
+            const t = beam + sun.diffuse[h] * fd + sun.reflected[h]
+            w[h] = t * f; Z.solarTransmitted[h] += w[h]
+            if (sp?.beam_on_floor) Z.solarBeam[h] += Math.min(beam * f, w[h])
+            shaded += t; open += sun.total[h]
+          }
+          sf = open > 0 ? shaded / open : 1
         } else if (sun) {
           const f = g * fw * (1 - ff) * sf * s.area_m2
           for (let h = 0; h < H; h++) { w[h] = sun.total[h] * f; Z.solarTransmitted[h] += w[h] }

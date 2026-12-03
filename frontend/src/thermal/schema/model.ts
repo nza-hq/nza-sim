@@ -213,6 +213,11 @@ export const Shading = z
   .object({
     overhang: z.object({ depth_m: nonNeg, offset_m: finite }).strict().optional(),
     fins: z.object({ left_depth_m: nonNeg, right_depth_m: nonNeg }).strict().optional(),
+    /**
+     * Dec 2026: a frame round each window on the surface (overhang, two fins and a sill of one depth, flush with the
+     * window's edges), with the size of one window, so the run can shade by the sun's position (engine/shading.ts).
+     */
+    frame: z.object({ depth_m: nonNeg, window_width_m: finite.positive(), window_height_m: finite.positive() }).strict().optional(),
   })
   .strict()
 

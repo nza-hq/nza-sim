@@ -298,14 +298,22 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
     return n === 1 ? base : `${base}_${n}`
   }
 
-  const shade = (ws: Array<{ shading_m: number }>) => {
+  // Dec 2026: the plan's shading is a frame round each window (fins, overhang and sill, as the 3D view draws it), carried
+  // with one window's size so the run shades by the sun's position (engine/shading.ts). Today's correlation reads its
+  // depth as an overhang at the window head, as before.
+  const shade = (ws: Array<{ shading_m: number; width_m: number; height_m: number }>) => {
     const d = ws[0]?.shading_m ?? 0
     if (!(d > 0)) return {}
     if (ws.some((x) => Math.abs(x.shading_m - d) > 1e-9)) {
       notes.push('Windows with different shading depths share one glazing surface; its shading is left out')
       return {}
     }
-    return { shading: { overhang: { depth_m: r3(d), offset_m: 0 } } }
+    const W = ws[0].width_m, Hh = ws[0].height_m
+    if (ws.some((x) => Math.abs(x.width_m - W) > 1e-9 || Math.abs(x.height_m - Hh) > 1e-9)) {
+      notes.push('Shaded windows of different sizes share one glazing surface; its shading is left out')
+      return {}
+    }
+    return { shading: { frame: { depth_m: r3(d), window_width_m: r3(W), window_height_m: r3(Hh) } } }
   }
   const doorIds = new Set<string>()
   let windowsPlaced = 0

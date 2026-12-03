@@ -406,29 +406,54 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
         sun_exposure: ground ? 'NoSun' : 'SunExposed', wind_exposure: ground ? 'NoWind' : 'WindExposed', number_of_vertices: 4, vertices: vertices(rect(o, f, 0, 0, w, h)),
       })
       if (hosted.length) {
-        // A row of windows with small gaps; each split into glass and frame (Brief 104 Part 1b).
+        // A row of windows with small gaps; each split into glass and frame (Brief 104 Part 1b). Dec 2026: a glazing
+        // surface with a window frame (shading.frame) is laid out as its windows at their own size, each centred in the
+        // wall's height and boxed by its frame (overhang, fins and sill, as shading surfaces); the others fill the wall's
+        // height less a margin, as before.
         const m = windowMargin(h)
         const hw = h - 2 * m
-        const widths = hosted.map((x) => x.s.area_m2 / hw)
-        const gap = (w - widths.reduce((a, c) => a + c, 0)) / (hosted.length + 1)
+        type Pane = { k: number; j: number; w: number; y: number; hh: number; frame: { depth_m: number } | null }
+        const panes: Pane[] = []
+        hosted.forEach(({ s: g, i: gi }, k) => {
+          const fr = g.shading?.frame
+          if (fr && fr.depth_m > 0) {
+            const n = g.window_count ?? 0
+            if (!(n >= 1) || Math.abs(n * fr.window_width_m * fr.window_height_m - g.area_m2) > 0.01 * g.area_m2 + 1e-6) {
+              throw new EnergyPlusInputError(`the window frame's window size times the window count (${n}) is not the surface's area`, `surfaces[${gi}].shading.frame`)
+            }
+            if (fr.window_height_m > h - 0.02) throw new EnergyPlusInputError('the framed windows are taller than their wall', `surfaces[${gi}].shading.frame`)
+            for (let j = 0; j < n; j++) panes.push({ k, j, w: fr.window_width_m, y: (h - fr.window_height_m) / 2, hh: fr.window_height_m, frame: fr })
+          } else panes.push({ k, j: 0, w: g.area_m2 / hw, y: m, hh: hw, frame: null })
+        })
+        const gap = (w - panes.reduce((a, c) => a + c.w, 0)) / (panes.length + 1)
         if (!(gap > 0.001)) throw new EnergyPlusInputError(`the windows on "${s.id}" fill it completely; EnergyPlus needs a little wall around them`, p)
         let x = gap
-        hosted.forEach(({ s: g, i: gi }, k) => {
+        const nf = normal(az, s.tilt_deg)
+        const pt = (px: number, py: number, out: number): Vec => add(o, add(add(mul(f.right, px), mul(f.up, py)), mul(nf, out)))
+        for (const pane of panes) {
+          const { s: g, i: gi } = hosted[pane.k]
           const gp = `surfaces[${gi}]`, gb = bodyOf(g, gp)
           const gu = num(g.construction_ref.u_value_override) ?? num(gb.u_value_W_per_m2K)
           const gg = num(g.construction_ref.g_value_override) ?? num(g.g_value) ?? num(gb.g_value)
           if (gu == null) throw new EnergyPlusInputError('glazing needs a U', `${gp}.construction_ref`)
           if (gg == null) throw new EnergyPlusInputError('glazing needs a g-value', `${gp}.g_value`)
           const ff = g.frame_fraction ?? 0
-          const wg = widths[k] * (1 - ff), wf = widths[k] * ff
-          const gn = epName(g.id)
-          put('FenestrationSurface:Detailed', gn, { surface_type: 'Window', construction_name: glazing(gu, gg), building_surface_name: sname, multiplier: 1, ...windowVertices(rect(o, f, x, m, wg, hw)) })
-          if (wf > 0) put('FenestrationSurface:Detailed', `${gn}_frame`, { surface_type: 'Window', construction_name: glazing(gu, 0.0001), building_surface_name: sname, multiplier: 1, ...windowVertices(rect(o, f, x + wg, m, wf, hw)) })
-          if (g.shading?.overhang?.depth_m || g.shading?.fins?.left_depth_m || g.shading?.fins?.right_depth_m) {
-            shaded.push(g.id)
+          const wg = pane.w * (1 - ff), wf = pane.w * ff
+          const gn = epName(pane.j === 0 ? g.id : `${g.id}_w${pane.j + 1}`)
+          put('FenestrationSurface:Detailed', gn, { surface_type: 'Window', construction_name: glazing(gu, gg), building_surface_name: sname, multiplier: 1, ...windowVertices(rect(o, f, x, pane.y, wg, pane.hh)) })
+          if (wf > 0) put('FenestrationSurface:Detailed', `${gn}_frame`, { surface_type: 'Window', construction_name: glazing(gu, 0.0001), building_surface_name: sname, multiplier: 1, ...windowVertices(rect(o, f, x + wg, pane.y, wf, pane.hh)) })
+          if (pane.frame) {
+            const d = pane.frame.depth_m, x0 = x, x1 = x + pane.w, y0 = pane.y, y1 = pane.y + pane.hh
+            const piece = (name: string, pts: Vec[]) => put('Shading:Building:Detailed', `${gn}_${name}`, { number_of_vertices: 4, vertices: vertices(pts) })
+            piece('overhang', [pt(x0, y1, d), pt(x0, y1, 0), pt(x1, y1, 0), pt(x1, y1, d)])
+            piece('sill', [pt(x0, y0, 0), pt(x0, y0, d), pt(x1, y0, d), pt(x1, y0, 0)])
+            piece('fin_left', [pt(x0, y1, 0), pt(x0, y1, d), pt(x0, y0, d), pt(x0, y0, 0)])
+            piece('fin_right', [pt(x1, y1, d), pt(x1, y1, 0), pt(x1, y0, 0), pt(x1, y0, d)])
+          } else if (g.shading?.overhang?.depth_m || g.shading?.fins?.left_depth_m || g.shading?.fins?.right_depth_m) {
+            if (!shaded.includes(g.id)) shaded.push(g.id)
           }
-          x += widths[k] + gap
-        })
+          x += pane.w + gap
+        }
       }
       // Permanent vents: the flow per unit wind the document states (its cd, flow mode and the site exposure: the same
       // CIBSE / EN 16798-7 coefficient the hourly run takes, air.ts ventCoefficient, read from the run), on EnergyPlus's

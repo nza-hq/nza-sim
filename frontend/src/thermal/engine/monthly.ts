@@ -309,7 +309,7 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
         if (g == null) throw new ModelError('glazing needs a g-value (override, surface or library)', `${path}.g_value`)
         const ff = s.frame_fraction
         if (ff == null) throw new ModelError('required', `${path}.frame_fraction`)
-        const hasShading = !!(s.shading?.overhang?.depth_m || s.shading?.fins?.left_depth_m || s.shading?.fins?.right_depth_m)
+        const hasShading = !!(s.shading?.overhang?.depth_m || s.shading?.fins?.left_depth_m || s.shading?.fins?.right_depth_m || s.shading?.frame?.depth_m)
         if (hasShading && s.facade == null) throw new ModelError('shading needs the facade label', `${path}.facade`)
         const sf = s.facade ? shadingFactor(s.facade, s.shading) : 1
         const optical = options.glazing_solar === 'optical'

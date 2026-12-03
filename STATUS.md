@@ -2,6 +2,18 @@
 
 > **Reconciled 2026-05-28** as part of Brief 72 Part 1. Source: `git log --oneline 9fde212..286f57c` (Brief 64 close → tip-of-main at brief landing). Sections below for Briefs 65–71 are git-grounded — every claim is anchored to one or more commit SHAs from that range. The Brief-64-and-earlier sections that follow stay as a historical snapshot (Brief 23-tagged in CLAUDE.md is now technically out of date for that tag; the canonical sources remain `git log`, `docs/briefs/active/`, `docs/briefs/archive/`).
 
+## 🔧 Overheating (BB101 2018 / TM52), the teaching block, window frames by sun position — IN REVIEW 3 Dec 2026 on `sim2/overheating-bb101`
+
+Linzie, 3 Dec 22:15 (overnight test builds): "can we calculate overheating … go with BB101 criteria for a classroom". Report: `/mnt/project-files/nza-sim/overnight-dec/school_bb101.md`.
+- **Adaptive comfort** (`thermal/engine/comfort.ts`, pure functions): running mean, θcomf = 0.33·θrm + 18.8, category I/II/III, TM52's three criteria and both pass rules (BB101: criterion 1 ≤ 40 h; TM52: two of three). 12 hand-checked tests.
+- **In the run** (`seam.ts summary.overheating`, `run/Overheating.tsx`): every free-running occupied room, all categories, both standards; the panel picks. Cooled rooms are listed as not assessed.
+- **"Open less when cold"** on a window rule (`plan.ts WindowRule.modulation` → the document's venting modulation, Controls step).
+- **Window frames by sun position** (`engine/shading.ts frameBeamFraction / frameDiffuseFactor`, `RunOptions.shading: 'geometric'` on the product run): the plan's shading (fins, overhang and sill round each window) now shades the beam each hour by the sun and the sky by the frame's view; ground-reflected unshaded, as EnergyPlus. Carried into EnergyPlus as shading surfaces round each window at its own size (`toEnergyPlus.ts`). The instant estimate, the referee options and overhangs or fins from today's tool (no window size) keep today's single factor, labelled. Teaching block, Gatwick: sun through framed windows 61.0 MWh vs EnergyPlus 62.3 (unframed 108.6 vs 108.3). 6 hand-calc tests.
+- **Teaching block example** (`docs/examples/teaching_block.plan.json`, from `scripts/example_teaching_block_plan.mts`): 3 storeys, L-shape, 84 rooms, 69 classrooms on four facades, BB101 gains and hours. Sweep: `scripts/overheating_school.mts`.
+- **Classroom referee** (`validation/energyplus/bb101_classroom_*`, `scripts/bb101_classroom_referee.mts`): one classroom against EnergyPlus's airflow network, four window cases; summer BB101 gates pass; winter heating own effect of full-width opening misses (Brief 115's known control-step gap), within 1 % with "open less when cold".
+- Checked: `vitest run src/thermal src/sim2` all pass bar one test updated for the frame; build clean. No change to Bridgewater's anchor (no frames there; the factor path is unchanged).
+- Not done: DSY weather (CIBSE-licensed); bridging 4× too high on this block waits for PR #85.
+
 ## 🔧 Brief 127: the results explorer (Explore tab): IN REVIEW 19 Nov 2026 on `sim2/127-results-explorer`
 
 Linzie asked on 18 Nov at 12:34 and again on 19 Nov at 00:30 to "layer lots of different data points" at room level, IES-style, and to see load shapes to check the tool is working. Brief: `docs/briefs/active/127_results-explorer.md`. Plan page: https://claude.ai/artifact/39XRDnugLYCShBYXxRfiHF.

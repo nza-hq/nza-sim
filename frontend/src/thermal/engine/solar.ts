@@ -93,7 +93,7 @@ export function sunPosition(latitudeDeg: number, dayOfYear: number, solarHour: n
 
 /** The sun's hourly position depends only on the weather's site and calendar and the options: computed once and shared by every surface. */
 const tracks = new WeakMap<Weather, Map<string, { up: Uint8Array; sinAlt: Float64Array; cosAlt: Float64Array; az: Float64Array }>>()
-function sunTrack(weather: Weather, options: SolarOptions) {
+export function sunTrack(weather: Weather, options: SolarOptions) {
   let byOpt = tracks.get(weather)
   if (!byOpt) { byOpt = new Map(); tracks.set(weather, byOpt) }
   const key = `${options.sun_day}|${options.solar_time}`

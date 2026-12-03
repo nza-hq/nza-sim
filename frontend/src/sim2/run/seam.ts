@@ -62,6 +62,8 @@ export const QUARTER_HOUR_OPTIONS: RunOptions = {
   // its Simple Window Model's glass, and outdoor air's own heat capacity.
   surface_physics: { ...RUN_OPTIONS.surface_physics!, outside_convection: 'doe2', inside_convection: 'tarp', outside_longwave: 'energyplus', window: 'energyplus' },
   air_heat_capacity: 'outdoor',
+  // Dec 2026: window frames shade by the sun's position each hour (shading.ts), as EnergyPlus does with the same frame.
+  shading: 'geometric',
 }
 export function runOptionsFor(doc: ModelDocument): RunOptions {
   // Linzie 17 Nov 10:27, "Instant, 15 minutes, then Energy+": the monthly estimate is the instant tier (Brief 122), so
