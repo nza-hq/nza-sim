@@ -732,11 +732,17 @@ export const ControlEntry = z
     min_closed_h: nonNeg.nullable().default(null),
     operation: z.enum(['by_hand', 'automated']).nullable().default(null),
     modulation: z.object({ full_open_below_dk: finite, min_open_above_dk: finite, min_fraction: fraction }).strict().nullable().default(null),
+    /**
+     * Dec 2026 (BB101 school test): a window that opens by temperature stays shut while it is colder outside than this,
+     * °C (a heating-season lock-out, as a BMS's outdoor limit or EnergyPlus's minimum outdoor temperature for venting).
+     * Null: no outdoor limit.
+     */
+    open_min_outdoor_c: finite.nullable().default(null),
     adaptive_category: z.enum(['I', 'II', 'III']).nullable().default(null),
   })
   .strict()
 export type ControlEntry = z.infer<typeof ControlEntry>
-const WINDOW_FIELDS = ['rule', 'open_fraction', 'open_above_ref', 'open_above_c', 'min_open_h', 'min_closed_h', 'operation', 'modulation', 'adaptive_category'] as const
+const WINDOW_FIELDS = ['rule', 'open_fraction', 'open_above_ref', 'open_above_c', 'min_open_h', 'min_closed_h', 'operation', 'modulation', 'open_min_outdoor_c', 'adaptive_category'] as const
 
 export const SCHEMA_VERSION = '2.12' as const
 

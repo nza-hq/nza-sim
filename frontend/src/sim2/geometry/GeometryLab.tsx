@@ -2821,6 +2821,8 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
             </div>
             {w.rule === 'temperature' && num('Open above', w.open_above_c, (n) => setW({ open_above_c: n }), 'Windows open above')}
             {w.rule === 'temperature' && sp.heat_c != null && <p className="gl-hint">Above the heating's {sp.heat_c} °C, and only when it is warmer inside than out.</p>}
+            {w.rule === 'temperature' && num('Shut below outdoor', w.open_min_outdoor_c, (n) => setW({ open_min_outdoor_c: n }), 'Windows stay shut while it is colder outside than')}
+            {w.rule === 'temperature' && w.open_min_outdoor_c != null && <p className="gl-hint">Shut while it is colder than {w.open_min_outdoor_c} °C outside: a heating-season lock-out, as a BMS outdoor limit or a school's "windows shut while the heating is on" rule.</p>}
             {w.rule === 'temperature' && <div className="gl-row gl-librow"><span>Less when cold</span>
               <input type="checkbox" aria-label="Open less when it is cold outside" checked={w.modulation != null} onChange={(e) => setW({ modulation: e.target.checked ? { full_open_below_dk: 5, min_open_above_dk: 15, min_fraction: 0.1 } : null })} />
             </div>}

@@ -8,6 +8,8 @@ temperature, the classroom's gain profile, heating hours with a setback, and the
   temperature_in_hours   Temperature (open above 22 C when warmer than outside), available 08:00-17:00 weekdays
   temperature_any_hour   the same, available every hour
   modulation (a case flag) EnergyPlus's venting open factor by inside-outside difference (lower/upper limits, minimum)
+  min_outdoor_c (a case field) the windows may not open while the outdoor dry bulb is below it: the venting availability
+                schedule is the hours times (the weather file's hour at or above it), as a Schedule:File
 
 Usage: python3 -I validation/energyplus/bb101_classroom_referee.py --energyplus <path> --epw <Gatwick IWEC> --out <json> [--runs <dir>]
 Nothing touches data/ or a database.
@@ -35,7 +37,7 @@ SPEC_PATH = Path(os.environ.get("BB101_SPEC", HERE / "bb101_classroom_spec.json"
 SPEC = json.loads(SPEC_PATH.read_text())
 
 
-def classroom_model(case: dict) -> dict:
+def classroom_model(case: dict, epw: Path, d: Path) -> dict:
     A.SPEC = SPEC
     ep = A.model({"q50": SPEC["q50"], "windows": case["windows"], "modulation": case.get("modulation", False), "cool": case["cool"]}, "iso")
     w = SPEC["weather"]
@@ -68,6 +70,20 @@ def classroom_model(case: dict) -> dict:
         z.update({"ventilation_control_mode": "Temperature", "ventilation_control_zone_temperature_setpoint_schedule_name": "vent_sp",
                   "venting_availability_schedule_name": "hours" if ctl == "temperature_in_hours" else "one", "minimum_venting_open_factor": 1.0})
         z.update(keep)
+        if case.get("min_outdoor_c") is not None:
+            lo = float(case["min_outdoor_c"])
+            rows = [ln.split(",") for ln in epw.read_text(errors="replace").splitlines()[8:] if ln.strip()]
+            vals = []
+            for i, r in enumerate(rows[:8760]):
+                day, hr = divmod(i, 24)
+                dt = ("weekday", "weekday", "weekday", "weekday", "weekday", "saturday", "sunday")[day % 7]  # 1 Jan is a Monday (RunPeriod)
+                allowed = SPEC["hours"][dt][hr] if ctl == "temperature_in_hours" else 1
+                vals.append("1" if allowed and float(r[6]) >= lo else "0")
+            d.mkdir(parents=True, exist_ok=True)
+            (d / "avail.csv").write_text("\n".join(vals) + "\n")
+            ep["Schedule:File"] = {"avail": {"file_name": str((d / "avail.csv").resolve()), "column_number": 1, "rows_to_skip_at_top": 0,
+                                             "number_of_hours_of_data": 8760, "column_separator": "Comma", "interpolate_to_timestep": "No"}}
+            z["venting_availability_schedule_name"] = "avail"
     else:
         raise SystemExit(f"unknown control {ctl}")
     return ep
@@ -97,7 +113,7 @@ def main() -> None:
            "spec_sha256": hashlib.sha256(SPEC_PATH.read_bytes()).hexdigest(),
            "weather_sha256": SPEC["weather"]["sha256"], "cases": {}}
     for name, case in SPEC["cases"].items():
-        out = A.run(a.energyplus, classroom_model(case), epw, runs / name)
+        out = A.run(a.energyplus, classroom_model(case, epw, runs / name), epw, runs / name)
         out["hourly"]["theta_op_c"] = operative(runs / name)
         res["cases"][name] = out
         h = out["hourly"]

@@ -957,6 +957,7 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
           hours_ref: wr.hours && wr.hours !== 'always_on' ? scheduleRef(wr.hours) : null, note: null,
           rule: wr.rule, open_fraction: wr.open_fraction, open_above_c: wr.rule === 'temperature' ? wr.open_above_c : null,
           ...(wr.rule === 'temperature' && wr.modulation ? { modulation: { ...wr.modulation } } : {}),
+          ...(wr.rule === 'temperature' && wr.open_min_outdoor_c != null ? { open_min_outdoor_c: wr.open_min_outdoor_c } : {}),
           operation: wr.controller === 'manual' ? 'by_hand' : 'automated',
         } as never)
       }

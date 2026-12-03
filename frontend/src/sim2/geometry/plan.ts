@@ -233,6 +233,8 @@ export type WindowRule = {
    * the same opening whatever the weather.
    */
   modulation?: { full_open_below_dk: number; min_open_above_dk: number; min_fraction: number } | null
+  /** Dec 2026: stay shut while it is colder outside than this, °C (temperature rule only). Null or absent: no limit. */
+  open_min_outdoor_c?: number | null
 }
 export const AIR_TERRAINS = [
   { key: 'open', name: 'Open country (flat, few obstructions)' },

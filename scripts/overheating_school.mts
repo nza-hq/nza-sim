@@ -49,6 +49,9 @@ const SCENARIOS: Scenario[] = [
   { key: 'base_cat3', what: 'As designed, assessed as a refurbishment (Category III)', category: 'III' },
   { key: 'less_cold', what: 'As designed, windows open less when cold (fully below 5 K inside − outside, 10 % above 15 K)', plan: (p) => editSpaces(p, isWindowed, { windows: { ...p.spaces.find(isWindowed)!.windows!, modulation: MOD } }) },
   { key: 'less_cold_open24', what: 'Open less when cold, and may open at any hour (night cooling)', plan: (p) => editSpaces(p, isWindowed, { windows: { rule: 'temperature', open_above_c: 22, open_fraction: 1, hours: null, controller: 'manual', modulation: MOD } }) },
+  { key: 'lockout12', what: 'As designed, but windows stay shut while it is below 12 °C outside (heating-season lock-out)', plan: (p) => editSpaces(p, isWindowed, { windows: { ...p.spaces.find(isWindowed)!.windows!, open_min_outdoor_c: 12 } }) },
+  { key: 'lockout12_less_cold', what: 'Lock-out below 12 °C + open less when cold', plan: (p) => editSpaces(p, isWindowed, { windows: { ...p.spaces.find(isWindowed)!.windows!, open_min_outdoor_c: 12, modulation: MOD } }) },
+  { key: 'lockout12_open24', what: 'Lock-out below 12 °C, may open at any hour (night cooling)', plan: (p) => editSpaces(p, isWindowed, { windows: { rule: 'temperature', open_above_c: 22, open_fraction: 1, hours: null, controller: 'manual', open_min_outdoor_c: 12 } }) },
   { key: 'less_cold_shade', what: 'Open less when cold + 0.8 m shading round every window', plan: (p) => eachFloor(editSpaces(p, isWindowed, { windows: { ...p.spaces.find(isWindowed)!.windows!, modulation: MOD } }), (q) => ({ ...q, windows: q.windows.map((w) => (w.door ? w : { ...w, shading_m: 0.8 })) })) },
 ]
 

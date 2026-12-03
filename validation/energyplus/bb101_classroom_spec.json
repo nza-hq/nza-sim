@@ -314,6 +314,19 @@
    "windows": "single",
    "control": "temperature_any_hour",
    "cool": false
+  },
+  "passive_lockout_12": {
+   "windows": "single",
+   "control": "temperature_in_hours",
+   "cool": false,
+   "min_outdoor_c": 12.0
+  },
+  "passive_lockout_12_less_when_cold": {
+   "windows": "single",
+   "control": "temperature_in_hours",
+   "cool": false,
+   "min_outdoor_c": 12.0,
+   "modulation": true
   }
  },
  "gates": {

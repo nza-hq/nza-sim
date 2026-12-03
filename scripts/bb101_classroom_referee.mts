@@ -42,6 +42,7 @@ function classroom(caseName: string) {
   else if (c.control === 'temperature_in_hours') Object.assign(ctl, { rule: 'temperature', open_fraction: 1, open_above_c: S.rule.open_above_c, modulation: m, hours_ref: 'hours' })
   else if (c.control === 'temperature_any_hour') Object.assign(ctl, { rule: 'temperature', open_fraction: 1, open_above_c: S.rule.open_above_c, modulation: m, hours_ref: null })
   else throw new Error(`unknown control ${c.control}`)
+  if (c.min_outdoor_c != null) ctl.open_min_outdoor_c = c.min_outdoor_c
   // The box's window is the spec's (the block's double low-e), as the EnergyPlus side builds it; airBox lends the Brief 104 room's.
   const L: any = structuredClone(lib)
   L.window = { ...L.window, u_value_W_per_m2K: S.window.u_w_per_m2k, g_value: S.window.shgc }

@@ -65,4 +65,11 @@ describe('window rule: open less when cold reaches the document', () => {
     expect(ctl.length).toBeGreaterThan(0)
     for (const c of ctl) expect(c.modulation).toEqual(MOD)
   })
+  it('carries the outdoor limit onto each window control, and none when not set', () => {
+    const p = { ...plan, spaces: plan.spaces.map((s) => (s.windows ? { ...s, windows: { ...s.windows, open_min_outdoor_c: 12 } } : s)) }
+    const ctl = ((buildDocument(p) as any).doc.controls as any[]).filter((c) => c.target.kind === 'window')
+    for (const c of ctl) expect(c.open_min_outdoor_c).toBe(12)
+    const none = ((buildDocument(plan) as any).doc.controls as any[]).filter((c) => c.target.kind === 'window')
+    for (const c of none) expect(c.open_min_outdoor_c ?? null).toBeNull()
+  })
 })

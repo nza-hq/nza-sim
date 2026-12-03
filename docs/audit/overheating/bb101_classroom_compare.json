@@ -1,5 +1,5 @@
 {
- "spec_sha256": "71aaf8737b4920abfbcdacb0b08bb5bd8fdd7ddd99eb661249a08a4e65a1c417",
+ "spec_sha256": "6cd39a20206975f6b690ae3f00b3a71e3449e6f6993f48c204427ac711452f8b",
  "weather_sha256": "c61a0a1ea127529b04380cce1e4fc88553bb7036d11127f7673d4e1e5b4edffc",
  "cases": {
   "shut": {
@@ -127,6 +127,70 @@
      "pass": true,
      "pass_tm52": true,
      "top_max": 30.3
+    }
+   }
+  },
+  "passive_lockout_12": {
+   "engine": {
+    "heat_kwh": 1078.9,
+    "hours_open": 1079,
+    "inflow_t": 1183.1,
+    "bb101": {
+     "he": 58,
+     "we_max": 19,
+     "days_we_over_6": 5,
+     "dt_max": 5,
+     "failed": 3,
+     "pass": false,
+     "pass_tm52": false,
+     "top_max": 32.13
+    }
+   },
+   "energyplus": {
+    "heat_kwh": 1100.6,
+    "hours_open": 1083,
+    "inflow_t": 1166.4,
+    "bb101": {
+     "he": 51,
+     "we_max": 17,
+     "days_we_over_6": 2,
+     "dt_max": 4,
+     "failed": 2,
+     "pass": false,
+     "pass_tm52": false,
+     "top_max": 31.83
+    }
+   }
+  },
+  "passive_lockout_12_less_when_cold": {
+   "engine": {
+    "heat_kwh": 1064.9,
+    "hours_open": 1111,
+    "inflow_t": 1092.5,
+    "bb101": {
+     "he": 73,
+     "we_max": 20,
+     "days_we_over_6": 5,
+     "dt_max": 5,
+     "failed": 3,
+     "pass": false,
+     "pass_tm52": false,
+     "top_max": 32.41
+    }
+   },
+   "energyplus": {
+    "heat_kwh": 1094.9,
+    "hours_open": 1094,
+    "inflow_t": 1101.5,
+    "bb101": {
+     "he": 61,
+     "we_max": 17,
+     "days_we_over_6": 3,
+     "dt_max": 4,
+     "failed": 2,
+     "pass": false,
+     "pass_tm52": false,
+     "top_max": 32.02
     }
    }
   }
