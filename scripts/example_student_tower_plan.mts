@@ -155,13 +155,17 @@ export function buildTower(o: TowerOptions = {}): Plan {
   for (let k = 0; k < floorsOf(plan).length; k++) { plan = onFloor(plan, k); plan = applySet(plan, setById('set_enhanced')!, plan.rooms.map((r) => r.id)) }
   const tId = (el: FabricType['element']) => plan.fabric_types.find((t) => t.template === 'set_enhanced' && t.element === el)?.id ?? plan.fabric_types.find((t) => t.element === el)!.id
   const editType = (tid: string, q: Partial<FabricType>) => { plan = { ...plan, fabric_types: plan.fabric_types.map((t) => (t.id === tid ? { ...t, ...q, template: null } : t)) } }
+  const glazingId = tId('glazing')  // taken before editing: an edited type is no longer the set's
   editType(tId('wall'), { name: 'Rainscreen on SFS, mineral wool (U 0.18 typed)', u: o.wallU ?? 0.18 })
-  // Windows: double low-e in aluminium, U 1.2 typed (the library's is 1.4), g 0.42 (the library's).
+  // Windows: the enhanced set's triple glazing (g 0.35, the library's), U 1.2 typed over it.
   const opening = o.openable === null ? null : { style: 'side_hung' as const, openable_fraction: o.openable ?? 0.1, opening_angle_deg: 15, cd: 0.6 }
-  editType(tId('glazing'), { name: 'Double low-e, aluminium, restricted to 100 mm (U 1.2 typed)', u: o.winU ?? 1.2, opening, trickle: o.mvhr === false ? { area_mm2: 5000, cd: 0.6, flow_mode: 'single_sided' } : null })
+  editType(glazingId, { name: 'Triple glazing, aluminium, restricted to 100 mm (U 1.2 typed)', u: o.winU ?? 1.2, opening, trickle: o.mvhr === false ? { area_mm2: 5000, cd: 0.6, flow_mode: 'single_sided' } : null })
   if (o.winG != null) {
-    // A g-value is a construction's, not typed (a finding): the triple glazing's g is the only other one offered.
-    editType(tId('glazing'), { construction: o.winG <= 0.35 ? 'triple_glazing' : 'double_low_e' })
+    // A g-value is a construction's, not typed (a finding): the library's glazing with the nearest g (0.35, 0.42, 0.55,
+    // 0.72, 0.85), its U still typed over it.
+    const G: Array<[number, string]> = [[0.35, 'triple_glazing'], [0.42, 'double_low_e'], [0.55, 'bridgwater_glazing'], [0.72, 'glazing_double_1990s'], [0.85, 'glazing_single_metal']]
+    const near = G.reduce((b, x) => (Math.abs(x[0] - o.winG!) < Math.abs(b[0] - o.winG!) ? x : b))
+    editType(glazingId, { construction: near[1] })
   }
   plan = { ...plan, fabric_types: plan.fabric_types.map((t) => (t.element === 'partition' ? { ...t, name: 'Plasterboard on studs (the library\'s block partition is the nearest)', construction: 'interior_wall_block_plastered' } : t.element === 'intermediate' ? t : t)) }
   if (!plan.fabric_types.some((t) => t.element === 'intermediate')) plan = { ...plan, fabric_types: [...plan.fabric_types, { id: 'f_intermediate', element: 'intermediate', name: 'Concrete floor slab between storeys', construction: 'interior_floor_ceiling', u: null }] }
