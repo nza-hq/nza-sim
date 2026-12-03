@@ -2,6 +2,15 @@
 
 > **Reconciled 2026-05-28** as part of Brief 72 Part 1. Source: `git log --oneline 9fde212..286f57c` (Brief 64 close → tip-of-main at brief landing). Sections below for Briefs 65–71 are git-grounded — every claim is anchored to one or more commit SHAs from that range. The Brief-64-and-earlier sections that follow stay as a historical snapshot (Brief 23-tagged in CLAUDE.md is now technically out of date for that tag; the canonical sources remain `git log`, `docs/briefs/active/`, `docs/briefs/archive/`).
 
+## 🔧 Student tower stress test — IN REVIEW 3 Dec 2026 on `sim2/student-tower` (includes PR #85's bridging fix)
+
+- Shape: "Copy floor up" copies the active floor N times (new rooms, zones, windows; space types and systems kept).
+- `thermal/engine/tm59.ts`: TM59 Criteria A/B, mechanical 26 °C and corridor 28 °C tests over hourly results (not on screen yet). `comfort.ts` cherry-picked from `sim2/overheating-bb101`.
+- Fixes: false "no space type states hot water" note on stacked plans; the opening-windows-without-a-rule refusal names the room and Controls.
+- Example: `scripts/example_student_tower_plan.mts` (Calder Court, 243 zones), runner `student_tower_run.mts`, `student_tower_tm59.mts`; plan in `docs/examples/student_tower.plan.json`.
+- Checked: fabric 39.5 vs EnergyPlus 39.6 MWh; steady 0 °C within 0.4 %; bridging 235 vs 239 W/K by hand. Report: project files `nza-sim/overnight-dec/student_tower.md`.
+- Known issues: MVHR summer bypass refused by the engine; Spaces level has no fresh air for MVHR buildings; instant estimate omits mechanical ventilation and windows.
+
 ## 🔧 Brief 127: the results explorer (Explore tab): IN REVIEW 19 Nov 2026 on `sim2/127-results-explorer`
 
 Linzie asked on 18 Nov at 12:34 and again on 19 Nov at 00:30 to "layer lots of different data points" at room level, IES-style, and to see load shapes to check the tool is working. Brief: `docs/briefs/active/127_results-explorer.md`. Plan page: https://claude.ai/artifact/39XRDnugLYCShBYXxRfiHF.
