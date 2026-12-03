@@ -762,3 +762,41 @@ export function edgesOf(blocks: readonly (readonly XY[])[], pieces: readonly Pie
 }
 
 export const ringArea = (r: readonly XY[]) => area(r)
+
+/**
+ * 3 Dec 2026 (student tower stress test, Linzie: "different geometry, numbers of storeys"): copies of floor `from`
+ * stacked on top of the building, `count` of them, each its outline, rooms, windows and wall types as drawn, so a tower
+ * of repeated floors is drawn once. Every copied room is new, in a new zone named after the original with its floor
+ * ("Bedroom A1 (Third floor)"), and keeps its roof and floor types, space type, systems, emitters and luminaires.
+ * A pitched roof is not copied (a floor under another is flat), its roof parts neither. The plan then edits the top copy.
+ */
+export function copyFloor(plan: Plan, from: number, count = 1): Plan {
+  const fs = floorsOf(plan)
+  const src = fs[from]
+  if (!src || count < 1) return plan
+  let out: Plan = { ...plan, floors: fs, active_floor: plan.active_floor ?? 0 }
+  // Past every id in use, whatever `next` says (a plan put together outside the editor may not keep it).
+  const top = (xs: string[], pre: string) => xs.reduce((m, id) => { const k = new RegExp(`^${pre}(\\d+)$`).exec(id); return k ? Math.max(m, Number(k[1])) : m }, 0)
+  const next = { ...plan.next, room: Math.max(plan.next.room, top(fs.flatMap((f) => f.rooms.map((r) => r.id)), 'r') + 1), zone: Math.max(plan.next.zone, top(plan.zones.map((z) => z.id), 'z') + 1) }
+  let wn = 0
+  const winIds = new Set(fs.flatMap((f) => f.windows.map((w) => w.id)))
+  const newWin = () => { let id: string; do id = `w${++wn}`; while (winIds.has(id)); winIds.add(id); return id }
+  const zones = [...plan.zones]
+  const floors = [...fs]
+  for (let c = 0; c < count; c++) {
+    const k = floors.length
+    const name = FLOOR_NAMES[k] ?? `Floor ${k}`
+    const zoneMap = new Map<string, string>()
+    for (const zid of new Set(src.rooms.map((r) => r.zone))) {
+      const z = zones.find((x) => x.id === zid) ?? blankZone(next.zone)
+      const id = `z${next.zone++}`
+      const base = z.name.replace(/ \((Ground|First|Second|Third|Fourth|Fifth) floor\)$| \(Floor \d+\)$/, '')
+      zones.push({ ...z, id, name: `${base} (${name})` })
+      zoneMap.set(zid, id)
+    }
+    const rooms = src.rooms.map((r) => ({ ...r, id: `r${next.room++}`, zone: zoneMap.get(r.zone)!, name: r.name.replace(/ \((Ground|First|Second|Third|Fourth|Fifth) floor\)$| \(Floor \d+\)$/, '') }))
+    floors.push({ name, blocks: src.blocks.map((b) => b.map((p) => [p[0], p[1]] as XY)), rooms, windows: src.windows.map((w) => ({ ...w, id: newWin() })), wall_spans: src.wall_spans.map((s) => ({ ...s })) })
+  }
+  out = { ...out, floors, zones, next }
+  return onFloor(out, floors.length - 1)
+}

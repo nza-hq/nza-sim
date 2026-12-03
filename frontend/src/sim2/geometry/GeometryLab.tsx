@@ -41,7 +41,7 @@ import { CLOSE_PX, SNAP_PX, createDrawCore } from './ported/drawCore'
 import { type Hit, ccw, labelAt, nearestEdge, squareCut, zoneAt, zoneTint } from './ported/zones'
 import { FinishInfo, FinishRows } from './Finishes'
 import { carpetIn } from './toDocument'
-import { FRESH_AIR_BASES, LIGHTING_BY, type LightingBy, type LuminaireType, lightingBy, roomLuminaires } from './plan'
+import { copyFloor, FRESH_AIR_BASES, LIGHTING_BY, type LightingBy, type LuminaireType, lightingBy, roomLuminaires } from './plan'
 import { roomAsks, roomPeople } from './asks'
 import { ALWAYS, newPlan, AIR_TERRAINS, WINDOW_STYLES, type WindowOpening, type WindowRule, type WindowStyle, type TrickleVent, type BuildingInputs, type DhwInputs, EMITTER_KINDS, type EmitterKind, type EmitterType, isWet, coolingKind, noDhw, FABRIC_ELEMENTS, type FabricElement, noBuildingInputs, type FabricType, type OtherLoadInput, type OwnProfile, type ProfileType, type ProjectInfo, removeFloor, FLOOR_NAMES, isTemperature, tempRange, newOwnProfile, type Plan, type PlanControl, type PlanPumps, CONTROLLERS, MONTHS, monthsText, noPumps, type PlanSystem, SERVICES, type Service, type SpaceType, type Span, USES, type XY, floorsOf, onFloor, allWindows, along, blankZone, compass16, dist, emptyPlan, floorArea, ringArea, profileOf, profilesOfKind, upgradePlan, wallRuns } from './plan'
 import { ApplyBarTarget, ChooseList, GivePanel, type Item, type Kind, type NavSection, Sw, type Swatch } from './ApplyPanels'
@@ -3254,6 +3254,16 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
               commit(onFloor(plan, floors.length)); setSel(null); toMode('outline'); setTool('rect'); setLook('plan')
               setNote(`Added the ${name.toLowerCase()}. Draw its outline on the plan; the floors below show in 3D.`)
             }}>Add floor</button>
+            {/* 3 Dec 2026 (student tower stress test): a tower of repeated floors is drawn once and copied up. */}
+            {floors[plan.active_floor ?? 0]!.rooms.length > 0 && <button type="button" title={`Copy the ${floors[plan.active_floor ?? 0]!.name.toLowerCase()} (outline, rooms, windows and everything given to them) onto the top of the building`} onClick={() => {
+              const f = floors[plan.active_floor ?? 0]!
+              const said = window.prompt(`How many copies of the ${f.name.toLowerCase()} to put on top of the building?\n\nEach copy has its own rooms and zones, with the same windows, fabric, space types, systems and emitters. Undo takes them all off again.`, '1')
+              if (said == null) return
+              const n = Math.floor(Number(said))
+              if (!(n >= 1 && n <= 60)) { setNote('Say a number of copies from 1 to 60.'); return }
+              commit(copyFloor(plan, plan.active_floor ?? 0, n)); setSel(null)
+              setNote(`Added ${n === 1 ? 'a copy' : `${n} copies`} of the ${f.name.toLowerCase()} on top. The building now has ${floors.length + n} floors.`)
+            }}>Copy floor up</button>}
             {(plan.active_floor ?? 0) > 0 && <button type="button" className="gl-floordel" title={`Remove the ${floors[plan.active_floor ?? 0]!.name.toLowerCase()}`} onClick={() => {
               const f = floors[plan.active_floor ?? 0]!
               if (!window.confirm(`Remove the ${f.name.toLowerCase()}${f.rooms.length ? ` and its ${f.rooms.length === 1 ? 'room' : `${f.rooms.length} rooms`}` : ''}?${floors.length > (plan.active_floor ?? 0) + 1 ? '\n\nThe floors above it move down one storey.' : ''}\n\nUndo brings it back.`)) return
