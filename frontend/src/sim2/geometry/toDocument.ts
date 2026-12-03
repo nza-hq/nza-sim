@@ -244,7 +244,7 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
     const t = typeOf.get(type)
     if (!t) return { key: 'unassigned:external_wall' }
     const key = t.construction ?? (t.id === firstType(plan, t.element) ? `unassigned:${UNSET[t.element]}` : `unassigned:${UNSET[t.element]}:${t.id}`)
-    return t.u != null ? { key, u_value_override: t.u } : { key }
+    return { key, ...(t.u != null ? { u_value_override: t.u } : {}), ...(t.element === 'glazing' && t.g != null ? { g_value_override: t.g } : {}) }
   }
   const gOf = (type: string) => construction(typeOf.get(type)?.construction)?.g ?? null
   for (const w of crossing(plan)) notes.push(`A window on wall ${w.wall + 1} crosses into the next room; it is counted in the room its middle is in`)
@@ -607,7 +607,8 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
     const entry = (suffix: string, flow_rate: number | null, flow_rate_basis: string | null) => ({
       id: `${v.id}_vent${suffix}`, label: v.name, kind, enabled: true, share_pct: 100,
       flow_rate, flow_rate_basis,
-      sfp_w_per_l_s: t.sfp, recovery_sensible_pct: t.heat_recovery != null ? r3(t.heat_recovery * 100) : null, legacy_v25: null,
+      // 3 Dec 2026: a recovery or fan power typed on the system goes over the template's.
+      sfp_w_per_l_s: v.sfp ?? t.sfp, recovery_sensible_pct: ((r) => (r != null ? r3(r * 100) : null))(kind === 'mvhr' ? v.heat_recovery ?? t.heat_recovery : t.heat_recovery), legacy_v25: null,
       ...runs,
     })
     // 19 Nov 2026: the fresh air the space type needs (demand), counted its way; the engine reads each basis itself.

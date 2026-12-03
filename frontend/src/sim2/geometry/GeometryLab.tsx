@@ -1834,6 +1834,14 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
             W/m²K
           </label>
         </div>
+        {at.element === 'glazing' && (
+          // 3 Dec 2026 (student tower): the g-value a window's data sheet states, over the construction's (it was not typeable).
+          <div className="gl-row"><span>g-value you know</span>
+            <label className="gl-u" title="The glass's total solar energy transmittance, used over the library's. Empty: the library's.">
+              <input aria-label={`g-value of ${at.name}`} inputMode="decimal" placeholder={c?.g != null ? String(c.g) : '—'} defaultValue={at.g ?? ''} key={`${at.id}-g-${at.g}`} onBlur={(e) => { const v = e.target.value.trim(); const g = v === '' ? null : Number(v); if (g === null || (Number.isFinite(g) && g > 0 && g < 1)) { if (g !== (at.g ?? null)) setFT(at.id, { g }) } else e.target.value = at.g == null ? '' : String(at.g) }} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
+            </label>
+          </div>
+        )}
         {at.element === 'glazing' && (() => {
           const o = at.opening ?? null, v = at.trickle ?? null
           const wd = (plan.building?.air_method ?? 'today') === 'weather_driven'
@@ -2922,6 +2930,12 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
                 )}
                 {x.runs === 'demand' && <div className="gl-row gl-typed"><span>Least share of flow</span><Num value={x.demand_min ?? ''} step={0.05} min={0} max={1} onCommit={(v) => { const n = Number.isFinite(v) && v >= 0 && v <= 1 ? v : null; if (n !== (x.demand_min ?? null)) dSys(x.id, { demand_min: n }) }} /></div>}
                 {x.runs === 'demand' && <p className="gl-hint">The flow follows the people in the rooms (their occupancy profile), never below the least share (0 to 1), and only inside their hours.</p>}
+                {(system(x.template)?.type === 'mvhr' || system(x.template)?.type === 'mev') && <>
+                  <h4>Performance</h4>
+                  {system(x.template)?.type === 'mvhr' && <div className="gl-row gl-typed"><span>Heat recovery</span><Num value={x.heat_recovery != null ? +(x.heat_recovery * 100).toFixed(1) : ''} unit="%" step={1} min={0} max={100} onCommit={(v) => { const n = Number.isFinite(v) && v >= 0 && v <= 100 ? v / 100 : null; if (n !== (x.heat_recovery ?? null)) dSys(x.id, { heat_recovery: n }) }} /></div>}
+                  <div className="gl-row gl-typed"><span>Specific fan power</span><Num value={x.sfp ?? ''} unit="W/(l/s)" step={0.1} min={0} onCommit={(v) => { const n = Number.isFinite(v) && v >= 0 ? v : null; if (n !== (x.sfp ?? null)) dSys(x.id, { sfp: n }) }} /></div>
+                  <p className="gl-hint">From the unit's data sheet; empty uses the template's.</p>
+                </>}
         </>}
         {x && x.service === 'lighting' && <>
           <h4>Switching</h4>

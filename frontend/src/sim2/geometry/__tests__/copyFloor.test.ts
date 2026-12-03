@@ -61,3 +61,22 @@ describe('building-wide notes on a stacked plan (3 Dec 2026, student tower)', ()
     expect(b.notes.filter((n) => n.includes('no space type states how much is used'))).toEqual([])
   })
 })
+
+describe('typed over the library (3 Dec 2026, student tower)', () => {
+  it('a glazing type\'s typed g-value and an MVHR\'s typed recovery and fan power reach the model', async () => {
+    const { buildTower } = await import('../../../../../scripts/example_student_tower_plan.mts')
+    const p = buildTower({ upper: 1 })
+    const gl = p.fabric_types.find((t) => t.element === 'glazing' && t.u === 1.2)!
+    const typed = { ...p, fabric_types: p.fabric_types.map((t) => (t.id === gl.id ? { ...t, g: 0.28 } : t)), systems: p.systems.map((y) => (y.id === 'y3' ? { ...y, heat_recovery: 0.9, sfp: 0.7 } : y)) }
+    const doc = buildDocument(typed).doc as any
+    const glz = doc.surfaces.filter((s: any) => s.kind === 'glazing')
+    expect(glz.length).toBeGreaterThan(0)
+    expect(glz.every((s: any) => s.construction_ref.g_value_override === 0.28)).toBe(true)
+    const mvhr = doc.zones.flatMap((z: any) => z.ventilation).filter((v: any) => v.kind === 'mvhr')
+    expect(mvhr.length).toBeGreaterThan(0)
+    expect(mvhr.every((v: any) => v.recovery_sensible_pct === 90 && v.sfp_w_per_l_s === 0.7)).toBe(true)
+    // Not typed: the library's.
+    const plain = buildDocument(p).doc as any
+    expect(plain.surfaces.filter((s: any) => s.kind === 'glazing').every((s: any) => s.construction_ref.g_value_override === undefined)).toBe(true)
+  })
+})
