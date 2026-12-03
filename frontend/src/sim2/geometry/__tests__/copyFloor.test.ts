@@ -53,3 +53,11 @@ describe('copy floor up (3 Dec 2026, student tower)', () => {
     expect(new Set(p.zones.map((z) => z.id)).size).toBe(4)
   })
 })
+
+describe('building-wide notes on a stacked plan (3 Dec 2026, student tower)', () => {
+  it('no "no space type states hot water" note when the bedrooms upstairs state it and the ground floor does not', async () => {
+    const { buildTower } = await import('../../../../../scripts/example_student_tower_plan.mts')
+    const b = buildDocument(buildTower({ upper: 1 }))
+    expect(b.notes.filter((n) => n.includes('no space type states how much is used'))).toEqual([])
+  })
+})

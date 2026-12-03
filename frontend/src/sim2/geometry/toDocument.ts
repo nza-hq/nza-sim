@@ -193,7 +193,11 @@ function buildStacked(plan0: Plan, floors: PlanFloor[]): Built {
     doc,
     ok: res.success,
     issues: res.success ? [] : res.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
-    notes: [...new Set([...notes, ...subs.flatMap((s, k) => s.notes.map((n) => (/^(A window|\d+ window)|separate parts|m of side/.test(n) ? `${floors[k]!.name}: ${n}` : n)))])],
+    // 3 Dec 2026 (student tower): each floor is built with its own rooms, so a floor with no bedrooms said "no space type
+    // states how much [hot water] is used" while the floors above did. That note is the building's: kept only if no room
+    // anywhere states hot water use.
+    notes: [...new Set([...notes, ...subs.flatMap((s, k) => s.notes.map((n) => (/^(A window|\d+ window)|separate parts|m of side/.test(n) ? `${floors[k]!.name}: ${n}` : n)))])]
+      .filter((n) => !(n.startsWith('Hot water: a system is given but no space type states how much is used') && rooms.some((r) => { const sp = plan0.spaces.find((x) => x.id === r.space); return sp?.hot_water_basis != null && sp.hot_water_litres != null && sp.hot_water_litres > 0 }))),
     totals: {
       zones: zones.filter((z) => z.use_type !== 'loft').length, rooms: rooms.length, floor_m2: r3(add('floor_m2')),
       walls: add('walls'), wall_net_m2: r3(add('wall_net_m2')), glazing: add('glazing'), glazing_m2: r3(add('glazing_m2')), windows: add('windows'),
