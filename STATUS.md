@@ -2,6 +2,15 @@
 
 > **Reconciled 2026-05-28** as part of Brief 72 Part 1. Source: `git log --oneline 9fde212..286f57c` (Brief 64 close → tip-of-main at brief landing). Sections below for Briefs 65–71 are git-grounded — every claim is anchored to one or more commit SHAs from that range. The Brief-64-and-earlier sections that follow stay as a historical snapshot (Brief 23-tagged in CLAUDE.md is now technically out of date for that tag; the canonical sources remain `git log`, `docs/briefs/active/`, `docs/briefs/archive/`).
 
+## 🔧 Brief 130: heat pump and chiller performance curves — IN REVIEW 4 Dec 2026 on `sim2/130-plant-curves`
+
+Overnight capability list (Linzie, 4 Dec). Brief: `docs/briefs/active/130_plant-curves.md`; referee: `docs/audit/130/referee.md`.
+- **Engine (`thermal/engine/plantCurves.ts`, new):** optional `SystemGroup.performance` (no schema bump). A heat pump's rated points (BS EN 14511 style, bilinear in source and flow temperature, held at the edges and counted) or a library curve (Ruhnau et al. 2019 Sci Data 6:189, labelled), design or weather-compensated flow, BS EN 14825 part load (Cd 0.9 water / 0.25 air by default, labelled). Chiller / VRF / split: EER and output by outdoor dry bulb.
+- **In the run:** the curve's output each hour is the Brief 120 plant limit (`NetworkPlant.cap_w_h`), so rooms go short and other systems top up as before; a short wet heat pump's COP is read at the run's lowered flow (`PlantResults.flow_c_h`).
+- **Results:** `SystemsResults.curves[]` (hourly COP, hours cycling / outside the table, labels), seasonal COP read once (`readSeasonalCop`); Systems results show "seasonal COP x.xx from the curve" beside the stated SCOP, the hours short and the method.
+- **Checks:** BS EN 14825 bin SCOP_on hand calcs 0.000 % (cooling −0.06 %); EnergyPlus HeatPump:PlantLoop:EIR:Heating: isolated electricity −0.11 % / −0.07 %, seasonal COP −0.26 % / +0.38 %, unmet hours pass; **annual electricity −3.35 % / −3.44 % misses the 3 % gate** (the model's known −3.6 % heat gap, predicted) and the short case's hourly COP 2.11 % misses 2 %. Example plans byte-identical to main without curves. Thermal suite passes.
+- **Known issues:** seam.test's slow simulate tests time out at 5 s when the machine is loaded (pass alone, on main too). Not done: input UI for the curve (document field only), chiller against EnergyPlus, inverter part-load gains, a `water` source.
+
 ## 🔧 Brief 127: the results explorer (Explore tab): IN REVIEW 19 Nov 2026 on `sim2/127-results-explorer`
 
 Linzie asked on 18 Nov at 12:34 and again on 19 Nov at 00:30 to "layer lots of different data points" at room level, IES-style, and to see load shapes to check the tool is working. Brief: `docs/briefs/active/127_results-explorer.md`. Plan page: https://claude.ai/artifact/39XRDnugLYCShBYXxRfiHF.

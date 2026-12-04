@@ -28,7 +28,7 @@ import { runMonthly, type MonthlyOptions, type MonthlyResults } from '../../ther
 import { zoneEmitters, zoneSizing, type ZoneSizing as EngineZoneSizing } from '../../thermal/engine/emitters'
 import { CATALOGUES, checkCatalogueRefs, suggestItem } from '../../thermal/catalogue'
 import { DesignError, designHeatLoss, systemRoomsDesignW, type DesignTerm } from '../../thermal/engine/designHeatLoss'
-import { FUELS, readDocFloorM2, readEntryKwh, readSystemsEui, readSystemsTotalKwh, runSystems, ServedError, type EndUse, type Fuel, type OtherLoadResult, type PumpResult, type WaterHeaterResult } from '../../thermal/engine/systems'
+import { FUELS, readDocFloorM2, readEntryKwh, readSeasonalCop, readSystemsEui, readSystemsTotalKwh, runSystems, ServedError, type EndUse, type Fuel, type OtherLoadResult, type PumpResult, type WaterHeaterResult } from '../../thermal/engine/systems'
 import {
   readBuildingCoolingKwh, readBuildingHeatingKwh, readBuildingHourlyW, readBuildingPeakW, readZoneMinControlC, type BreakdownLine, type ModelResults,
 } from '../../thermal/engine/results'
@@ -231,6 +231,11 @@ export interface Summary {
          * `end_uses` kWh; Rule 9, Rule 11). Not a second calculation.
          */
         hourly: { end_use: EndUse; fuel: Fuel; w: Float64Array }[]
+        /**
+         * Brief 130: each heat pump or chiller with a performance curve: the seasonal COP (EER) the curve gave (read once,
+         * readSeasonalCop), the stated one beside it, its hours, and its method label. Hours short are its plant's own.
+         */
+        curves: CurveSummary[]
       }
     | { ok: false; missing: Missing[] }
     /** Brief 111: no systems at this level, so no energy. */
@@ -922,6 +927,13 @@ function explainSystems(path: string, message: string, doc: ModelDocument): Miss
   return { path, what: `${message.charAt(0).toUpperCase()}${message.slice(1)}.` }
 }
 
+export interface CurveSummary {
+  id: string; label: string; kind: 'heat_pump' | 'chiller'; method: string; assumes: string[]
+  seasonal: number | null; stated_metric: number | null
+  hours_running: number; hours_cycling: number; hours_outside_table: number; hours_short: number | null
+  cap_min_kw: number; cap_max_kw: number; cop_min: number | null; cop_max: number | null
+}
+
 /** `keep` (Brief 127): hands back the systems engine's own result, so the explorer reads the same arrays (no second run). */
 export function energyOf(doc: ModelDocument, results: ModelResults, weather: WeatherChoice, keep?: { systems?: SystemsResults }): Summary['energy'] {
   let a: ReturnType<typeof runSystems>
@@ -960,6 +972,12 @@ export function energyOf(doc: ModelDocument, results: ModelResults, weather: Wea
     pumps: s.pumps.map((p) => { const g = doc.system_groups.find((x) => x.id === p.id)!; return { ...p, kwh: readEntryKwh(s, 'pumps', p.id), label: g.label || `${SERVICE_WORDS[g.service] ?? g.service} system` } }),
     other_loads: s.other_loads.map((o) => ({ ...o, kwh: readEntryKwh(s, 'auxiliary', o.id) })),
     hourly: hourlyLines(s),
+    curves: s.curves.map((c) => ({
+      id: c.id, label: doc.system_groups.find((g) => g.id === c.id)!.label || (c.kind === 'heat_pump' ? 'heat pump' : 'chiller'), kind: c.kind, method: c.method, assumes: c.assumes,
+      seasonal: readSeasonalCop(s, c.id), stated_metric: c.stated_metric, hours_running: c.hours_running, hours_cycling: c.hours_cycling, hours_outside_table: c.hours_outside_table,
+      hours_short: results.plants.find((p) => p.id === c.id)?.hours_short ?? null,
+      cap_min_kw: c.cap_min_w / 1000, cap_max_kw: c.cap_max_w / 1000, cop_min: c.cop_min, cop_max: c.cop_max,
+    })),
   }
 }
 

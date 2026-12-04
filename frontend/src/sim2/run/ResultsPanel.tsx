@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { useAuth } from '../../auth/AuthGate'
 import { RunClient, type InstantAnswer, type RunAnswer, type WeatherAnswer } from './client'
 import { BUCKET, listOrganisationWeather, saveToOrganisation } from './weather'
-import type { InstantEstimate, Level, Missing, Summary, WhatIf } from './seam'
+import type { CurveSummary, InstantEstimate, Level, Missing, Summary, WhatIf } from './seam'
 import { EmitterSizing } from './EmitterSizing'
 import { EnergyPlusButton, EnergyPlusCompare, useEnergyPlus } from './EnergyPlusCompare'
 // @ts-expect-error untyped JS from today's app (Brief 110b: reused, not redrawn)
@@ -84,6 +84,32 @@ type State =
  */
 /** Engine refusals the run's own wording does not cover yet, said in the workspace's words (Brief 118 test on Bridgewater:
  * a hotel space type's lighting follows occupancy, and its people per m² is still unset, so the zone has no occupancy). */
+/** Brief 130: each heat pump's or chiller's curve: the seasonal figure it gave against the stated one, and its method. */
+function PlantCurves({ curves }: { curves: CurveSummary[] }) {
+  const f2 = (v: number | null) => (v == null ? '—' : v.toFixed(2))
+  return (
+    <>
+      <table className="rp-table">
+        <thead><tr><th>Curve</th><th>Seasonal {curves.every((c) => c.kind === 'chiller') ? 'EER' : 'COP'}</th><th>Stated</th><th>Hours short</th></tr></thead>
+        <tbody>
+          {curves.map((c) => (
+            <tr key={c.id}>
+              <td>{c.label}</td><td>{f2(c.seasonal)} <i>from the curve</i></td><td>{c.stated_metric == null ? '—' : `${c.stated_metric} (not used)`}</td>
+              <td>{c.hours_short == null ? '—' : Math.round(c.hours_short)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {curves.map((c) => (
+        <p key={c.id} className="rp-note">
+          {c.label}: {c.method}. {c.kind === 'heat_pump' ? 'COP' : 'EER'} {f2(c.cop_min)}–{f2(c.cop_max)} at full output, output {c.cap_min_kw.toFixed(1)}–{c.cap_max_kw.toFixed(1)} kW;
+          ran {c.hours_running} h, cycling {c.hours_cycling} h, outside the table {c.hours_outside_table} h. Assumes: {c.assumes.join('; ')}.
+        </p>
+      ))}
+    </>
+  )
+}
+
 function plainMissing(items: { path: string; what: string }[], doc: unknown) {
   return items.map((m) => {
     const zl = m.path.match(/^zones\[(\d+)\]\.profile_refs\.lighting$/)
@@ -545,10 +571,11 @@ export function ResultsBody({ run, focusZone }: { run: Run; focusZone?: string |
                 <table className="rp-table">
                   <thead><tr><th>System</th><th>Serves MWh</th><th>Uses MWh</th></tr></thead>
                   <tbody>
-                    {s.energy.systems.map((g) => <tr key={g.id}><td>{g.label}{g.efficiency != null ? <span className="rp-eff"> · {g.efficiency}</span> : null}</td><td>{mwh(g.served_kwh)}</td><td>{mwh(g.fuel_kwh)}</td></tr>)}
+                    {s.energy.systems.map((g) => <tr key={g.id}><td>{g.label}{g.efficiency != null ? <span className="rp-eff"> · {g.efficiency}</span> : s.energy.ok && s.energy.curves.some((c) => c.id === g.id) ? <span className="rp-eff"> · curve</span> : null}</td><td>{mwh(g.served_kwh)}</td><td>{mwh(g.fuel_kwh)}</td></tr>)}
                   </tbody>
                 </table>
               )}
+              {s.energy.curves.length > 0 && <PlantCurves curves={s.energy.curves} />}
             </>
           ) : (
             <div className="rp-missing" role="status">
