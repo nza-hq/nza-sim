@@ -2,6 +2,16 @@
 
 > **Reconciled 2026-05-28** as part of Brief 72 Part 1. Source: `git log --oneline 9fde212..286f57c` (Brief 64 close → tip-of-main at brief landing). Sections below for Briefs 65–71 are git-grounded — every claim is anchored to one or more commit SHAs from that range. The Brief-64-and-earlier sections that follow stay as a historical snapshot (Brief 23-tagged in CLAUDE.md is now technically out of date for that tag; the canonical sources remain `git log`, `docs/briefs/active/`, `docs/briefs/archive/`).
 
+## 🔧 Brief 131: carbon, running cost, peak demand and solar PV — IN REVIEW 4 Dec 2026 on `sim2/131-carbon-cost-pv`
+
+Linzie, 4 Dec 2026 (overnight capability round). Brief: `docs/briefs/active/131_carbon-cost-peak-pv.md`; referee: `docs/audit/131/referee.md`.
+- **Engine (new files, `systems.ts` not edited):** `thermal/engine/pv.ts` (PVWatts v5 as SSC/EnergyPlus Generator:PVWatts: POA from `solar.ts` with the run's options, De Soto cover, Fuentes cell temperature, PVWatts inverter and clipping), `peak.ts` (electricity, gas and grid-import peaks by year and month, hour and end-use lines, hourly mean), `carbon.ts` (carbon and cost lines per end use × fuel, standing charges, PV self-use and export as their own lines), `accounts.ts` (orchestrates; `hourlyEndUseLines` moved here from the seam, unchanged).
+- **Document:** optional `energy` (`thermal/schema/energy.ts`), no schema bump; nothing filled in, refusals by path; "Use defaults" only from named sources (`data/carbonFactors.js`, the UK grid trajectory via `utils/carbonReads.js`, PVWatts v5 defaults). No tariff is bundled.
+- **UI:** results panel, under Energy used: Peak demand, Solar PV, Carbon, Running cost (each with method and source; every term a line). Systems step: "Carbon, cost, PV" inputs.
+- **Referee:** hand calcs exact / within 0.0002 % (clear-sky hour) / −0.30 % (annual); EnergyPlus 25.2 PVWatts, London TMYx: annual AC −0.03 %, −0.46 %, +0.05 % (gate 3 %); every gated month within 1.9 % (gate 5 %); hourly CV(RMSE) ≤ 0.96 % (gate 15 %); POA within 0.4 % (gate 2 %). All gates pass.
+- **Example:** community centre (London TMYx): 13.9 tCO2e, £13,991 a year (illustrative tariff); with 20 kWp: 24.9 MWh, 80 % used on site, 9.75 tCO2e, £8,352; electricity peak 9.8 kW (9 May 14:00), grid peak 8.6 kW.
+- **Known issues / suggestions:** no hourly grid carbon factor (no published hourly set bundled); monthly factors only via the document; `data/carbonFactors.js` values not checked against the DESNZ publication here (gov.uk unreachable) and its gas 0.183 differs from the trajectory's 0.184; overshading of PV out of scope (Brief 136 builds obstructions).
+
 ## 🔧 Brief 127: the results explorer (Explore tab): IN REVIEW 19 Nov 2026 on `sim2/127-results-explorer`
 
 Linzie asked on 18 Nov at 12:34 and again on 19 Nov at 00:30 to "layer lots of different data points" at room level, IES-style, and to see load shapes to check the tool is working. Brief: `docs/briefs/active/127_results-explorer.md`. Plan page: https://claude.ai/artifact/39XRDnugLYCShBYXxRfiHF.

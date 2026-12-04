@@ -60,6 +60,7 @@ import { type Changed, addShape, blockAt, boxRing, centreOf, copyBlock, cutShape
 import { type Side, assignZone, boxRoom, divideRoom, halveRoom, innerSideAt, joinRooms, moveWall, sideEnds, sideNormal } from './rooms'
 import FacadeView from './FacadeView'
 import ResultsPanel from '../run/ResultsPanel'
+import EnergyInputsPanel from './EnergyInputsPanel'
 import EmbeddedResults from '../run/EmbeddedResults'
 import { TODAY } from '../../thermal/schema/upgrade'
 import { lightingWm2 } from '../../thermal/engine/lighting'
@@ -141,7 +142,7 @@ const FABRIC_KINDS: Array<Kind & { key: FabricKind }> = [
   { key: 'partition', name: 'Internal walls', icon: 'rooms' },
 ]
 const SERVICE_ICON: Record<Service, IconName> = { heating: 'boiler', cooling: 'cooling', ventilation: 'ventilation', dhw: 'dhw', lighting: 'lighting' }
-type SysKind = Service | 'emitters' | 'luminaires' | 'other'
+type SysKind = Service | 'emitters' | 'luminaires' | 'other' | 'accounts'
 const SYSTEM_KINDS: Kind[] = [
   { key: 'heating', name: 'Heating', icon: 'boiler' },
   { key: 'emitters', name: 'Emitters', icon: 'heating' },
@@ -152,6 +153,8 @@ const SYSTEM_KINDS: Kind[] = [
   // 19 Nov 2026 (Linzie): luminaires counted in each room, the watts of one, like emitters.
   { key: 'luminaires', name: 'Luminaires', icon: 'lighting' },
   { key: 'other', name: 'Other loads', icon: 'power' },
+  // Brief 131: carbon factors, tariffs and solar PV.
+  { key: 'accounts', name: 'Carbon, cost, PV', icon: 'power' },
 ]
 type View = { cx: number; cy: number; k: number }
 type Drag =
@@ -362,7 +365,7 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
   const [opening, setOpening] = useState<'glazing' | 'door'>('glazing')
   const elem: FabricElement = fkind === 'openings' ? opening : fkind === 'air' || fkind === 'bridge' || fkind === 'set' ? 'wall' : fkind
   const [sysKind, setSysKind] = useState<SysKind>('heating')
-  const service: Service = sysKind === 'emitters' || sysKind === 'other' ? 'heating' : sysKind === 'luminaires' ? 'lighting' : sysKind
+  const service: Service = sysKind === 'emitters' || sysKind === 'other' || sysKind === 'accounts' ? 'heating' : sysKind === 'luminaires' ? 'lighting' : sysKind
   const [activeLoad, setActiveLoad] = useState<string | null>(null)
   const [activeEmit, setActiveEmit] = useState<string | null>(null)
   const [activeLum, setActiveLum] = useState<string | null>(null)
@@ -1481,6 +1484,7 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
       }]
     }
     if (mode === 'systems') {
+      if (sysKind === 'accounts') return []
       if (sysKind === 'other') {
         return [{ items: otherLoads.map((l) => ({ id: l.id, name: l.name, onRename: (name: string) => setLoad(l.id, { name }), swatch: { colour: '#6B7280', unset: l.power_w == null || l.runs == null }, rooms: [], active: curLoad?.id === l.id, onPick: () => setActiveLoad(l.id) })), onNew: { label: '+ New other load', run: () => newLoad() } }]
       }
@@ -2989,6 +2993,14 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
     if (sysKind === 'emitters') return emittersPanel()
     if (sysKind === 'luminaires') return luminairesPanel()
     if (sysKind === 'other') return otherLoadsPanel()
+    if (sysKind === 'accounts') return (
+      <GivePanel
+        kinds={SYSTEM_KINDS} kind={sysKind} onKind={(k) => setSysKind(k as SysKind)}
+        title="Carbon, cost and PV" icon="power" items={[]} active={null} onActive={() => {}}
+        body={<EnergyInputsPanel value={plan.energy} onChange={(energy) => commit({ ...plan, energy })} />}
+        give={null}
+      />
+    )
     const x = curSys
     const sv = SERVICES.find((s) => s.key === service)!
     const items: Item[] = systemsOf(service).map((y) => {

@@ -13,6 +13,7 @@
  * model document is written, each zone's stretch of the run takes the windows whose middles fall on it.
  */
 import { area, ccw, type XY } from './ported/zones'
+import type { PlanEnergy } from './energy'
 import type { RoofPart, RoofRecipe } from './roof'
 import type { WallCurve } from './curves'
 import { type Profile, profile as libProfile, profilesFor as libProfilesFor } from '../library/library'
@@ -448,6 +449,8 @@ export type Plan = {
   other_loads?: OtherLoadInput[]
   /** Brief 114: the Controls step's record of who controls each system (recorded, not yet used in the calculation). */
   controls?: PlanControl[]
+  /** Brief 131: carbon factors, tariffs and PV arrays (Systems, Carbon, cost, PV), as typed (geometry/energy.ts). */
+  energy?: PlanEnergy
   /** The project's own profiles (edited copies; see OwnProfile). */
   own_profiles?: OwnProfile[]
   /** Whole-building fabric inputs, typed (null: not stated). */
