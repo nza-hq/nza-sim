@@ -210,11 +210,27 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
     use_weather_file_rain_indicators: 'Yes', use_weather_file_snow_indicators: 'Yes',
   })
   // The ground: the document's method, the weather file's mean dry bulb all year (as the hourly run takes it).
-  if (doc.building.site.ground.method !== 'annual_mean_outdoor') throw new EnergyPlusInputError('only the annual mean outdoor ground temperature is carried', 'building.site.ground.method')
-  const tg = r6(groundTemperature(weather))
-  put('Site:GroundTemperature:BuildingSurface', 'Ground', Object.fromEntries(
-    ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'].map((m) => [`${m}_ground_temperature`, tg]),
-  ))
+  // Brief 133: under ISO 13370 each ground floor is the run's equivalent construction (virtual layer, soil, the floor)
+  // with its outer face held at the run's monthly virtual temperature (OtherSideCoefficients, zero film), below.
+  const gIso = doc.building.site.ground.method === 'iso13370'
+  if (gIso && !ours.ground) throw new EnergyPlusInputError('the hourly run has no ISO 13370 ground (run it again)', 'building.site.ground.method')
+  const gFloor = new Map((ours.ground?.floors ?? []).map((f) => [f.surface_id, f]))
+  if (!gIso) {
+    const tg = r6(groundTemperature(weather))
+    put('Site:GroundTemperature:BuildingSurface', 'Ground', Object.fromEntries(
+      ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'].map((m) => [`${m}_ground_temperature`, tg]),
+    ))
+  } else {
+    // The soil behind ISO 13370's virtual layer settles over weeks to months (τ = (R_vi + R_soil/2)·C_soil), longer than
+    // EnergyPlus's usual warm-up; the run starts it on its steady line instead (ground.ts groundStartProfile). Here the
+    // first day is repeated for 2.3 τ (the start offset down to a tenth), at least the usual 25 days, at most a year.
+    const tau = Math.max(...ours.ground!.floors.map((f) => { const soil = f.outer_layers.find((l) => l.kind !== 'Material:NoMass'); return soil ? (f.r_virtual_m2k_per_w + (soil.thickness! / soil.conductivity!) / 2) * soil.thickness! * soil.density! * soil.specific_heat! / 86400 : 0 }))
+    const days = Math.min(365, Math.max(25, Math.ceil(2.3 * tau)))
+    const b = Object.values(ep.Building)[0]
+    b.minimum_number_of_warmup_days = days; b.maximum_number_of_warmup_days = days
+    if (days > 25) note(`Ground floors: EnergyPlus warms up for ${days} days (the ISO 13370 soil layer's settling time), not its usual 25 at most.`)
+  }
+  if (gIso) note(`Ground floors: ${ours.ground!.label}. Each is the hourly run's equivalent construction (ISO 13370 Annex F: its layers, the soil and a virtual layer) with its outer face held at the run's virtual ground temperature for each month, so EnergyPlus conducts and stores the heat through it with its own method.`)
   put('ScheduleTypeLimits', 'Any Number', {})
   put('Schedule:Constant', 'Always On', { schedule_type_limits_name: 'Any Number', hourly_value: 1 })
   put('Schedule:Constant', 'Always Off', { schedule_type_limits_name: 'Any Number', hourly_value: 0 })
@@ -238,6 +254,14 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
    * inside face; EnergyPlus reads a material's absorptance on whichever face is exposed. A middle layer keeps 0.9 / 0.7
    * (never exposed). Long-wave inside: 0.9.
    */
+  /** Brief 133: an ISO 13370 floor's outer face held at its monthly virtual temperature (zero film: the face is at the schedule). */
+  const groundOsc = (sname: string, theta: number[]): string => {
+    const sch = `${sname}_ground_c`, osc = `${sname}_ground`
+    const ends = ['01/31', '02/28', '03/31', '04/30', '05/31', '06/30', '07/31', '08/31', '09/30', '10/31', '11/30', '12/31']
+    put('Schedule:Compact', sch, { schedule_type_limits_name: 'Any Number', data: ends.flatMap((d, m) => [{ field: `Through: ${d}` }, { field: 'For: AllDays' }, { field: 'Until: 24:00' }, { field: r6(theta[m]) }]) })
+    put('SurfaceProperty:OtherSideCoefficients', osc, { combined_convective_radiative_film_coefficient: 0, constant_temperature: 0, constant_temperature_coefficient: 1, constant_temperature_schedule_name: sch })
+    return osc
+  }
   const construction = (layers: Layer[], outside: { solar: number; thermal: number } | null, insideSolar: number, path: string, label: string): string => {
     if (layers.length === 0) throw new EnergyPlusInputError('needs at least one layer', path)
     if (layers.length > 10) throw new EnergyPlusInputError('EnergyPlus takes at most 10 layers', path)
@@ -419,7 +443,10 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
       const boundary = ground ? 'ground' : 'outside'
       let u = uRan.get(s.id)
       if (u == null) throw new EnergyPlusInputError('the hourly run has no U for this surface (run it again)', p)
-      layers = layersForU(layers, s.tilt_deg, boundary, u, p)
+      const gf = ground && gIso ? gFloor.get(s.id) : undefined
+      if (ground && gIso && !gf) throw new EnergyPlusInputError('the hourly run has no ISO 13370 floor for this surface (run it again)', p)
+      // Brief 133: the floor's own layers at its own U, then ISO 13370's soil and virtual layer outside them.
+      layers = gf ? [...gf.outer_layers, ...layersForU(layers, s.tilt_deg, boundary, gf.u_layers_w_per_m2k, p)] : layersForU(layers, s.tilt_deg, boundary, u, p)
       const outsideOptics = outside ? { solar: s.solar_absorptance!, thermal: s.thermal_emissivity! } : null
       const cons = construction(layers, outsideOptics, s.inside_solar_absorptance!, p, b.name ?? s.construction_ref.key)
       const az = s.azimuth_deg ?? 0
@@ -436,7 +463,8 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
       const type = s.kind === 'wall' ? 'Wall' : s.kind === 'roof' ? 'Roof' : 'Floor'
       const sname = epName(s.id)
       put('BuildingSurface:Detailed', sname, {
-        surface_type: type, construction_name: cons, zone_name: zn, outside_boundary_condition: ground ? 'Ground' : 'Outdoors',
+        surface_type: type, construction_name: cons, zone_name: zn, outside_boundary_condition: gf ? 'OtherSideCoefficients' : ground ? 'Ground' : 'Outdoors',
+        ...(gf ? { outside_boundary_condition_object: groundOsc(sname, gf.theta_virtual_c) } : {}),
         sun_exposure: ground ? 'NoSun' : 'SunExposed', wind_exposure: ground ? 'NoWind' : 'WindExposed', number_of_vertices: 4, vertices: vertices(rect(o, f, 0, 0, w, h)),
       })
       if (obstruct && !ground) obstruct(i, sname, o, f, w, h)  // Brief 136

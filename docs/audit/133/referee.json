@@ -1,0 +1,652 @@
+{
+ "source": "scripts/133_ground_referee.mts",
+ "weather": {
+  "file": "london_sjp.epw",
+  "sha256": "0f082af32d57132475c5ed2f05245aa6608d3420ddad098ada73dddb7760776f",
+  "mean_c": 12.184737442922293,
+  "amplitude_k": 6.446814996159822,
+  "coldest_month": 2
+ },
+ "cases": [
+  {
+   "case": "S0_small_uninsulated",
+   "W": 20,
+   "D": 10,
+   "insulation_m": 0,
+   "walls": "near_adiabatic",
+   "iso": {
+    "label": "ISO 13370, B' = 6.7 m, clay or silt (Table 7)",
+    "b_prime_m": 6.667,
+    "u_layers": 3.1189,
+    "u_iso": 0.4482,
+    "h_pe": 43.23,
+    "beta_months": 1.418,
+    "theta_virtual_c": [
+     11.25,
+     9.89,
+     9.15,
+     9.22,
+     10.08,
+     11.51,
+     13.12,
+     14.48,
+     15.22,
+     15.15,
+     14.29,
+     12.86
+    ]
+   },
+   "floor_loss_kwh": {
+    "iso_hand": 6125,
+    "nza_iso": 5416,
+    "nza_today": 28705,
+    "ep_iso": 5560,
+    "ep_kiva": 1745,
+    "ep_kiva_default_deep_ground": 11239,
+    "ep_kiva_iso_boundary": 4106,
+    "ep_today": 30731
+   },
+   "gate1_nza_iso_vs_kiva_pct": 210.4,
+   "ep_iso_vs_kiva_pct": 218.7,
+   "today_vs_kiva_pct": 1545.4,
+   "nza_iso_vs_kiva_default_deep_ground_pct": -51.8,
+   "nza_iso_vs_kiva_iso_boundary_pct": 31.9,
+   "hand_vs_kiva_iso_boundary_pct": 49.2,
+   "a3_ep_iso_vs_nza_iso_pct": 2.7,
+   "a2_nza_iso_vs_hand_pct": -11.6,
+   "peak_month": {
+    "iso_hand": 3,
+    "ep_iso": 3,
+    "ep_kiva": 1,
+    "ep_kiva_default_deep_ground": 12,
+    "ep_kiva_iso_boundary": 3
+   },
+   "monthly_kwh": {
+    "iso_hand": [
+     583,
+     609,
+     724,
+     696,
+     661,
+     548,
+     459,
+     368,
+     308,
+     323,
+     369,
+     476
+    ],
+    "ep_iso": [
+     525,
+     528,
+     645,
+     636,
+     618,
+     525,
+     444,
+     356,
+     288,
+     286,
+     311,
+     398
+    ],
+    "ep_kiva": [
+     652,
+     617,
+     565,
+     392,
+     103,
+     -211,
+     -325,
+     -306,
+     -215,
+     -53,
+     161,
+     367
+    ],
+    "ep_kiva_default_deep_ground": [
+     1135,
+     1031,
+     1044,
+     927,
+     826,
+     741,
+     727,
+     796,
+     829,
+     967,
+     1054,
+     1163
+    ],
+    "ep_kiva_iso_boundary": [
+     342,
+     402,
+     469,
+     431,
+     388,
+     314,
+     281,
+     239,
+     223,
+     266,
+     337,
+     414
+    ],
+    "ep_today": [
+     2605,
+     2349,
+     2604,
+     2524,
+     2610,
+     2531,
+     2617,
+     2620,
+     2532,
+     2614,
+     2525,
+     2602
+    ]
+   },
+   "heating_kwh": {
+    "nza_iso": 6062,
+    "nza_today": 29211,
+    "ep_iso": 6169,
+    "ep_kiva": 3340,
+    "ep_kiva_default_deep_ground": 11790,
+    "ep_today": 31202
+   },
+   "ep": {
+    "warnings": [
+     1,
+     2,
+     2
+    ],
+    "severe": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "case": "S1_small_insulated",
+   "W": 20,
+   "D": 10,
+   "insulation_m": 0.1,
+   "walls": "near_adiabatic",
+   "iso": {
+    "label": "ISO 13370, B' = 6.7 m, clay or silt (Table 7)",
+    "b_prime_m": 6.667,
+    "u_layers": 0.3147,
+    "u_iso": 0.1871,
+    "h_pe": 12.07,
+    "beta_months": 1.923,
+    "theta_virtual_c": [
+     12.1,
+     11.07,
+     10.34,
+     10.11,
+     10.43,
+     11.22,
+     12.27,
+     13.3,
+     14.03,
+     14.26,
+     13.94,
+     13.15
+    ]
+   },
+   "floor_loss_kwh": {
+    "iso_hand": 2560,
+    "nza_iso": 2336,
+    "nza_today": 3905,
+    "ep_iso": 2417,
+    "ep_kiva": 1137,
+    "ep_kiva_default_deep_ground": 3241,
+    "ep_kiva_iso_boundary": 2219,
+    "ep_today": 3947
+   },
+   "gate1_nza_iso_vs_kiva_pct": 105.4,
+   "ep_iso_vs_kiva_pct": 112.6,
+   "today_vs_kiva_pct": 243.4,
+   "nza_iso_vs_kiva_default_deep_ground_pct": -27.9,
+   "nza_iso_vs_kiva_iso_boundary_pct": 5.3,
+   "hand_vs_kiva_iso_boundary_pct": 15.4,
+   "a3_ep_iso_vs_nza_iso_pct": 3.5,
+   "a2_nza_iso_vs_hand_pct": -8.8,
+   "peak_month": {
+    "iso_hand": 3,
+    "ep_iso": 5,
+    "ep_kiva": 1,
+    "ep_kiva_default_deep_ground": 1,
+    "ep_kiva_iso_boundary": 3
+   },
+   "monthly_kwh": {
+    "iso_hand": [
+     220,
+     225,
+     269,
+     267,
+     267,
+     237,
+     215,
+     187,
+     161,
+     160,
+     163,
+     191
+    ],
+    "ep_iso": [
+     196,
+     192,
+     235,
+     242,
+     254,
+     237,
+     224,
+     199,
+     169,
+     158,
+     149,
+     163
+    ],
+    "ep_kiva": [
+     367,
+     327,
+     299,
+     216,
+     73,
+     -96,
+     -145,
+     -120,
+     -86,
+     1,
+     105,
+     195
+    ],
+    "ep_kiva_default_deep_ground": [
+     407,
+     353,
+     333,
+     273,
+     197,
+     138,
+     108,
+     176,
+     217,
+     288,
+     349,
+     404
+    ],
+    "ep_kiva_iso_boundary": [
+     195,
+     211,
+     240,
+     221,
+     203,
+     168,
+     156,
+     137,
+     130,
+     153,
+     185,
+     220
+    ],
+    "ep_today": [
+     333,
+     301,
+     334,
+     324,
+     335,
+     326,
+     337,
+     337,
+     326,
+     336,
+     324,
+     334
+    ]
+   },
+   "heating_kwh": {
+    "nza_iso": 3033,
+    "nza_today": 4519,
+    "ep_iso": 3042,
+    "ep_kiva": 2094,
+    "ep_kiva_default_deep_ground": 3847,
+    "ep_today": 4555
+   },
+   "ep": {
+    "warnings": [
+     1,
+     2,
+     2
+    ],
+    "severe": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "case": "L1_large_insulated",
+   "W": 60,
+   "D": 40,
+   "insulation_m": 0.1,
+   "walls": "near_adiabatic",
+   "iso": {
+    "label": "ISO 13370, B' = 24.0 m, clay or silt (Table 7)",
+    "b_prime_m": 24,
+    "u_layers": 0.3147,
+    "u_iso": 0.1026,
+    "h_pe": 40.22,
+    "beta_months": 1.923,
+    "theta_virtual_c": [
+     12.14,
+     11.62,
+     11.25,
+     11.13,
+     11.29,
+     11.7,
+     12.23,
+     12.75,
+     13.12,
+     13.24,
+     13.07,
+     12.67
+    ]
+   },
+   "floor_loss_kwh": {
+    "iso_hand": 16851,
+    "nza_iso": 15840,
+    "nza_today": 45983,
+    "ep_iso": 16116,
+    "ep_kiva": 8798,
+    "ep_kiva_default_deep_ground": 37351,
+    "ep_kiva_iso_boundary": 9460,
+    "ep_today": 46576
+   },
+   "gate1_nza_iso_vs_kiva_pct": 80,
+   "ep_iso_vs_kiva_pct": 83.2,
+   "today_vs_kiva_pct": 422.6,
+   "nza_iso_vs_kiva_default_deep_ground_pct": -57.6,
+   "nza_iso_vs_kiva_iso_boundary_pct": 67.4,
+   "hand_vs_kiva_iso_boundary_pct": 78.1,
+   "a3_ep_iso_vs_nza_iso_pct": 1.7,
+   "a2_nza_iso_vs_hand_pct": -6,
+   "peak_month": {
+    "iso_hand": 3,
+    "ep_iso": 5,
+    "ep_kiva": 1,
+    "ep_kiva_default_deep_ground": 12,
+    "ep_kiva_iso_boundary": 3
+   },
+   "monthly_kwh": {
+    "iso_hand": [
+     1440,
+     1386,
+     1603,
+     1572,
+     1595,
+     1472,
+     1424,
+     1329,
+     1220,
+     1239,
+     1228,
+     1342
+    ],
+    "ep_iso": [
+     1343,
+     1239,
+     1430,
+     1437,
+     1507,
+     1457,
+     1454,
+     1388,
+     1260,
+     1239,
+     1164,
+     1200
+    ],
+    "ep_kiva": [
+     1758,
+     1591,
+     1543,
+     1250,
+     777,
+     194,
+     -390,
+     -477,
+     -219,
+     623,
+     919,
+     1228
+    ],
+    "ep_kiva_default_deep_ground": [
+     3557,
+     3197,
+     3347,
+     3081,
+     2921,
+     2684,
+     2672,
+     2871,
+     2905,
+     3205,
+     3329,
+     3582
+    ],
+    "ep_kiva_iso_boundary": [
+     784,
+     851,
+     975,
+     908,
+     844,
+     726,
+     691,
+     635,
+     607,
+     698,
+     812,
+     930
+    ],
+    "ep_today": [
+     3937,
+     3557,
+     3945,
+     3826,
+     3956,
+     3840,
+     3969,
+     3976,
+     3840,
+     3963,
+     3827,
+     3939
+    ]
+   },
+   "heating_kwh": {
+    "nza_iso": 21281,
+    "nza_today": 51178,
+    "ep_iso": 21497,
+    "ep_kiva": 14730,
+    "ep_kiva_default_deep_ground": 42469,
+    "ep_today": 51704
+   },
+   "ep": {
+    "warnings": [
+     1,
+     2,
+     2
+    ],
+    "severe": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "case": "Z0_small_uninsulated_ordinary_walls",
+   "W": 20,
+   "D": 10,
+   "insulation_m": 0,
+   "walls": "ordinary",
+   "iso": {
+    "label": "ISO 13370, B' = 6.7 m, clay or silt (Table 7)",
+    "b_prime_m": 6.667,
+    "u_layers": 3.1189,
+    "u_iso": 0.4482,
+    "h_pe": 43.23,
+    "beta_months": 1.418,
+    "theta_virtual_c": [
+     11.25,
+     9.89,
+     9.15,
+     9.22,
+     10.08,
+     11.51,
+     13.12,
+     14.48,
+     15.22,
+     15.15,
+     14.29,
+     12.86
+    ]
+   },
+   "floor_loss_kwh": {
+    "iso_hand": 6125,
+    "nza_iso": 5303,
+    "nza_today": 28440,
+    "ep_iso": 5442,
+    "ep_kiva": 1566,
+    "ep_kiva_default_deep_ground": 10945,
+    "ep_kiva_iso_boundary": 3862,
+    "ep_today": 30491
+   },
+   "gate1_nza_iso_vs_kiva_pct": 238.6,
+   "ep_iso_vs_kiva_pct": 247.5,
+   "today_vs_kiva_pct": 1715.8,
+   "nza_iso_vs_kiva_default_deep_ground_pct": -51.5,
+   "nza_iso_vs_kiva_iso_boundary_pct": 37.3,
+   "hand_vs_kiva_iso_boundary_pct": 58.6,
+   "a3_ep_iso_vs_nza_iso_pct": 2.6,
+   "a2_nza_iso_vs_hand_pct": -13.4,
+   "peak_month": {
+    "iso_hand": 3,
+    "ep_iso": 5,
+    "ep_kiva": 2,
+    "ep_kiva_default_deep_ground": 12,
+    "ep_kiva_iso_boundary": 5
+   },
+   "monthly_kwh": {
+    "iso_hand": [
+     583,
+     609,
+     724,
+     696,
+     661,
+     548,
+     459,
+     368,
+     308,
+     323,
+     369,
+     476
+    ],
+    "ep_iso": [
+     469,
+     486,
+     626,
+     617,
+     694,
+     582,
+     568,
+     360,
+     292,
+     202,
+     225,
+     321
+    ],
+    "ep_kiva": [
+     485,
+     542,
+     538,
+     377,
+     194,
+     -29,
+     -151,
+     -260,
+     -208,
+     -184,
+     27,
+     237
+    ],
+    "ep_kiva_default_deep_ground": [
+     986,
+     935,
+     983,
+     887,
+     903,
+     815,
+     840,
+     844,
+     864,
+     905,
+     950,
+     1033
+    ],
+    "ep_kiva_iso_boundary": [
+     157,
+     317,
+     435,
+     414,
+     511,
+     445,
+     440,
+     277,
+     224,
+     151,
+     205,
+     286
+    ],
+    "ep_today": [
+     2326,
+     2127,
+     2469,
+     2445,
+     2774,
+     2748,
+     2918,
+     2812,
+     2657,
+     2561,
+     2335,
+     2320
+    ]
+   },
+   "heating_kwh": {
+    "nza_iso": 16566,
+    "nza_today": 37449,
+    "ep_iso": 16618,
+    "ep_kiva": 14514,
+    "ep_kiva_default_deep_ground": 21385,
+    "ep_today": 39233
+   },
+   "ep": {
+    "warnings": [
+     1,
+     2,
+     2
+    ],
+    "severe": [
+     0,
+     0,
+     0
+    ]
+   }
+  }
+ ]
+}

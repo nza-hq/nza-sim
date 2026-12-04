@@ -683,8 +683,37 @@ export const Building = z
         /**
          * Schema 2.1 (Brief 103 Part 2): the ground's boundary temperature. 'annual_mean_outdoor' is today's engine
          * (a constant equal to the EPW's annual mean dry bulb); ISO 13370 methods are later options.
+         * Brief 133 (optional, no version bump): 'iso13370', ISO 13370:2017 heat transfer via the ground
+         * (thermal/engine/ground.ts). `soil` a Table 7 class or stated λ and ρc; `exposed_perimeter_m` and
+         * `wall_thickness_m` null to read them from the geometry; basements are refused by name (not built).
          */
-        ground: z.object({ method: z.literal('annual_mean_outdoor') }).strict(),
+        ground: z.union([
+          z.object({ method: z.literal('annual_mean_outdoor') }).strict(),
+          z.object({
+            method: z.literal('iso13370'),
+            floor_type: z.enum(['slab_on_ground', 'suspended', 'heated_basement', 'unheated_basement']),
+            soil: z.union([
+              z.enum(['clay_silt', 'sand_gravel', 'rock']),
+              z.object({ conductivity_w_per_mk: finite.positive(), heat_capacity_j_per_m3k: finite.positive() }).strict(),
+            ]),
+            exposed_perimeter_m: finite.positive().nullable().default(null),
+            wall_thickness_m: finite.positive().nullable().default(null),
+            edge_insulation: z.object({
+              orientation: z.enum(['horizontal', 'vertical']),
+              width_or_depth_m: finite.positive(),
+              resistance_m2k_per_w: finite.positive(),
+              thickness_m: nonNeg,
+            }).strict().nullable().default(null),
+            suspended: z.object({
+              void_height_m: nonNeg,
+              void_wall_u_w_per_m2k: nonNeg,
+              vent_area_per_perimeter_m2_per_m: nonNeg,
+              wind_speed_m_s: nonNeg.nullable(),
+              wind_shield_factor: nonNeg,
+              void_ground_resistance_m2k_per_w: nonNeg,
+            }).strict().nullable().default(null),
+          }).strict(),
+        ]),
         /**
          * Schema 2.11 (Brief 115): the terrain around the site, for the wind's profile with height (EnergyPlus's
          * terrain classes). Required by weather-driven air; null otherwise.

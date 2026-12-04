@@ -6,6 +6,7 @@ import type { ObstructionResults } from './obstructions'
 import type { Bridging } from './bridging'
 import type { Infiltration } from './air'
 import type { ENGINE_CONSTANTS } from './constants'
+import type { GroundResult } from './ground'
 
 export interface BreakdownLine {
   /** What the line is: one term of the zone's balance. Positive = heat into the zone over the year. */
@@ -149,6 +150,8 @@ export interface ModelResults {
   plants: PlantResults[]
   /** Brief 136: overshading by neighbours, trees and the building's own zones; absent when the document states none. */
   obstructions?: ObstructionResults
+  /** Brief 133: how the ground was worked out under ISO 13370 (absent under 'annual_mean_outdoor', today's method). */
+  ground?: GroundResult
 }
 
 /**

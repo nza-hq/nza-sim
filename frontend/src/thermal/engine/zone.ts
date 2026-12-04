@@ -14,6 +14,7 @@
  * state and the response to a unit heat input are both solved, and the system is linear, so the exact input that
  * puts the control temperature on the setpoint is found without iteration.
  */
+import { groundStartProfile } from './ground'
 import { ENGINE_CONSTANTS as K, heatFlowDirection } from './constants'
 import type { Element } from './elements'
 import { luFactor, luSolve } from './linalg'
@@ -27,6 +28,8 @@ export interface ZoneInputs {
   hours: number
   theta_e: ArrayLike<number>
   theta_ground: number
+  /** Brief 133: per element, hourly ground temperatures (ISO 13370's virtual temperature); null or absent: theta_ground. */
+  theta_ground_by_element?: (ArrayLike<number> | null)[]
   /** H_ve per hour, W/K, between the air node and the supply (outdoor) air. */
   ventilation_w_per_k: ArrayLike<number>
   /** Absorbed solar on each element's outside face per hour, W/m² (α·I; zeros for windows and the ground). */
@@ -313,6 +316,8 @@ export function runZone(inp: ZoneInputs): ZoneRun {
 
   const xF = new Float64Array(F).fill(inp.initial_c)
   for (const x of xs) x.fill(inp.initial_c)
+  // Brief 133: an ISO 13370 floor starts on its steady line from the ground to the room (ground.ts groundStartProfile).
+  els.forEach((e, k) => { const g = inp.theta_ground_by_element?.[k]; if (g && e.boundary === 'ground') { const p = groundStartProfile(e, g[0], inp.initial_c); for (let j = 0; j < nI[k]; j++) xs[k][j] = p[j] } })
   const bF = new Float64Array(F), z = new Float64Array(F)
   const sky = els.map((e) => -e.f_sky * e.h_re * K.delta_theta_sky_k * e.area_m2)
   const share = els.map((e) => e.area_m2 / A_tot)
@@ -320,6 +325,7 @@ export function runZone(inp: ZoneInputs): ZoneRun {
   const byFlow = inp.inside_convection === 'by_heat_flow'
   const beamIn = inp.solar_beam_w ?? null
   const ground = els.map((e) => e.boundary === 'ground')
+  const tgEl = inp.theta_ground_by_element ?? null
   const sh = inp.setpoint_hours ?? null
   const fsc = inp.solar_convective_fraction ?? K.solar_convective_fraction
   if (!(fsc >= 0 && fsc <= 1)) throw new ZoneError('solar_convective_fraction must be in [0, 1]', 'solar_convective_fraction')
@@ -378,7 +384,7 @@ export function runZone(inp: ZoneInputs): ZoneRun {
     for (let k = 0; k < E; k++) {
       const t = tri[k], b = bs[k], x = xs[k], y = ys[k]
       for (let j = 0; j < t.m; j++) b[j] = (t.cap[j] / DT) * x[j]
-      b[0] += gB[k] * (ground[k] ? inp.theta_ground : te) + sky[k]
+      b[0] += gB[k] * (ground[k] ? (tgEl?.[k] ? tgEl[k]![h] : inp.theta_ground) : te) + sky[k]
       b[absNode[k]] += inp.solar_absorbed_w_per_m2[k][h] * els[k].area_m2 + solDiffuse * difPane[k]
       solveChain(t, b, y)
       // Condensed right-hand side: b_f − cᵀ·y = b_f + gLink·y_last.
@@ -420,7 +426,7 @@ export function runZone(inp: ZoneInputs): ZoneRun {
       + (T.solar_transmitted_w[h] = sol) + (T.solar_lost_w[h] = -solDiffuse * difLost) + (T.other_gains_w[h] = ogw)
     let mrt = 0
     for (let k = 0; k < E; k++) {
-      const tb = ground[k] ? inp.theta_ground : te
+      const tb = ground[k] ? (tgEl?.[k] ? tgEl[k]![h] : inp.theta_ground) : te
       sum += (T.boundary_w[k][h] = gB[k] * (tb - xs[k][0]))
       sum += (T.solar_absorbed_w[k][h] = inp.solar_absorbed_w_per_m2[k][h] * els[k].area_m2)
       sum += (T.sky_w[k][h] = sky[k])

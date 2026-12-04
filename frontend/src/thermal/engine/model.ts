@@ -13,7 +13,8 @@ import { outsideFace, outsideFaceZ, rainInputs, skyInfrared, windowLayout } from
 import { ScheduleError, scheduleFractions, temperatureHours } from './pumps'
 import { computeBridging } from './bridging'
 import { ENGINE_CONSTANTS as K } from './constants'
-import { ElementError, innerElement, layerFaceNode, opaqueElement, windowElement, type ConstructionBody, type Element, type Layer } from './elements'
+import { ElementError, innerElement, layerFaceNode, layerSegments, opaqueElement, windowElement, type ConstructionBody, type Element, type Layer } from './elements'
+import { GroundError, groundHours, groundPlan, type GroundResult } from './ground'
 import { runNetwork } from './network'
 import type { BreakdownLine, ModelResults, PlantResults, ZoneResults } from './results'
 import { shadingFactor } from './shading'
@@ -159,7 +160,9 @@ interface ZoneBuild {
  * Every surface of the document as an element, once (an element between two zones is listed by both), in the order
  * the zones list them. Shared by the one-zone and the network paths, so the two cannot drift (Rule 14's spirit).
  */
-function buildElements(doc: ModelDocument, weather: Weather, library: Record<string, ConstructionBody>, options: RunOptions) {
+function buildElements(doc: ModelDocument, weather: Weather, library: Record<string, ConstructionBody>, options: RunOptions, ground: GroundResult | null = null) {
+  // Brief 133: ISO 13370's equivalent construction for each ground floor (null: today's method).
+  const groundOuter = new Map((ground?.floors ?? []).map((f) => [f.surface_id, f.outer_layers]))
   const H = weather.hours.count
   const zIndex = new Map(doc.zones.map((z, i) => [z.id, i]))
   const body = (key: string, path: string): ConstructionBody => {
@@ -313,6 +316,7 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
         id: s.id, area_m2: s.area_m2, tilt_deg: s.tilt_deg, boundary: ground ? 'ground' : 'outside',
         layers: b.layers ?? [], stated_u: stated, emissivity: ground ? null : s.thermal_emissivity, path,
         inside_finish: finishLayers(s.inside_finish, library, `${path}.inside_finish`),
+        ...(ground && groundOuter.has(s.id) ? { outer_layers: groundOuter.get(s.id) } : {}),
       }))
       kinds.push(s.kind); surfaceOf.push(i); zoneA.push(za); zoneB.push(null)
       if (shade && outside) elements[elements.length - 1].f_sky *= shade.skyRatio(i)  // Brief 136
@@ -388,7 +392,14 @@ export function surfaceLayers(s: Pick<Surface, 'construction_ref' | 'inside_fini
 export function runModel(doc: ModelDocument, weather: Weather, library: Record<string, ConstructionBody>, options: RunOptions): ModelResults {
   const t0 = now()
   const H = weather.hours.count
-  const built = buildElements(doc, weather, library, options)
+  // Brief 133: the ground by ISO 13370 (null under 'annual_mean_outdoor': today's run, unchanged).
+  let ground: GroundResult | null
+  try { ground = groundPlan(doc, weather, library, (ref, p) => finishLayers(ref, library, p)) } catch (e) {
+    if (e instanceof GroundError || e instanceof ElementError) throw new ModelError(e.message.slice(e.path.length + 2), e.path)
+    throw e
+  }
+  const built = buildElements(doc, weather, library, options, ground)
+  const groundEl = ground ? groundHours(ground, weather, built.elements.map((e) => e.id), built.elements.map((e) => e.boundary)) : null
   const { elements, zoneA, zoneB, insideAlpha, insideAlphaB, absorbed } = built
   const sp = options.surface_physics ?? null
   const Zn = doc.zones.length
@@ -602,6 +613,9 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       if (e instanceof ElementError) throw new ModelError(e.message.slice(e.path.length + 2), p)
       throw e
     }
+    // Brief 133: ISO 13370's soil and virtual layer sit outside the construction, so its nodes come after theirs.
+    const gOuter = ground?.floors.find((f) => f.surface_id === s.id)?.outer_layers
+    if (gOuter && el.boundary === 'ground') node += layerSegments(gOuter, p).length
     if (el.boundary === 'zone') {
       // A floor between two zones: its layers run from zone_b's face to zone_a's, and each half's heat is its zone's.
       const mid = Math.floor((el.c.length - 2) / 2)
@@ -656,7 +670,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
     const zone = doc.zones[0], Z = built.zones[0], a = air[0]
     const run = runZone({
       elements, air_capacity_j_per_k: K.rho_c_air * a.volume + zone.internal_heat_capacity_j_per_k_m2 * zone.area_m2,
-      bridging_w_per_k: a.bridging.total_w_per_k, hours: H, theta_e: weather.hours.dry_bulb, theta_ground: tg,
+      bridging_w_per_k: a.bridging.total_w_per_k, hours: H, theta_e: weather.hours.dry_bulb, theta_ground: tg, ...(groundEl ? { theta_ground_by_element: groundEl } : {}),
       ventilation_w_per_k: a.Hve, solar_absorbed_w_per_m2: absorbed, solar_transmitted_w: Z.solarTransmitted,
       inside_solar_absorptance: insideAlpha, solar_convective_fraction: options.solar_convective_fraction,
       other_gains: options.other_gains ?? gainsIn(0), setpoints: { heat_c: zone.setpoints.heat_c, cool_c: zone.setpoints.cool_c }, setpoint_hours: hoursOf[0]?.hourly ?? null,
@@ -705,7 +719,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
         inside_solar_absorptance: insideAlpha[k], inside_solar_absorptance_b: insideAlphaB[k],
         window_height_m: element.kind === 'window' ? windowHeightOf(k) : null,
       })),
-      hours: H, theta_e: weather.hours.dry_bulb, theta_ground: tg, control: options.control,
+      hours: H, theta_e: weather.hours.dry_bulb, theta_ground: tg, ...(groundEl ? { theta_ground_by_element: groundEl } : {}), control: options.control,
       hc_convective_fraction: options.hc_convective_fraction, solar_convective_fraction: options.solar_convective_fraction,
       warmup_days: options.warmup_days,
       steps_per_hour: options.time_step?.steps_per_hour, theta_e_between: options.time_step?.theta_e_between,
@@ -910,12 +924,13 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       zones: p.zones.map(({ zone, share }, j) => ({ zone_id: doc.zones[zone].id, share, given_w: r.zone_w[j] })),
     }
   })
-  return { engine: network ? 'thermal-2' : 'thermal-1', zones, solver, run_ms, plants: plantResults, ...(built.shade ? { obstructions: built.shade.results() } : {}) }
+  return { engine: network ? 'thermal-2' : 'thermal-1', zones, solver, run_ms, plants: plantResults, ...(built.shade ? { obstructions: built.shade.results() } : {}), ...(ground ? { ground } : {}) }
 }
 
 /**
- * The ground's boundary temperature, °C: building.site.ground.method 'annual_mean_outdoor' (the only method the schema
- * allows), the weather file's mean dry bulb. The one place it is worked out (Rule 11): the year's run and the design
+ * The ground's boundary temperature, °C: building.site.ground.method 'annual_mean_outdoor', the weather file's mean dry
+ * bulb (Brief 133: under 'iso13370' each ground floor has its own monthly virtual temperature instead, ground.ts, whose
+ * annual mean is this one). The one place it is worked out (Rule 11): the year's run and the design
  * heat loss (Brief 117) both read it here.
  */
 export function groundTemperature(weather: Weather): number {

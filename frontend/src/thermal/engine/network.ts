@@ -29,6 +29,7 @@ import { luFactor, luFactorInto, luSolve, type LU } from './linalg'
 import { sparseLuFactor, sparseLuSolve, type SparseLU } from './sparse'
 import { checkSetpointHours } from './zone'
 import { doe2Film, filmStep, iso15099Inside, outdoorAirRhoCp, outsideLongwave, type FilmStep, type FilmWeather, type OutsideFace } from './outsideConvection'
+import { groundStartProfile } from './ground'
 
 export interface NetworkZone {
   /** C_int: air ρ·c·V plus the zone's internal heat capacity, J/K. */
@@ -100,6 +101,8 @@ export interface NetworkInputs {
   hours: number
   theta_e: ArrayLike<number>
   theta_ground: number
+  /** Brief 133: per element, hourly ground temperatures (ISO 13370's virtual temperature); null or absent: theta_ground. */
+  theta_ground_by_element?: (ArrayLike<number> | null)[]
   control: 'air' | 'operative'
   hc_convective_fraction: number
   /** Absent: ENGINE_CONSTANTS.solar_convective_fraction. */
@@ -685,6 +688,7 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
   const sky = Float64Array.from(els, (e) => -e.f_sky * e.h_re * K.delta_theta_sky_k * e.area_m2)
   const gBnd = els.map((e) => e.g_boundary * e.area_m2)
   const ground = els.map((e) => e.boundary === 'ground')
+  const tgEl = inp.theta_ground_by_element ?? null
   const absAt = els.map((e, k) => (e.absorbed_node ?? 0) - chains[k].first)
   const elZoneA = Int32Array.from(inp.elements, (ne) => ne.zone_a)
   const elZoneB = Int32Array.from(inp.elements, (ne) => ne.zone_b ?? -1)
@@ -703,6 +707,9 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
     gAc[k] = t.gA; gBc[k] = t.gB
     for (let j = 0; j < t.m; j++) {
       CX[o + j] = inp.zones[inp.elements[k].zone_a].initial_c
+      // Brief 133: an ISO 13370 floor starts on its steady line from the ground to the room (ground.ts groundStartProfile).
+      const gk = inp.theta_ground_by_element?.[k]
+      if (gk && els[k].boundary === 'ground') CX[o + j] = groundStartProfile(els[k], gk[0], inp.zones[inp.elements[k].zone_a].initial_c)[t.first + j]
       CD[o + j] = t.cap[j] / DT
       if (j > 0) COFF[o + j] = t.off[j - 1]
       CCP[o + j] = t.cp[j]; CPIV[o + j] = t.piv[j]; CWA[o + j] = t.wA[j]; CWB[o + j] = t.wB ? t.wB[j] : 0
@@ -1219,7 +1226,7 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
       if (o1 === o) continue
       // solveChain with the right-hand side (stored heat, then the outside sources) formed as it goes.
       let s0 = 0, sA = 0, jA = -1
-      if (!two[k]) { s0 = (isFilm[k] ? elA[k] * (filmHm[k] * tConv + elHre[k] * te + filmHx[k] * (tConv - filmT0[k]) + lwX[k] * (te - filmT0[k])) : gBnd[k] * (ground[k] ? inp.theta_ground : te)) + sky[k]; sA = absP[h * E + k] + solDiffuse[elZoneA[k]] * difPane[k]; jA = o + absAt[k] }
+      if (!two[k]) { s0 = (isFilm[k] ? elA[k] * (filmHm[k] * tConv + elHre[k] * te + filmHx[k] * (tConv - filmT0[k]) + lwX[k] * (te - filmT0[k])) : gBnd[k] * (ground[k] ? (tgEl?.[k] ? tgEl[k]![h] : inp.theta_ground) : te)) + sky[k]; sA = absP[h * E + k] + solDiffuse[elZoneA[k]] * difPane[k]; jA = o + absAt[k] }
       let bj = CD[o] * CX[o]
       if (jA >= 0) { bj += s0; if (jA === o) bj += sA }
       CY[o] = bj / CPIV[o]
@@ -1294,7 +1301,7 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
       const e = els[k], za = elZoneA[k]
       if (!two[k]) {
         const node0 = cO[k + 1] > cO[k] ? CX[cO[k]] : xF[faceA[k]]
-        const tb = ground[k] ? inp.theta_ground : te
+        const tb = ground[k] ? (tgEl?.[k] ? tgEl[k]![h] : inp.theta_ground) : te
         const qb = isFilm[k] ? elA[k] * (filmHm[k] * (tConv - node0) + elHre[k] * (te - node0) + filmHx[k] * (tConv - filmT0[k]) + lwX[k] * (te - filmT0[k])) : gBnd[k] * (tb - node0), qs = absP[h * E + k]
         sum[za] += qb; elB[k] += w * qb
         sum[za] += qs; elS[k] += w * qs
