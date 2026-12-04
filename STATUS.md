@@ -57,6 +57,7 @@ Brief: `docs/briefs/active/136_overshading.md` (referee gates committed first, 5
   - EnergyPlus passes every B1 gate.
   - B2 (the L) and B3 (the tree) miss per window and per wall, because the window's position along the wall is not in the document; wall and window together agree. B2 main misses on Δcooling for the same reason. B3's sky ratio with a transmitting crown is an open item.
   - Timing: +8 % on the engine run.
+- **After review (M1, L2, L5):** the result label and the facade panel now say that each window is taken as spread along its whole wall, and that this was the largest difference from EnergyPlus. A basement is now placed below ground. The referee numbers are committed as JSON.
 - **Checks:** `vitest run src/thermal src/sim2` passes and the build is clean. The browser has not been checked.
 
 ## 🔧 Brief 133: ground floors by ISO 13370 — IN REVIEW 4 Dec 2026 on `sim2/133-ground-iso13370`

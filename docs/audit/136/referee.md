@@ -149,3 +149,14 @@ These are translator changes, not engine coefficients.
 | B3 (beam ±5 %) | passes in B1 and B2. Misses on B3's 4 west surfaces per surface (window position); by area within 2 % |
 | B4 (Δ loads ±15 % / ±200 kWh) | passes in B1 (2 zones) and B3 (2 zones); B2 wing passes. **B2 main misses**: Δcooling −639 / −328 (window position; passes with windows spanning the wall) |
 | P (performance) | pass |
+
+## Raw numbers and follow-ups after review
+
+- **Raw numbers.** `referee.json` holds B1–B3 as reported above. `referee_b2_wwr095.json` is the B2 diagnostic with
+  windows spanning the wall (`B136_WWR=0.95`). Both are the output of `scripts/136_referee.mts`.
+- **Review M1.** The result label (`OBSTRUCTION_METHOD`) and the facade panel now say that each window is taken as
+  spread along its whole wall edge, because the document does not give its position. They also say this was the
+  largest difference found: B2 main, Δcooling −639 / −328 kWh.
+- **Review L2.** A zone with a negative `floor` (basement) is now placed below ground: z0 subtracts the storeys from its
+  floor up to 0. Before this, a basement was placed at ground level. No referee case has a basement, so no number
+  above changes.

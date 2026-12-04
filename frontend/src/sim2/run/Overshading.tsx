@@ -20,6 +20,7 @@ export default function Overshading({ o }: { o: NonNullable<Summary['obstruction
       </table>
       <ul className="rp-est-notes">
         <li>{o.method}. {o.grid}. Direct sun: the year's beam on the facade with the obstructions ÷ without; sky: the share of the open sky's diffuse light and long-wave view left.</li>
+        <li>Windows: the model does not say where a window sits along its wall, so each window is taken as spread along the whole wall and gets the wall's shading. This was the largest difference from EnergyPlus in the check: for an L-shaped building shading itself, the main room's cooling fell 639 kWh here against 328 kWh in EnergyPlus. Where a wing or neighbour shades only part of a wall, a window's own sun can be some way off.</li>
         {o.not_placed.map((n) => <li key={n.path}>Not placed, so unshaded: {n.what}</li>)}
       </ul>
     </div>
