@@ -1,0 +1,202 @@
+{
+ "weather": {
+  "file": "london_sjp.epw",
+  "sha256": "0f082af32d57132475c5ed2f05245aa6608d3420ddad098ada73dddb7760776f"
+ },
+ "options": "QUARTER_HOUR_OPTIONS",
+ "results": {
+  "c0": {
+   "ep_severe": 0,
+   "ep_warnings": 3,
+   "A": {
+    "heating_kwh": [
+     1367.5702,
+     1380.8251
+    ],
+    "cooling_kwh": [
+     658.3163,
+     652.8872
+    ],
+    "air_into_kwh": [
+     0,
+     0
+    ]
+   },
+   "B": {
+    "mean_c": [
+     20.4966,
+     20.4774
+    ],
+    "rms_k": 0.1174,
+    "air_into_kwh": [
+     0,
+     0
+    ],
+    "min_c": [
+     8.9093,
+     8.9388
+    ],
+    "max_c": [
+     33.0198,
+     33.0745
+    ]
+   },
+   "notes": []
+  },
+  "c1": {
+   "ep_severe": 0,
+   "ep_warnings": 2,
+   "A": {
+    "heating_kwh": [
+     1852.9819,
+     1864.0618
+    ],
+    "cooling_kwh": [
+     878.9499,
+     868.9359
+    ],
+    "air_into_kwh": [
+     -408.4741,
+     -409.1753
+    ]
+   },
+   "B": {
+    "mean_c": [
+     21.4579,
+     21.4447
+    ],
+    "rms_k": 0.0705,
+    "air_into_kwh": [
+     408.4741,
+     409.1753
+    ],
+    "min_c": [
+     16.4307,
+     16.4193
+    ],
+    "max_c": [
+     27.357,
+     27.436
+    ]
+   },
+   "notes": [
+    "Air between rooms: a stated transfer flow is one-way mixing into the receiving room (ZoneMixing), as in NZA Sim."
+   ]
+  },
+  "c1x": {
+   "ep_severe": 0,
+   "ep_warnings": 2,
+   "A": {
+    "heating_kwh": [
+     1852.9819,
+     1864.0618
+    ],
+    "cooling_kwh": [
+     878.9499,
+     868.9359
+    ],
+    "air_into_kwh": [
+     -408.4741,
+     -409.1753
+    ]
+   },
+   "B": {
+    "mean_c": [
+     21.4579,
+     21.4447
+    ],
+    "rms_k": 0.0705,
+    "air_into_kwh": [
+     408.4741,
+     409.1753
+    ],
+    "min_c": [
+     16.4307,
+     16.4193
+    ],
+    "max_c": [
+     27.357,
+     27.436
+    ]
+   },
+   "notes": [
+    "Air between rooms: a stated transfer flow is one-way mixing into the receiving room (ZoneMixing), as in NZA Sim."
+   ]
+  },
+  "c2": {
+   "ep_severe": 0,
+   "ep_warnings": 2,
+   "A": {
+    "heating_kwh": [
+     1881.6737,
+     1912.1021
+    ],
+    "cooling_kwh": [
+     882.7728,
+     884.9295
+    ],
+    "air_into_kwh": [
+     -445.151,
+     -457.6776
+    ]
+   },
+   "B": {
+    "mean_c": [
+     21.542,
+     21.5582
+    ],
+    "rms_k": 0.1369,
+    "air_into_kwh": [
+     445.151,
+     457.6776
+    ],
+    "min_c": [
+     17.4043,
+     17.6636
+    ],
+    "max_c": [
+     26.5813,
+     26.3638
+    ]
+   },
+   "notes": [
+    "Air between rooms: doors, grilles and open-plan links use EnergyPlus's own two-way flow by air density (ZoneRefrigerationDoorMixing, Gosney and Olama), not the stated discharge coefficient; at Cd 0.6 it moves about 10 % more air than NZA Sim's formula (Brown and Solvason, CIBSE AM10) at the same temperature difference."
+   ],
+   "formula": {
+    "hours": 5382,
+    "median_ratio_ep_over_ours": 1.2044,
+    "p10": 1.1884,
+    "p90": 1.2291,
+    "expected": 1.105
+   }
+  }
+ },
+ "gates": {
+  "b1_heat_into_B_pct": -0.1714,
+  "b1_heat_pass": true,
+  "b1_B_mean_dk": 0.0132,
+  "b1_mean_pass": true,
+  "b1_B_rms_k": 0.0705,
+  "b1_rms_pass": true,
+  "b1_change_A_kwh": [
+   706.0453,
+   699.2854
+  ],
+  "b1_change_pct": 0.9667,
+  "b1_change_pass": true,
+  "b2_formula_ratio": 1.2044,
+  "b2_formula_pass": false,
+  "b2_heat_into_B_pct": -2.737,
+  "b2_heat_pass": true,
+  "b2_B_mean_dk": -0.0162,
+  "b2_mean_pass": true,
+  "b2_change_A_kwh_recorded": [
+   738.5601,
+   763.3193
+  ],
+  "c1x_vs_c1_ep_heat_into_B": [
+   409.1753,
+   409.1753
+  ]
+ }
+}

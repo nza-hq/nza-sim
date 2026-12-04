@@ -1051,7 +1051,9 @@ export function instantEstimate(doc: ModelDocument, deps: { weather: WeatherChoi
       breakdown: byTerm(r.zones),
       zones: r.zones.map((z, i) => ({ id: z.zone_id, name: doc.zones[i].name, floor_m2: z.floor_m2, heating_kwh: z.heating_kwh, cooling_kwh: z.cooling_kwh, monthly: z.monthly, breakdown: byTerm([z]) })),
       // Brief 125: the full-year run takes the outside film from the wind and rain; this estimate keeps ISO's fixed one.
-      notes: [...r.notes, 'Surfaces give and lose heat at ISO\'s fixed rates here, with a sky 11 °C below the air; the full-year run and EnergyPlus work them out from the wind, rain, the sky and each surface\'s temperature, so old, single-glazed or uninsulated fabric at a sheltered site can read lower there.'],
+      notes: [...r.notes, 'Surfaces give and lose heat at ISO\'s fixed rates here, with a sky 11 °C below the air; the full-year run and EnergyPlus work them out from the wind, rain, the sky and each surface\'s temperature, so old, single-glazed or uninsulated fabric at a sheltered site can read lower there.',
+        // Brief 138: stated, not used here (not_modelled).
+        ...(doc.interzone_air?.length ? ['Air between rooms (doors, grilles, open-plan links, stated transfers) is not in this estimate yet; the full-year run and EnergyPlus carry it.'] : [])],
     },
   }
 }

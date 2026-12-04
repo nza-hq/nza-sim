@@ -37,6 +37,7 @@ import { zoneGains } from '../engine/gains'
 import { zoneVentilation } from '../engine/ventilation'
 import { zoneCooling, zoneEmitters } from '../engine/emitters'
 import { airWeather, rhoAir } from '../engine/airflow'
+import { buildInterzoneAir, InterzoneError } from '../engine/interzone'
 
 export class EnergyPlusInputError extends Error {
   constructor(message: string, readonly path: string) { super(`${path}: ${message}`); this.name = 'EnergyPlusInputError' }
@@ -605,6 +606,41 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
   })
 
   if (anyMass) note('Internal mass: a surface with both faces in its room, as the hourly run has it.')
+
+  // ── Brief 138: air between rooms ────────────────────────────────────────────────────────────────────────────────
+  // Doors, grilles and open-plan links: EnergyPlus's own density-driven two-way flow (ZoneRefrigerationDoorMixing,
+  // Gosney and Olama 1975), area and height as stated, open the share of each hour the run takes (open fraction ×
+  // schedule). Its flow formula has its own coefficient (0.221 and a density factor), not the stated Cd: about 10 %
+  // more air than ours at Cd 0.6 (docs/audit/138/referee.md). Stated transfers: ZoneMixing into the receiving room.
+  let iz: ReturnType<typeof buildInterzoneAir> = null
+  try { iz = buildInterzoneAir(doc, weather) } catch (e) {
+    if (e instanceof InterzoneError) throw new EnergyPlusInputError(e.message.slice(e.path.length + 2), e.path)
+    throw e
+  }
+  for (const o of iz?.openings ?? []) {
+    const src = doc.interzone_air!.find((x) => x.id === o.id)!
+    if (o.buoyancy) {
+      const area = o.kind === 'grille' ? src.free_area_m2! : src.width_m! * o.buoyancy.height_m
+      const k0 = o.buoyancy.k_per_hour.reduce((m, v) => Math.max(m, v), 0)
+      // The share open each hour: k_per_hour ∝ open fraction × schedule; EnergyPlus's schedule carries both.
+      const full = src.cd! * ((o.kind === 'grille' ? src.free_area_m2! / o.buoyancy.height_m : src.width_m!) / 3) * Math.sqrt(9.80665 * o.buoyancy.height_m ** 3)
+      const n = epName(`${o.id}_door`)
+      if (k0 > 0) {
+        put('Schedule:File', n, cols.add(n, Float64Array.from(o.buoyancy.k_per_hour, (k) => k / full)))
+        put('ZoneRefrigerationDoorMixing', n, { zone_or_space_name_1: Z[o.zone_a], zone_or_space_name_2: Z[o.zone_b], schedule_name: n, door_height: r6(o.buoyancy.height_m), door_area: r6(area), door_protection_type: 'None' })
+      }
+      note('Air between rooms: doors, grilles and open-plan links use EnergyPlus\'s own two-way flow by air density (ZoneRefrigerationDoorMixing, Gosney and Olama), not the stated discharge coefficient; at Cd 0.6 it moves about 10 % more air than NZA Sim\'s formula (Brown and Solvason, CIBSE AM10) at the same temperature difference.')
+    }
+    if (o.transfer) {
+      const q = o.transfer.q_m3s, peak = q.reduce((m, v) => Math.max(m, v), 0)
+      const n = epName(`${o.id}_transfer`)
+      if (peak > 0) {
+        put('Schedule:File', n, cols.add(n, Float64Array.from(q, (v) => v / peak)))
+        put('ZoneMixing', n, { zone_or_space_name: Z[o.transfer.to], schedule_name: n, design_flow_rate_calculation_method: 'Flow/Zone', design_flow_rate: r6(peak), source_zone_or_space_name: Z[o.transfer.from] })
+      }
+      note('Air between rooms: a stated transfer flow is one-way mixing into the receiving room (ZoneMixing), as in NZA Sim.')
+    }
+  }
   if (doc.system_groups.some((g) => g.enabled && (g.service === 'heating' || g.service === 'cooling') && g.capacity_kw != null)) {
     note('System capacity (kW) is not given to EnergyPlus yet: its rooms are limited only by their own emitters and units.')
   }

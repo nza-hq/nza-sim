@@ -25,11 +25,15 @@ export interface BreakdownLine {
     /** The monthly estimate (static) only (17 Nov 2026): losses not had while heating is off or set back (ISO 13790:2008
      * 13.2.2, intermittent heating), so the month's need at its heating hours closes against the continuous losses. */
     | 'intermittent_heating'
+    /** Brief 138: heat carried into this zone by air through one opening from another room (interzone.ts). */
+    | 'interzone_air'
   surface_id: string | null
   /** The profile a gains line comes from. */
   profile_id?: string
   /** The zone ventilation entry a mechanical_ventilation line comes from. */
   ventilation_id?: string
+  /** Brief 138: the opening (document interzone_air) an interzone_air line comes from. */
+  opening_id?: string
   kwh: number
 }
 
@@ -53,6 +57,15 @@ export interface ZoneResults {
    */
   /** Brief 115: weather-driven air. `leakage` 'q50_over_20': a room with no outside wall keeps today's leakage (review F4). */
   air?: { inflow_kg_per_h: Float64Array; window_open_fraction: Float64Array; hours_windows_open: number; leakage: 'weather' | 'q50_over_20' }
+  /**
+   * Brief 138: openings to other rooms that carry air: the methods (labels shown with the line) and each opening's mean
+   * flow (both ways, plus any transfer, m³/h over the year) and hours with flow. The heat is the breakdown's
+   * interzone_air lines (one exposure, Rule 11). Absent when the zone has none.
+   */
+  interzone_air?: {
+    method: { buoyancy: string; transfer: string; air: string }
+    openings: { id: string; kind: 'door' | 'grille' | 'open_link' | 'transfer'; other_zone_id: string; mean_flow_m3_per_h: number; hours_open: number }[]
+  }
   hourly: {
     theta_air_c: Float64Array
     theta_operative_c: Float64Array

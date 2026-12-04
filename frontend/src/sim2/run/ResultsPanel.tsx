@@ -30,6 +30,8 @@ export const TERMS: Record<string, string> = {
   glazing_solar_absorbed: 'Sun absorbed in the glass', other_gains: 'Other gains', storage: 'Heat stored in the building',
   occupancy_gains: 'People', lighting_gains: 'Lighting', equipment_gains: 'Equipment', auxiliary_gains: 'Other equipment',
   mechanical_ventilation: 'Ventilation', interzone: 'From other zones',
+  // Brief 138: the method in the label, where the number is shown (doors, grilles, open plan; stated transfers).
+  interzone_air: 'Air from other rooms (door flow by CIBSE AM10 / Brown & Solvason; stated transfers)',
   window_ventilation: 'Open windows', single_sided_turbulence: 'Open windows (gusts, one side)',
   gains_not_used: 'Gains not used (room above setpoint)',
   intermittent_heating: 'Heat not lost while heating is off or set back',
