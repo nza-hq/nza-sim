@@ -134,6 +134,28 @@ describe('Brief 132 A4: nothing stated, nothing changes', () => {
   })
 })
 
+describe('Review M2: a heating system\'s pipework follows its season, as its pumps do', () => {
+  const heatingRun = (months: number[] | null) => held(21, (d) => {
+    d.system_groups.push({ id: 'boiler', service: 'heating', zones: d.zones.map((z: any) => z.id), enabled: true, share_pct: 100, source: 'gas', efficiency_metric: 0.9 })
+    d.system_groups[1].pipework = [{ id: 'flow', location: { kind: 'zone', zone_id: d.zones[1].id }, length: { m: 20 }, water_c: 70, loss: { w_per_m_k: 0.25 }, runs: 'continuous', ...(months ? { season_months: months } : {}) }]
+  })
+  it('hot continuously with no months is refused by path, not hot all year', () => {
+    const { doc, lib } = heatingRun(null)
+    expect(() => runModel(doc, W, lib, REFEREE_OPTIONS)).toThrow(/heating season/)
+    try { runModel(doc, W, lib, REFEREE_OPTIONS) } catch (e: any) { expect(e.path).toBe('system_groups[1].pipework[0].season_months') }
+  })
+  it('with its months stated it is hot only then', () => {
+    const { doc, lib } = heatingRun([1, 2, 3, 10, 11, 12])
+    const [e] = readDistribution(runModel(doc, W, lib, REFEREE_OPTIONS))
+    expect(e.end_use).toBe('heating_distribution_loss')
+    expect(e.hours_hot).toBe((31 + 28 + 31 + 31 + 30 + 31) * 24)
+  })
+  it('a hot water run with no months is still hot all year (circulation runs all year)', () => {
+    const { doc, lib } = held(21, (d) => { d.system_groups[0].pipework = [{ id: 'sec', location: { kind: 'zone', zone_id: d.zones[1].id }, length: { m: 5 }, water_c: 55, loss: { w_per_m_k: 0.3 }, runs: 'continuous' }] })
+    expect(readDistribution(runModel(doc, W, lib, REFEREE_OPTIONS))[0].hours_hot).toBe(W.hours.count)
+  })
+})
+
 describe('Brief 132: Systems makes each loss, as its own line (Rule 9)', () => {
   const H = W.hours.count
   function doc() {
@@ -195,6 +217,17 @@ describe('Brief 132: Systems makes each loss, as its own line (Rule 9)', () => {
     const a = runSystems(ModelDocument.parse(d), res(d, [entry('boiler', 'pipe', 'heating_distribution_loss', 30)]), W.hours)
     expect(a.ok).toBe(false)
     if (!a.ok) expect(a.missing.map((m) => m.path)).toContain('system_groups[0].efficiency_metric')
+  })
+  it('an equipment gain named for pipes in a room with a pipe loss is noted as a possible double count', () => {
+    const d = doc()
+    d.profiles.push({ id: 'pipes', label: 'Corridor pipes', kind: 'equipment', relationship_to_occupancy: 'independent', area_share: 1, gain_fraction: 1, active: { value: 10, unit: 'w_per_m2' }, baseload: { value: 0, unit: 'w_per_m2' }, radiant_fraction: 0.3, schedule: { weekday: Array(24).fill(1), saturday: Array(24).fill(1), sunday: Array(24).fill(1) } })
+    d.zones[0].profile_refs.equipment = ['pipes']
+    const dd = ModelDocument.parse(d)
+    const pi = dd.profiles.findIndex((p) => p.id === 'pipes')
+    const noted = (dist: any[]) => { const a = runSystems(dd, res(d, dist), W.hours); if (!a.ok) throw new Error('missing'); return a.systems.not_modelled.filter((n) => n.path === `profiles[${pi}]`) }
+    expect(noted([])).toHaveLength(0)
+    const e = entry('hw', 'pipe', 'dhw_distribution_loss', 80); e.zone_id = d.zones[0].id
+    expect(noted([e])[0].what).toMatch(/counted twice/)
   })
 })
 
