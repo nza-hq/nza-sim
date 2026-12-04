@@ -2,6 +2,22 @@
 
 > **Reconciled 2026-05-28** as part of Brief 72 Part 1. Source: `git log --oneline 9fde212..286f57c` (Brief 64 close → tip-of-main at brief landing). Sections below for Briefs 65–71 are git-grounded — every claim is anchored to one or more commit SHAs from that range. The Brief-64-and-earlier sections that follow stay as a historical snapshot (Brief 23-tagged in CLAUDE.md is now technically out of date for that tag; the canonical sources remain `git log`, `docs/briefs/active/`, `docs/briefs/archive/`).
 
+## 🔧 Brief 137: daylight-linked lighting: IN REVIEW 4 Dec 2026 on `sim2/137-daylight`
+
+Linzie's overnight capability list, item H. Brief: `docs/briefs/active/137_daylight-linked-lighting.md`.
+- **New engine file `thermal/engine/daylight.ts`.** Split-flux daylight at reference points in a side-lit room:
+  - the CIE overcast sky component over the window band;
+  - EnergyPlus's split-flux balance for the reflected light (sky, sun, ground);
+  - EnergyPlus's Daylighting:Controls equations (continuous, continuous-off, stepped, on-off);
+  - EN 15193-1 F_O, stated.
+- **New optional fields, no schema bump:** `zones[].daylight`, `system_groups[].daylight_control` and `occupancy_factor_fo`.
+- **One multiplier.** `gains.ts` multiplies the lighting's electricity before the gain fraction, so heat and kWh move together. Systems exposes `lighting_controls` lines (without, saved, left). The Results panel shows "Lighting controls" with the method label.
+- **Refereed.** Hand calculations a1 to a4 pass. EnergyPlus SplitFlux: continuous +2.0 % south and −3.6 % north; hourly multiplier within 0.02. South on-off is +21 %, 1 point over its ± 20 % gate. That is recorded, with its cause: EnergyPlus's intermediate sky in bright overcast hours. See `docs/audit/137/referee.md`.
+- **Not done:**
+  - "Run in EnergyPlus" carries our dimmed lighting (noted), not EnergyPlus's own daylighting.
+  - No editor for the fields yet.
+  - VT from U and SHGC.
+
 ## 🔧 Brief 127: the results explorer (Explore tab): IN REVIEW 19 Nov 2026 on `sim2/127-results-explorer`
 
 Linzie asked on 18 Nov at 12:34 and again on 19 Nov at 00:30 to "layer lots of different data points" at room level, IES-style, and to see load shapes to check the tool is working. Brief: `docs/briefs/active/127_results-explorer.md`. Plan page: https://claude.ai/artifact/39XRDnugLYCShBYXxRfiHF.

@@ -543,6 +543,11 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
   doc.zones.forEach((zone, zi) => {
     for (const g of gains[zi]?.gains ?? []) if (g.controls) lighting_controls.push({ zone_id: zone.id, profile_id: g.profile_id, label: g.controls.label, ...lightingControlKwh(g.controls.undimmed_electric_w, g.controls.daylight_multiplier, g.controls.fo) })
     if (zone.daylight && !(gains[zi]?.gains ?? []).some((g) => g.controls?.daylight_multiplier)) not_modelled.push({ path: `zones[${zi}].daylight`, what: 'daylight geometry (no lighting system dims to daylight here)' })
+    else if (zone.daylight) {
+      const listed = new Set(zone.daylight.window_surface_ids)
+      const other = doc.surfaces.filter((s) => s.kind === 'glazing' && s.zone_a === zone.id && s.zone_b === 'outside' && s.area_m2 > 0 && !listed.has(s.id))
+      if (other.length) not_modelled.push({ path: `zones[${zi}].daylight.window_surface_ids`, what: `daylight through ${other.map((s) => s.id).join(', ')} (not on the room's window wall, so not counted: the dimming is conservative)` })
+    }
   })
 
   // Lighting, small power, auxiliary: the gains' electricity, split by share × control factor.

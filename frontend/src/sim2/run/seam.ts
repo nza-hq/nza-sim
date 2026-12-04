@@ -453,6 +453,13 @@ export function explain(path: string, message: string, doc: ModelDocument | null
     if (hz[2] === '.setback_c') return { path, what: `In ${zn}, ${message}.` }
     return { path, what: `Set a heating or cooling setpoint for ${zn}, or take away its hours.` }
   }
+  // Brief 137: daylight dimming and occupancy sensing refusals carry their own reason; name the owner, keep the reason.
+  const dl = path.match(/^zones\[(\d+)\]\.daylight/) ?? path.match(/^system_groups\[(\d+)\]\.(daylight_control|occupancy_factor_fo)/)
+  const dlp = path.match(/^profiles\[(\d+)\]\.(daylight_factor|relationship_to_occupancy)$/)
+  if (dl || (dlp && /daylight dimming|F_O/.test(message)) || (path === 'weather' && /daylight/.test(message))) {
+    const owner = path.startsWith('zones') ? `Daylight in ${zoneName(doc, dl![1])}` : path.startsWith('system_groups') ? `The lighting system "${doc?.system_groups[Number(dl![1])]?.label || doc?.system_groups[Number(dl![1])]?.id}"` : dlp ? `The lighting "${profileLabel(doc, dlp[1])}"` : 'The weather file'
+    return { path, what: `${owner} (${path.split('.').slice(1).join('.') || path}): ${message}.` }
+  }
   const dt = path.match(/^profiles\[(\d+)\]\.day_types\.(\w+)$/)
   if (dt) return { path, what: `The schedule "${profileLabel(doc, dt[1])}", ${message.replace(/^\w+ hour/, (x) => `${x.split(' ')[0]}, hour`)}.` }
   for (const [re, f] of WORDS) {

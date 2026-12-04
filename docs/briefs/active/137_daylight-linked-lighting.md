@@ -91,3 +91,21 @@ A gate that fails is recorded with its magnitude and cause; no coefficient is ad
 2. `daylight.ts`, schema fields, `epw.ts` illuminance fields, `gains.ts` applies the multiplier; regression test.
 3. Systems result `daylight` lines, seam summary, Results panel label "daylight dimming, <method>" and the saving line.
 4. Referee: hand calc test, EnergyPlus script and comparison test, `docs/audit/137/referee.md`, STATUS.md.
+
+## Outcome (4 Dec 2026, after the runs; the gates above are unchanged)
+
+- (a) a1 to a4 pass. a4 is +1.3 %, BRE's rounded C. The worked daylight factor at the reference points is 5.24 % and 1.67 %.
+- (b) b1, b3 and b4 pass for both orientations: continuous +2.0 % south and −3.6 % north; saving fraction within
+  0.015; hourly multiplier mean difference 0.015 and 0.018. b2 passes for 5 of 6 cases.
+- **Recorded miss:** south on-off is +21.0 % against ± 20 %. The cause is EnergyPlus's sky. It blends bright overcast hours toward
+  its sun-dependent intermediate sky (Eng. Ref. eq. 7.62). On dim overcast hours the two programs give the same daylight
+  factor. Details: `docs/audit/137/referee.md`.
+- Example: on the extended school (London St James's Park TMYx), with stated example daylight geometry and continuous
+  dimming on the original building's lighting system, that system's lighting falls from 6,435 to 2,884 kWh a year. Heating
+  demand goes up 1.0 % and cooling demand 0.6 %, and the EUI goes from 90.7 to 90.0 kWh/m². The cooling rise is because the example also
+  removes the plans' fixed 0.6 daylight cut, which the run refuses alongside dimming. Data:
+  `docs/audit/137/example_extended_school.json`, `scripts/137_daylight_example.mts`.
+- Not done: EnergyPlus's own Daylighting:Controls in "Run in EnergyPlus". The translator carries NZA Sim's dimmed lighting, and
+  says so in its notes, because the model does not hold window positions. The other items not done are a UI editor for the new
+  fields (they are set in the document; the results show them), VT from U and SHGC (EnergyPlus's VT = T_sol when not stated), and
+  the clear-sky luminance distribution.
