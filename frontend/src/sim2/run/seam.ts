@@ -29,6 +29,7 @@ import type { ObstructionResults } from '../../thermal/engine/obstructions'
 import { zoneEmitters, zoneSizing, type ZoneSizing as EngineZoneSizing } from '../../thermal/engine/emitters'
 import { CATALOGUES, checkCatalogueRefs, suggestItem } from '../../thermal/catalogue'
 import { DesignError, designHeatLoss, systemRoomsDesignW, type DesignTerm } from '../../thermal/engine/designHeatLoss'
+import type { FanResult } from '../../thermal/engine/fans'
 import { FUELS, readDocFloorM2, readEntryKwh, readSystemsEui, readSystemsTotalKwh, runSystems, ServedError, type EndUse, type Fuel, type LightingControlResult, type OtherLoadResult, type PumpResult, type WaterHeaterResult } from '../../thermal/engine/systems'
 import {
   readBuildingCoolingKwh, readBuildingHeatingKwh, readBuildingHourlyW, readBuildingPeakW, readZoneMinControlC, type BreakdownLine, type ModelResults,
@@ -238,6 +239,8 @@ export interface Summary {
          * place of heating, the fuel its system used to make it (its end-use line), and its method and source in words.
          */
         losses: { label: string; system: string; kind: 'store' | 'pipe'; end_use: EndUse; room: string | null; heat_kwh: number; into_room_kwh: number; useful_kwh: number; fuel_kwh: number; method: string; default_from: string | null }[]
+        /** Brief 134: each ventilation entry's fans, with its method label; kWh read through readEntryKwh (Rule 11). */
+        fans: (FanResult & { kwh: number })[]
         /**
          * 17 Nov 2026 (load profiles, Linzie's end goal): each end use's energy by fuel hour by hour, W (8,760 values),
          * regrouped from the systems engine's own hourly draws in the same way as `end_uses` (each line sums to its
@@ -959,7 +962,9 @@ function explainSystems(path: string, message: string, doc: ModelDocument): Miss
   const ax = path.match(/^profiles\[(\d+)\]$/)
   if (ax && message.includes('counted twice')) return { path, what: `${message.charAt(0).toUpperCase()}${message.slice(1)}.` }
   const v = path.match(/^zones\[(\d+)\]\.ventilation\[(\d+)\]\.sfp_w_per_l_s$/)
-  if (v) return { path, what: `Set the fan power (SFP) for the ventilation in ${zoneName(doc, v[1])}.` }
+  if (v) return { path, what: `${message.startsWith('state the SFP') ? 'State the fan power as an SFP or as pressure and efficiency, not both,' : 'Set the fan power (SFP)'} for the ventilation in ${zoneName(doc, v[1])}.` }
+  const vf = path.match(/^zones\[(\d+)\]\.ventilation\[(\d+)\]\.(fan|demand_co2)\./)
+  if (vf) return { path, what: `The ventilation fans in ${zoneName(doc, vf[1])}: ${message}.` }
   return { path, what: `${message.charAt(0).toUpperCase()}${message.slice(1)}.` }
 }
 
@@ -1010,6 +1015,7 @@ export function energyOf(doc: ModelDocument, results: ModelResults, weather: Wea
         heat_kwh: l.heat_kwh, into_room_kwh: l.into_room_kwh, useful_kwh: l.useful_kwh, fuel_kwh: l.fuel_kwh, method: l.method, default_from: l.default_from,
       }
     }),
+    fans: s.fans.map((f) => ({ ...f, kwh: readEntryKwh(s, 'fans', f.id, f.zone_id) })),
     hourly: hourlyEndUseLines(s),
     accounts: accountsSummary(runEnergyAccounts(doc.energy, s, weather.weather, runOptionsFor(doc).solar)),
   }

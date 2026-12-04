@@ -2943,6 +2943,25 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
                   </div>
                 )}
                 {x.runs === 'demand' && <div className="gl-row gl-typed"><span>Least share of flow</span><Num value={x.demand_min ?? ''} step={0.05} min={0} max={1} onCommit={(v) => { const n = Number.isFinite(v) && v >= 0 && v <= 1 ? v : null; if (n !== (x.demand_min ?? null)) dSys(x.id, { demand_min: n }) }} /></div>}
+                {x.runs === 'demand' && (() => {
+                  // Brief 134: the flow from the people's share, or a steady-state CO₂ balance of them (fans.ts demandShare).
+                  const c = x.demand_co2 ?? null
+                  const setC = (q: Partial<NonNullable<PlanSystem['demand_co2']>>) => dSys(x.id, { demand_co2: { setpoint_ppm: c?.setpoint_ppm ?? null, outdoor_ppm: c?.outdoor_ppm ?? null, l_s_per_person: c?.l_s_per_person ?? null, ...q } })
+                  return <>
+                    <div className="gl-row gl-librow"><span>Flow follows</span>
+                      <select className="gl-sel" aria-label="Demand flow follows" value={c ? 'co2' : 'people'} onChange={(e) => (e.target.value === 'co2' ? setC({}) : dSys(x.id, { demand_co2: null }))}>
+                        <option value="people">The share of people present</option>
+                        <option value="co2">CO₂ (a steady balance of the people)</option>
+                      </select>
+                    </div>
+                    {c && <>
+                      <div className="gl-row gl-typed"><span>CO₂ setpoint</span><Num value={c.setpoint_ppm ?? ''} unit="ppm" step={50} min={0} onCommit={(v) => { const n = Number.isFinite(v) && v > 0 ? v : null; if (n !== c.setpoint_ppm) setC({ setpoint_ppm: n }) }} /></div>
+                      <div className="gl-row gl-typed"><span>Outdoor CO₂</span><Num value={c.outdoor_ppm ?? ''} unit="ppm" step={10} min={0} onCommit={(v) => { const n = Number.isFinite(v) && v > 0 ? v : null; if (n !== c.outdoor_ppm) setC({ outdoor_ppm: n }) }} /></div>
+                      <div className="gl-row gl-typed"><span>CO₂ per person</span><Num value={c.l_s_per_person ?? ''} unit="l/s" step={0.0005} min={0} onCommit={(v) => { const n = Number.isFinite(v) && v > 0 ? v : null; if (n !== c.l_s_per_person) setC({ l_s_per_person: n }) }} /></div>
+                      <p className="gl-hint">Flow = people present × CO₂ per person ÷ (setpoint − outdoor), less the air the room already gets, between the least share and the design flow (EN 16798-1 Annex B). One balance per room: the air it already gets (leakage, vents, other ventilation) is taken off; with weather-driven air the leakage is not counted, so the flow is on the high side there.</p>
+                    </>}
+                  </>
+                })()}
                 {x.runs === 'demand' && <p className="gl-hint">The flow follows the people in the rooms (their occupancy profile), never below the least share (0 to 1), and only inside their hours.</p>}
         </>}
         {x && x.service === 'lighting' && <>
@@ -3122,6 +3141,57 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
                   )
                 })()}
                 {onControlsLine('Runs', ventRunsText(x), `ventilation:${x.id}`)}
+                {mech && (() => {
+                  // Brief 134: the fans' design power (the template's SFP, or pressure and efficiency) and their power at part
+                  // flow on demand; the year's figure and its method from the systems engine (fans.ts), labelled.
+                  const fan: NonNullable<PlanSystem['fan']> = x.fan ?? { pressure_pa: null, total_efficiency: null, part_load: null, static_fraction: null }
+                  const setFan = (q: Partial<typeof fan>) => setSys(x.id, { fan: { ...fan, ...q } })
+                  const byPressure = fan.by === 'pressure' || fan.pressure_pa != null || fan.total_efficiency != null || fan.extract_pressure_pa != null || fan.extract_total_efficiency != null
+                  const res = figs.now?.energy && figs.now.energy.ok ? figs.now.energy.fans.filter((f) => f.id.startsWith(`${x.id}_vent`)) : []
+                  return <>
+                    <h4>Fans</h4>
+                    <div className="gl-row gl-librow"><span>Fan power from</span>
+                      <select className="gl-sel" aria-label="Fan power from" value={byPressure ? 'pressure' : 'sfp'} onChange={(e) => setFan(e.target.value === 'pressure' ? { by: 'pressure' } : { by: 'sfp', pressure_pa: null, total_efficiency: null, extract_pressure_pa: null, extract_total_efficiency: null })}>
+                        <option value="sfp">The system's SFP{system(x.template)?.sfp != null ? ` (${system(x.template)?.sfp} W per l/s${system(x.template)?.type === 'mvhr' ? ', both fans' : ''})` : ''}</option>
+                        <option value="pressure">Pressure and efficiency (SFP = Δp/η)</option>
+                      </select>
+                    </div>
+                    {byPressure && (() => {
+                      // Review M3: an MVHR has two fans, each with its own pressure and efficiency; extract only has one.
+                      const two = system(x.template)?.type === 'mvhr'
+                      const row = (label: string, pk: 'pressure_pa' | 'extract_pressure_pa', ek: 'total_efficiency' | 'extract_total_efficiency') => <>
+                        <div className="gl-row gl-typed"><span>{label}: pressure</span><Num value={fan[pk] ?? ''} unit="Pa" step={25} min={0} onCommit={(v) => { const n = Number.isFinite(v) && v > 0 ? v : null; if (n !== (fan[pk] ?? null)) setFan({ [pk]: n }) }} /></div>
+                        <div className="gl-row gl-typed"><span>{label}: efficiency</span><Num value={fan[ek] ?? ''} step={0.05} min={0} max={1} onCommit={(v) => { const n = Number.isFinite(v) && v > 0 && v <= 1 ? v : null; if (n !== (fan[ek] ?? null)) setFan({ [ek]: n }) }} /></div>
+                      </>
+                      return <>
+                        {row(two ? 'Supply fan' : 'Fan', 'pressure_pa', 'total_efficiency')}
+                        {two && row('Extract fan', 'extract_pressure_pa', 'extract_total_efficiency')}
+                        <p className="gl-hint">{two ? 'Each fan on its own: its total pressure and its fan × motor × drive efficiency. The SFP is the two fans\' pressure ÷ efficiency added.' : 'The extract fan: its total pressure and its fan × motor × drive efficiency. SFP = pressure ÷ efficiency.'}</p>
+                      </>
+                    })()}
+                    <div className="gl-row gl-librow"><span>At part flow</span>
+                      <select className="gl-sel" aria-label="Fan power at part flow" value={fan.part_load ?? ''} onChange={(e) => setFan({ part_load: (e.target.value || null) as typeof fan.part_load, static_fraction: e.target.value === 'affinity' ? fan.static_fraction : null })}>
+                        <option value="">In proportion to flow (as before)</option>
+                        <option value="affinity">Fan laws, static pressure held</option>
+                        <option value="energyplus_vav">EnergyPlus VAV fan curve</option>
+                        <option value="ashrae_90_1">ASHRAE 90.1 Appendix G curve</option>
+                      </select>
+                    </div>
+                    {fan.part_load === 'affinity' && <div className="gl-row gl-typed"><span>Static pressure held</span><Num value={fan.static_fraction ?? ''} step={0.05} min={0} max={1} onCommit={(v) => { const n = Number.isFinite(v) && v >= 0 && v <= 1 ? v : null; if (n !== fan.static_fraction) setFan({ static_fraction: n }) }} /></div>}
+                    {fan.part_load === 'affinity' && <p className="gl-hint">The duct static-pressure setpoint as a share of the design pressure (0 to 1); 0 is the pure cube law.</p>}
+                    {x.runs !== 'demand' && fan.part_load != null && <p className="gl-hint">The curve applies only to fans on demand (Controls); these run at constant volume.</p>}
+                    {res.length > 0 && (() => {
+                      // One line for the system: its rooms' fans summed (each room's entry is its own line in the engine).
+                      const kwh = res.reduce((t, r) => t + r.kwh, 0), w = res.reduce((t, r) => t + r.design_w, 0), ls = res.reduce((t, r) => t + r.design_flow_l_s, 0)
+                      const r0 = res[0]
+                      const mean = ls > 0 ? res.reduce((t, r) => t + r.mean_flow_share * r.design_flow_l_s, 0) / ls : 0
+                      return <>
+                        <div className="gl-row"><span>In the year</span><span className="ap-setc">{Math.round(kwh).toLocaleString('en-GB')} kWh, {Math.round(w).toLocaleString('en-GB')} W at {Math.round(ls)} l/s, SFP {r0.sfp_w_per_l_s.toFixed(2)} W per l/s ({r0.sfp_category}, EN 13779){r0.flow !== 'constant' ? `, mean flow ${Math.round(mean * 100)} % while running` : ''}</span></div>
+                        <p className="gl-hint">Method: {r0.method}</p>
+                      </>
+                    })()}
+                  </>
+                })()}
                 {/* Brief 115 review F3: under weather-driven air, extract fans pull their air through the room's cracks, vents
                     and windows, and a natural entry is refused where the room's own windows open. */}
                 {plan.building?.air_method === 'weather_driven' && (system(x.template)?.type === 'mev'

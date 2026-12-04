@@ -323,6 +323,35 @@ export const Ventilation = z
     runs: z.enum(['continuous', 'schedule', 'demand']).nullable().default(null),
     /** Schema 2.10: with `runs: 'demand'` only, and required for it: the least share of the flow, 0 to 1. */
     demand_min_fraction: fraction.nullable().default(null),
+    /**
+     * Brief 134 (optional, no version bump): the fans. Design power from pressure and efficiency (fan × motor × drive),
+     * SFP = Δp/η, in place of `sfp_w_per_l_s` (state one). `pressure_pa` and `total_efficiency` are the SUPPLY fan of
+     * an MVHR, or the one fan of an extract-only system; an MVHR also states its EXTRACT fan's `extract_pressure_pa`
+     * and `extract_total_efficiency`, and its SFP is the two added (review M3: one figure for both would halve it). `part_load`: the fan power at part flow on
+     * demand (engine/fans.ts PART_LOAD); null or absent: in proportion to the flow, as before. `static_fraction`: with
+     * 'affinity', the duct static-pressure setpoint as a share of the design pressure (0: the cube law).
+     */
+    fan: z
+      .object({
+        pressure_pa: finite.nullable(),
+        total_efficiency: finite.nullable(),
+        extract_pressure_pa: finite.nullable().optional(),
+        extract_total_efficiency: finite.nullable().optional(),
+        part_load: z.enum(['affinity', 'energyplus_vav', 'ashrae_90_1']).nullable(),
+        static_fraction: finite.nullable(),
+      })
+      .strict()
+      .nullable()
+      .optional(),
+    /**
+     * Brief 134 (optional): with `runs: 'demand'`, the flow follows a steady-state CO₂ balance of the people present,
+     * q = N·G / (C_set − C_out), between `demand_min_fraction` and the design flow, in place of the people's share.
+     */
+    demand_co2: z
+      .object({ setpoint_ppm: finite.nullable(), outdoor_ppm: finite.nullable(), l_s_per_person: finite.nullable() })
+      .strict()
+      .nullable()
+      .optional(),
     legacy_v25: z
       .object({
         name: z.string().optional(),

@@ -81,6 +81,11 @@ export type PlanSystem = {
   /** Brief 114: ventilation, how the fans are told to run, and with demand the least share of the flow. */
   runs?: 'continuous' | 'schedule' | 'demand' | null
   demand_min?: number | null
+  /** Brief 134: ventilation, the fans stated by pressure and efficiency (in place of the template's SFP) and their curve at part flow.
+   * MVHR: `pressure_pa`/`total_efficiency` the supply fan, `extract_*` the extract fan. Extract only: the one fan. */
+  fan?: { by?: 'sfp' | 'pressure'; pressure_pa: number | null; total_efficiency: number | null; extract_pressure_pa?: number | null; extract_total_efficiency?: number | null; part_load: 'affinity' | 'energyplus_vav' | 'ashrae_90_1' | null; static_fraction: number | null } | null
+  /** Brief 134: ventilation on demand following a CO₂ balance of the people (null or absent: the people's share). */
+  demand_co2?: { setpoint_ppm: number | null; outdoor_ppm: number | null; l_s_per_person: number | null } | null
 }
 /** Brief 114: a system's pumps as typed; each null is not stated. `default_from`: the source "Use defaults" filled them
  * from, cleared on any edit. `schedule`: a profile key, with runs 'schedule' only. */

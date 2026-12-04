@@ -10,7 +10,8 @@
  *   hot water          the tap-mix model (CLAUDE.md Systems scope), per zone from its occupants or floor, × share ÷ η
  *   hot water pump     services.dhw.circulation_pump_w, all year, when any hot water system is installed
  *   fans               each running mechanical ventilation entry's SFP × flow × the hours it runs (Brief 114: as its
- *                      `runs` says: continuous, a schedule, or on demand following the people)
+ *                      `runs` says: continuous, a schedule, or on demand following the people). Brief 134: fans.ts,
+ *                      the SFP stated or from the fan's pressure and efficiency, and a part-load curve on demand
  *   pumps              Brief 114: each heating, cooling and hot water system's pumps (pumps.ts), from the heat it gave
  *                      each hour; fixed or variable speed; continuous in its season, with demand, or to a schedule
  *   other loads        Brief 114: lifts, external lighting (continuous, a schedule, or dusk to dawn), as 'auxiliary'
@@ -37,6 +38,7 @@ import { VentilationError, zoneVentilation } from './ventilation'
 import { hotWaterUse, waterHeater, zoneHotWater } from './hotWater'
 import { lightingControlKwh } from './daylight'
 import { isDark, runPumps, scheduleFractions, ScheduleError } from './pumps'
+import { runFans, type FanResult } from './fans'
 
 export const FUELS = ['electricity', 'gas', 'oil', 'biomass', 'district_heating', 'district_cooling'] as const
 export type Fuel = (typeof FUELS)[number]
@@ -106,6 +108,8 @@ export interface SystemsResults {
   lighting_controls: LightingControlResult[]
   /** Brief 132: each hot water store and pipe run, made by its system; their energy is their end-use lines. */
   losses: LossResult[]
+  /** Brief 134: each running mechanical ventilation entry's fans (method, SFP, curve); their energy is the 'fans' lines by entry id. */
+  fans: FanResult[]
 }
 
 /** Brief 132: one store or pipe run's loss as its system makes it (heat from results.distribution, Rule 11). */
@@ -213,7 +217,8 @@ export const readSystemsTotalKwh = (s: SystemsResults) => FUELS.reduce((a, f) =>
 export const readSystemsEui = (s: SystemsResults) => readSystemsTotalKwh(s) / s.floor_m2  // runSystems refuses a zero floor
 export const readEndUseKwh = (s: SystemsResults, u: EndUse) => s.end_uses.filter((l) => l.end_use === u).reduce((a, l) => a + l.kwh, 0)
 /** One entry's energy (a system's pumps, an other load, a fan), kWh: its end-use line (Brief 114 review F8, Rule 11). */
-export const readEntryKwh = (s: SystemsResults, u: EndUse, entryId: string) => s.ungrouped.filter((l) => l.end_use === u && l.entry_id === entryId).reduce((a, l) => a + l.kwh, 0)
+/** Brief 134: `zoneId` for a fan, whose entry id (one per system) repeats in each zone the system serves. */
+export const readEntryKwh = (s: SystemsResults, u: EndUse, entryId: string, zoneId?: string) => s.ungrouped.filter((l) => l.end_use === u && l.entry_id === entryId && (zoneId == null || l.zone_id === zoneId)).reduce((a, l) => a + l.kwh, 0)
 
 const sum = (a: Float64Array) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i]; return s }
 
@@ -285,7 +290,9 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
   let gains: ReturnType<typeof zoneGains> = []
   let vent: ReturnType<typeof zoneVentilation> = []
   try { gains = zoneGains(doc, hours, header) } catch (e) { if (e instanceof GainsError) miss(e.path, e.message.slice(e.path.length + 2)); else throw e }
-  try { vent = zoneVentilation(doc, hours) } catch (e) { if (e instanceof VentilationError) miss(e.path, e.message.slice(e.path.length + 2)); else throw e }
+  // Brief 134: a CO₂ balance counts the air the run says each room already gets (ZoneResults.co2_air), as the run did.
+  const co2Air = results.zones.map((z) => z.co2_air?.m3s ?? null)
+  try { vent = zoneVentilation(doc, hours, co2Air) } catch (e) { if (e instanceof VentilationError) miss(e.path, e.message.slice(e.path.length + 2)); else throw e }
 
   // ── Heating and cooling: which zones have demand, and are they served ───────────────────────────────────────
   const demand: { zi: number; service: 'heating' | 'cooling'; w: Float64Array; kwh: number }[] = []
@@ -331,20 +338,9 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
 
   // ── Fans ─────────────────────────────────────────────────────────────────────────────────────────────────────
   const ungrouped: SystemsResults['ungrouped'] = []
-  vent.forEach((list, zi) => {
-    for (const v of list) {
-      if (v.kind === 'natural') continue
-      const j = doc.zones[zi].ventilation.findIndex((x) => x.id === v.id)
-      const sfp = doc.zones[zi].ventilation[j].sfp_w_per_l_s
-      const p = `zones[${zi}].ventilation[${j}].sfp_w_per_l_s`
-      if (sfp == null || !Number.isFinite(sfp)) { miss(p, 'required: the fans\' specific fan power (W per l/s)'); continue }
-      if (!(sfp >= 0)) { miss(p, 'must be ≥ 0'); continue }
-      const w = new Float64Array(H)
-      const watts = sfp * v.flow_m3s * 1000
-      for (let h = 0; h < H; h++) w[h] = watts * v.running[h]
-      ungrouped.push({ end_use: 'fans', zone_id: doc.zones[zi].id, entry_id: v.id, kwh: sum(w) / 1000, w })
-    }
-  })
+  // Brief 134: fans.ts, from the SFP or the fan's pressure and efficiency, and the flow each hour (part-load curves).
+  const fanRun = runFans(doc, vent, gains, H, miss, not_modelled, co2Air, results.zones.map((z) => z.co2_air?.leakage ?? null))
+  for (const l of fanRun.lines) ungrouped.push({ end_use: 'fans', ...l })
 
   // Thin services: where groups name a zone, their shares must total 100 % (today's _validateShares). Without a group,
   // the electricity still counts (it is the gains'), under no group.
@@ -666,7 +662,7 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
   return {
     ok: true,
     systems: {
-      groups: groupsOut, ungrouped, end_uses, by_fuel, electricity_w, dhw: dhwInfo, water_heaters, zone_demand, floor_m2, not_modelled, pumps, other_loads, lighting_controls, losses,
+      groups: groupsOut, ungrouped, end_uses, by_fuel, electricity_w, dhw: dhwInfo, water_heaters, zone_demand, floor_m2, not_modelled, pumps, other_loads, lighting_controls, losses, fans: fanRun.fans,
     },
   }
 }

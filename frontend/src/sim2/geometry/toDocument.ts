@@ -597,14 +597,15 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
     // least share, inside its hours: review F1). Not stated: the schedule decides, as before.
     const runs = (() => {
       const r = v.runs ?? null
-      if (r === 'demand') return { runs: r, demand_min_fraction: v.demand_min ?? null, control_schedule_ref: scheduleRef(v.schedule) }
+      if (r === 'demand') return { runs: r, demand_min_fraction: v.demand_min ?? null, control_schedule_ref: scheduleRef(v.schedule), ...(v.demand_co2 ? { demand_co2: v.demand_co2 } : {}) }
       if (r === 'continuous') return { runs: r, control_schedule_ref: 'always_on' }
       return { ...(r ? { runs: r } : {}), control_schedule_ref: scheduleRef(v.schedule) }
     })()
     const entry = (suffix: string, flow_rate: number | null, flow_rate_basis: string | null) => ({
       id: `${v.id}_vent${suffix}`, label: v.name, kind, enabled: true, share_pct: 100,
       flow_rate, flow_rate_basis,
-      sfp_w_per_l_s: t.sfp, recovery_sensible_pct: t.heat_recovery != null ? r3(t.heat_recovery * 100) : null, legacy_v25: null,
+      // Brief 134: a fan stated by pressure and efficiency replaces the template's SFP (one design power).
+      sfp_w_per_l_s: v.fan && [v.fan.pressure_pa, v.fan.total_efficiency, v.fan.extract_pressure_pa, v.fan.extract_total_efficiency].some((x) => x != null) ? null : t.sfp, ...(v.fan ? { fan: (({ by: _by, ...f }) => f)(v.fan) } : {}), recovery_sensible_pct: t.heat_recovery != null ? r3(t.heat_recovery * 100) : null, legacy_v25: null,
       ...runs,
     })
     // 19 Nov 2026: the fresh air the space type needs (demand), counted its way; the engine reads each basis itself.

@@ -62,6 +62,12 @@ export interface ZoneResults {
    * how far the windows were open (0 to 1 of their widest, the hour's mean); and the hours any window was open.
    */
   /** Brief 115: weather-driven air. `leakage` 'q50_over_20': a room with no outside wall keeps today's leakage (review F4). */
+  /**
+   * Brief 134: a zone with ventilation on CO₂ demand: the outdoor air its CO₂ balance counted as already there (its air
+   * leakage and vents, m³/s each hour). `leakage` 'not_counted': weather-driven air, worked out in each step, not known
+   * to the balance. The one exposure; Systems and the translator pass it back to zoneVentilation.
+   */
+  co2_air?: { m3s: Float64Array; leakage: 'counted' | 'not_counted' }
   air?: { inflow_kg_per_h: Float64Array; window_open_fraction: Float64Array; hours_windows_open: number; leakage: 'weather' | 'q50_over_20' }
   /**
    * Brief 138: openings to other rooms that carry air: the methods (labels shown with the line) and each opening's mean
