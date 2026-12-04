@@ -30,6 +30,7 @@ import { finishLayers, groundTemperature, ModelError, surfaceLayers, zoneSetpoin
 import type { BreakdownLine } from './results'
 import { shadingFactor } from './shading'
 import { solarOnSurface, type SolarOptions } from './solar'
+import { siteShading, type SiteShading } from './obstructions'
 import type { SurfaceIrradiance, Weather } from './types'
 
 /** ISO 13790:2008 12.2.1.1 / ISO 52016-1 monthly: the utilisation's numerical parameters, heating and cooling. */
@@ -115,11 +116,13 @@ function monthlyWeather(weather: Weather, solar: SolarOptions): MonthlyWeather {
   return w
 }
 
-function sunOn(weather: Weather, W: MonthlyWeather, solar: SolarOptions, az: number, tilt: number): MonthlySun {
-  const k = `${az}|${tilt}`
+function sunOn(weather: Weather, W: MonthlyWeather, solar: SolarOptions, az: number, tilt: number, shade?: { s: SiteShading; i: number } | null): MonthlySun {
+  // Brief 136: a shaded surface's own sun (the hourly run's, summed by month), not shared by orientation.
+  const tag = shade ? shade.s.key(shade.i) : null
+  const k = tag ? `${az}|${tilt}|${tag}` : `${az}|${tilt}`
   let s = W.sun.get(k)
   if (s) return s
-  const irr = solarOnSurface(weather, az, tilt, solar)
+  const irr = tag ? shade!.s.irradiance(shade!.i, sunOn(weather, W, solar, az, tilt).raw!) : solarOnSurface(weather, az, tilt, solar)
   const total = zeros()
   for (let h = 0; h < weather.hours.count; h++) total[weather.hours.month[h] - 1] += irr.total[h]
   s = { total, raw: irr }
@@ -127,8 +130,8 @@ function sunOn(weather: Weather, W: MonthlyWeather, solar: SolarOptions, az: num
   return s
 }
 
-function opticsOn(weather: Weather, W: MonthlyWeather, sun: MonthlySun, az: number, tilt: number, u: number, g: number, path: string): MonthlyOptics {
-  const k = `${az}|${tilt}|${u}|${g}`
+function opticsOn(weather: Weather, W: MonthlyWeather, sun: MonthlySun, az: number, tilt: number, u: number, g: number, path: string, tag = ''): MonthlyOptics {
+  const k = `${az}|${tilt}|${u}|${g}${tag}`
   let o = W.optics.get(k)
   if (o) return o
   const op = simpleGlazingOptics(u, g, path), ang = simpleGlazingAngular(u, g, op, path)
@@ -225,6 +228,8 @@ const util = (r: number, a: number) => {
 export function runMonthly(doc: ModelDocument, weather: Weather, library: Record<string, ConstructionBody>, options: MonthlyOptions): MonthlyResults {
   const t0 = now()
   const W = monthlyWeather(weather, options.solar)
+  // Brief 136: overshading of each surface's sun (the hourly run's tables); null without doc.obstructions.
+  const shade = siteShading(doc, weather, options.solar)
   const notes: string[] = [
     'Monthly estimate (static): ISO 52016-1 monthly method. Not the hourly run.',
     'Each room alone; heat between rooms is not counted.',
@@ -239,6 +244,7 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
     }
   }
   const weatherAir = doc.building.air.method === 'weather_driven'
+  if (shade) notes.push('Overshading (Brief 136): each surface\'s sun is the hourly run\'s, past the neighbouring blocks, trees and the building\'s own wings; its sky long-wave view is not reduced in this estimate.')
   if (weatherAir) notes.push('Weather-driven air is not in this estimate: leakage is q50 ÷ 20 and permanent vents use today\'s wind formula.')
 
   // Intermittent heating (ISO 13790:2008 13.2.2): each month's share of hours at the heating setpoint.
@@ -318,7 +324,7 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
         const rse = 1 / e.g_boundary
         if (e.f_sky > 0) T.gainLines.push({ term: 'sky_longwave', surface_id: s.id, wh: W.hours.map((n) => -rse * u * s.area_m2 * e.f_sky * e.h_re * K.delta_theta_sky_k * n) })
         const up = s.tilt_deg <= 90 + 1e-9
-        const sun = up ? sunOn(weather, W, options.solar, s.azimuth_deg ?? 0, s.tilt_deg) : null
+        const sun = up ? sunOn(weather, W, options.solar, s.azimuth_deg ?? 0, s.tilt_deg, shade && { s: shade, i }) : null
         const share = (1 - ff) * sf
         let win: ZB['inside'][number]['window'] = null
         if (optical) {
@@ -327,7 +333,7 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
           const r = 2 / e.g[0], n = (rse + r / 2) * u
           win = { t: (1 - ff) * ang.t_dif, a: (1 - ff) * ang.a_dif + ff, n }
           if (sun) {
-            const o = wrap(() => opticsOn(weather, W, sun, s.azimuth_deg ?? 0, s.tilt_deg, u, g, path))
+            const o = wrap(() => opticsOn(weather, W, sun, s.azimuth_deg ?? 0, s.tilt_deg, u, g, path, shade?.key(i) ?? ''))
             const tr = o.t.map((x) => x * share * s.area_m2)
             T.gainLines.push({ term: 'solar_transmitted', surface_id: s.id, wh: tr })
             T.gainLines.push({ term: 'glazing_solar_absorbed', surface_id: s.id, wh: o.a.map((x) => x * share * s.area_m2 * n) })
@@ -362,7 +368,7 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
         if (alpha == null) throw new ModelError('required', `${path}.solar_absorptance`)
         const up = s.tilt_deg <= 90 + 1e-9
         if (alpha > 0 && up) {
-          const sun = sunOn(weather, W, options.solar, s.azimuth_deg ?? 0, s.tilt_deg)
+          const sun = sunOn(weather, W, options.solar, s.azimuth_deg ?? 0, s.tilt_deg, shade && { s: shade, i })
           T.gainLines.push({ term: 'opaque_solar_absorbed', surface_id: s.id, wh: sun.total.map((x) => alpha * rse * ua * x) })
         } else T.gainLines.push({ term: 'opaque_solar_absorbed', surface_id: s.id, wh: zeros() })
         if (e.f_sky > 0) T.gainLines.push({ term: 'sky_longwave', surface_id: s.id, wh: W.hours.map((n) => -rse * ua * e.f_sky * e.h_re * K.delta_theta_sky_k * n) })

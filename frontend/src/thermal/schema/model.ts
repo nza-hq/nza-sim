@@ -733,6 +733,42 @@ export const ControlEntry = z
 export type ControlEntry = z.infer<typeof ControlEntry>
 const WINDOW_FIELDS = ['rule', 'open_fraction', 'open_above_ref', 'open_above_c', 'min_open_h', 'min_closed_h', 'operation', 'modulation', 'adaptive_category'] as const
 
+/**
+ * Brief 136 (optional, no version change): what shades the building's outside surfaces besides its own overhangs and
+ * fins. Footprints are site metres, x east, y north, with the zones' polygons' origin; the zones turn by
+ * `building.orientation_deg` about it, obstructions do not. Heights are above the ground (the ground floor's level).
+ * - `self_shading`: the building's own zones (their floor outlines extruded) shade its outside surfaces (L-shapes,
+ *   courtyards, wings). Stated, never assumed.
+ * - `blocks`: neighbouring buildings or walls, opaque.
+ * - `trees`: a crown as an extruded solid passing a stated share of the sun: `transmittance_summer` in
+ *   `summer_months` (in leaf), `transmittance_winter` in the others.
+ * Worked out in thermal/engine/obstructions.ts.
+ */
+const Footprint = z.array(z.tuple([finite, finite])).min(3)
+const ObstructionBlock = z
+  .object({ id, label: z.string().optional(), footprint: Footprint, bottom_m: nonNeg, top_m: finite.positive() })
+  .strict()
+  .refine((b) => b.top_m > b.bottom_m, { message: 'top_m must be above bottom_m', path: ['top_m'] })
+const ObstructionTree = z
+  .object({
+    id, label: z.string().optional(), footprint: Footprint, bottom_m: nonNeg, top_m: finite.positive(),
+    transmittance_summer: fraction, transmittance_winter: fraction,
+    summer_months: z.array(z.number().int().min(1).max(12)),
+  })
+  .strict()
+  .refine((b) => b.top_m > b.bottom_m, { message: 'top_m must be above bottom_m', path: ['top_m'] })
+export const Obstructions = z
+  .object({ self_shading: z.boolean(), blocks: z.array(ObstructionBlock), trees: z.array(ObstructionTree) })
+  .strict()
+  .superRefine((o, ctx) => {
+    const ids = new Set<string>()
+    ;[...o.blocks.map((b, i) => ['blocks', i, b.id] as const), ...o.trees.map((b, i) => ['trees', i, b.id] as const)].forEach(([k, i, bid]) => {
+      if (ids.has(bid)) ctx.addIssue({ code: 'custom', path: [k, i, 'id'], message: `obstruction id "${bid}" is used twice` })
+      ids.add(bid)
+    })
+  })
+export type Obstructions = z.infer<typeof Obstructions>
+
 export const SCHEMA_VERSION = '2.12' as const
 
 export const ModelDocument = z
@@ -750,6 +786,8 @@ export const ModelDocument = z
     other_loads: z.array(OtherLoad).default([]),
     /** Schema 2.10 (Brief 114): the control map, one entry per controlled thing. */
     controls: z.array(ControlEntry).default([]),
+    /** Brief 136: neighbours, trees and the building's own wings that shade it (optional; absent: nothing shades). */
+    obstructions: Obstructions.optional(),
   })
   .strict()
   .superRefine((doc, ctx) => {

@@ -46,7 +46,7 @@ floor index, storeys and storey height. So:
   storey heights below its floor (the lowest conditioned zone height on each floor; a loft's own height is its mean,
   so a pitched roof is a box of its mean height: stated approximation);
 - an outside wall or window of zone Z facing azimuth A sits on the edges of Z's polygon whose outward normal is A
-  (±1°), on the parts of those edges that are not against another zone (a point 5 cm out is not inside another zone's
+  (±1°), on the parts of those edges that are not against another zone (a point 1 mm out is not inside another zone's
   prism at that height). Several surfaces on one edge group (wall, door, window) share the group's sunlit fraction
   (the document does not say where along the edge each one is): stated approximation;
 - a roof (and a rooflight) of zone Z is its polygon at the zone's top, the parts no zone stands on;

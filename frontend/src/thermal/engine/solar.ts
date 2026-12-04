@@ -47,7 +47,7 @@ const F22 = [0.0721249, 0.0659650, -0.0639588, -0.1519229, -0.4620442, -0.823035
 const F23 = [-0.0220216, -0.0288748, -0.0260542, -0.0139754, 0.0012448, 0.0558651, 0.1310694, 0.2506212]
 
 /** Perez F1 (circumsolar) and F2 (horizon) for one hour; the sun is up and DHI > 0. */
-function perezF(sinAlt: number, dni: number, dhi: number, elevationM: number): [number, number] {
+export function perezF(sinAlt: number, dni: number, dhi: number, elevationM: number): [number, number] {
   const cosZ = sinAlt
   const z = Math.acos(Math.min(1, Math.max(-1, cosZ)))
   const zDeg = z / DEG
@@ -93,7 +93,7 @@ export function sunPosition(latitudeDeg: number, dayOfYear: number, solarHour: n
 
 /** The sun's hourly position depends only on the weather's site and calendar and the options: computed once and shared by every surface. */
 const tracks = new WeakMap<Weather, Map<string, { up: Uint8Array; sinAlt: Float64Array; cosAlt: Float64Array; az: Float64Array }>>()
-function sunTrack(weather: Weather, options: SolarOptions) {
+export function sunTrack(weather: Weather, options: SolarOptions) {
   let byOpt = tracks.get(weather)
   if (!byOpt) { byOpt = new Map(); tracks.set(weather, byOpt) }
   const key = `${options.sun_day}|${options.solar_time}`
