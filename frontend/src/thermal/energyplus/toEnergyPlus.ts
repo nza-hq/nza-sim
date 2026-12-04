@@ -37,6 +37,7 @@ import { zoneGains } from '../engine/gains'
 import { zoneVentilation } from '../engine/ventilation'
 import { zoneCooling, zoneEmitters } from '../engine/emitters'
 import { airWeather, rhoAir } from '../engine/airflow'
+import { shadingCopies, siteGeometry } from '../engine/obstructions'
 
 export class EnergyPlusInputError extends Error {
   constructor(message: string, readonly path: string) { super(`${path}: ${message}`); this.name = 'EnergyPlusInputError' }
@@ -302,6 +303,38 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
     for (const v of c.vents) ventsRan.set(v.surface_id, [...(ventsRan.get(v.surface_id) ?? []), v.m3s_per_ms])  // in the openings' order
   }
 
+  // ── Brief 136: obstructions, copied round each outside surface's rectangle where the surface really is (EnergyPlus
+  // works out the shadows: neighbours and trees as Shading:Site:Detailed, the building's own zones as
+  // Shading:Building:Detailed; obstructions.ts shadingCopies).
+  let obstruct: ((i: number, sname: string, o: Vec, f: { right: Vec; up: Vec }, w: number, h: number) => void) | null = null
+  if (doc.obstructions) {
+    const geo = siteGeometry(doc)
+    const trees = doc.obstructions.trees
+    const treeSched = trees.map((t) => {
+      const sn = epName(`tree_${t.id}_transmittance`)
+      // A ray through a crown crosses two of its faces (in and out; the crown is drawn as a closed solid), and
+      // EnergyPlus applies a shading surface's transmittance at each, so each face takes √τ: τ through the crown,
+      // as the run takes it (obstructions.ts: τ per crossing of the crown).
+      put('Schedule:File', sn, cols.add(sn, Float64Array.from(weather.hours.month, (m) => Math.sqrt(t.summer_months.includes(m) ? t.transmittance_summer : t.transmittance_winter)), 6))
+      return sn
+    })
+    // EnergyPlus's default shadow calculation (PolygonClipping, every 20 days, simple sky diffuse modelling). Its
+    // detailed sky modelling would follow the trees' changing transmittance for the sky but then leaves the sky
+    // long-wave view unshaded (seen in the Brief 136 referee, case B3), which the run shades.
+    let nShade = 0
+    obstruct = (i, sname, o, f, w, h) => {
+      for (const c of shadingCopies(geo, i, o, f.right, f.up, w, h)) {
+        c.faces.forEach((pts, k) => {
+          const type = c.kind === 'zone' ? 'Shading:Building:Detailed' : 'Shading:Site:Detailed'
+          nShade++
+          put(type, `${sname.slice(0, 60)}_shade${nShade}_${epName(c.id).slice(0, 20)}_${k + 1}`, { ...(c.tree >= 0 ? { transmittance_schedule_name: treeSched[c.tree] } : {}), number_of_vertices: pts.length, vertices: vertices(pts) })
+        })
+      }
+    }
+    for (const np of geo.not_placed) note(`Overshading: ${np.what} (${np.path}).`)
+    note(`Overshading (Brief 136): the neighbouring blocks${trees.length ? ', trees (their stated transmittance by month)' : ''}${doc.obstructions.self_shading ? ' and the building\'s own zones' : ''} are copied round each outside surface where it sits on its zone's outline, and EnergyPlus works out the shadows (polygon clipping). A wall on more than one edge of its zone is placed on its longest.`)
+  }
+
   // ── Zones, their surfaces, and where each rectangle goes ──────────────────────────────────────────────────────
   let slot = 0
   const place = (zFloor: number): Vec => { slot++; return [slot * 400, slot * 400, zFloor] }
@@ -405,6 +438,7 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
         surface_type: type, construction_name: cons, zone_name: zn, outside_boundary_condition: ground ? 'Ground' : 'Outdoors',
         sun_exposure: ground ? 'NoSun' : 'SunExposed', wind_exposure: ground ? 'NoWind' : 'WindExposed', number_of_vertices: 4, vertices: vertices(rect(o, f, 0, 0, w, h)),
       })
+      if (obstruct && !ground) obstruct(i, sname, o, f, w, h)  // Brief 136
       if (hosted.length) {
         // A row of windows with small gaps; each split into glass and frame (Brief 104 Part 1b).
         const m = windowMargin(h)

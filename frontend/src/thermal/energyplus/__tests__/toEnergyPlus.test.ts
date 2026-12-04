@@ -142,3 +142,37 @@ describe('EnergyPlus input (Brief 123)', () => {
     expect(() => toEnergyPlus(d, W, lib, ours.results)).toThrow(/weather-driven air/)
   })
 })
+
+describe('EnergyPlus input: overshading (Brief 136)', () => {
+  const NEIGHBOUR = { id: 'south_block', footprint: [[-10, -32], [46, -32], [46, -12], [-10, -12]], bottom_m: 0, top_m: 15 }
+  const TREE = { id: 'oak', footprint: [[-12, 2], [-4, 2], [-4, 10], [-12, 10]], bottom_m: 2, top_m: 10, transmittance_summer: 0.36, transmittance_winter: 0.81, summer_months: [5, 6, 7, 8, 9] }
+
+  it('a document without obstructions gets no shading objects (today\'s input)', () => {
+    const p = prepare(doc)
+    if (!p.ok) throw new Error('prepare')
+    const e = p.input.epjson as any
+    expect(e['Shading:Site:Detailed']).toBeUndefined()
+    expect(e['Shading:Building:Detailed']).toBeUndefined()
+    expect(e.ShadowCalculation).toBeUndefined()
+  })
+
+  it('neighbours and trees go in as site shading round each outside surface, own wings as building shading, in front of it', () => {
+    const d = { ...structuredClone(doc), obstructions: { self_shading: true, blocks: [NEIGHBOUR], trees: [TREE] } }
+    const p = prepare(d)
+    if (!p.ok) throw new Error(JSON.stringify(p.missing))
+    const e = p.input.epjson as any
+    const site = Object.values(e['Shading:Site:Detailed'] ?? {}) as any[]
+    const bldg = Object.values(e['Shading:Building:Detailed'] ?? {}) as any[]
+    expect(site.length).toBeGreaterThan(0)
+    expect(bldg.length).toBeGreaterThan(0)  // the L's own wings
+    // Each tree face carries √τ by month (two faces crossed: τ through the crown).
+    const treeFaces = site.filter((s) => s.transmittance_schedule_name)
+    expect(treeFaces.length).toBeGreaterThan(0)
+    const sched = e['Schedule:File'][treeFaces[0].transmittance_schedule_name]
+    const col = p.input.schedules_csv.split('\n').slice(1, 8761).map((l) => Number(l.split(',')[sched.column_number - 1]))
+    expect(col[0]).toBeCloseTo(Math.sqrt(0.81), 5)       // January
+    expect(col[24 * 181]).toBeCloseTo(Math.sqrt(0.36), 5) // July
+    expect(p.input.notes.some((n) => /Overshading \(Brief 136\)/.test(n))).toBe(true)
+    for (const s of [...site, ...bldg]) expect(s.number_of_vertices).toBe(s.vertices.length)
+  })
+})
