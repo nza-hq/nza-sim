@@ -22,6 +22,8 @@ import {
   virtualTemperatures,
 } from '../ground'
 import { groundBox } from './groundBox'
+import { toEnergyPlus } from '../../energyplus/toEnergyPlus'
+import { groundNotes } from '../../../sim2/run/seam'
 
 const repo = (p: string) => fileURLToPath(new URL(`../../../../../${p}`, import.meta.url))
 const exact = (got: number, want: number) => expect(Math.abs(got - want)).toBeLessThanOrEqual(1e-9 * Math.max(1, Math.abs(want)))
@@ -177,5 +179,30 @@ describe('Brief 133: the run and the monthly estimate', () => {
     const r = runModel(doc, W, lib, REFEREE_OPTIONS)
     expect(r.ground!.wall_thickness_source).toBe('outside walls')
     expect(r.ground!.wall_thickness_m).toBeCloseTo(0.26, 9)
+  })
+
+  it("the EnergyPlus translation: the run's equivalent floor against the monthly virtual temperature, warmed up for the soil", () => {
+    const { doc, lib } = groundBox({ W: 20, D: 10, insulation_m: 0.1, walls: 'ordinary', ground: ISO() })
+    const r = runModel(doc, W, lib, REFEREE_OPTIONS)
+    const ep = toEnergyPlus(doc, W, lib, r).epjson as any
+    expect(ep['Site:GroundTemperature:BuildingSurface']).toBeUndefined()
+    const floor = Object.values(ep['BuildingSurface:Detailed']).find((x: any) => x.outside_boundary_condition === 'OtherSideCoefficients') as any
+    const osc = ep['SurfaceProperty:OtherSideCoefficients'][floor.outside_boundary_condition_object]
+    expect(osc.combined_convective_radiative_film_coefficient).toBe(0)
+    const sch = ep['Schedule:Compact'][osc.constant_temperature_schedule_name].data.filter((d: any) => typeof d.field === 'number').map((d: any) => d.field)
+    expect(sch).toEqual(r.ground!.floors[0].theta_virtual_c.map((x) => Math.round(x * 1e6) / 1e6))
+    // The construction's resistance is the run's: 1/U − R_si.
+    const c = ep.Construction[floor.construction_name]
+    const names = [c.outside_layer, ...Object.keys(c).filter((k) => k.startsWith('layer_')).map((k) => c[k])]
+    const R = names.reduce((t: number, n: string) => t + (ep['Material:NoMass']?.[n]?.thermal_resistance ?? ep.Material[n].thickness / ep.Material[n].conductivity), 0)
+    expect(R).toBeCloseTo(1 / r.ground!.floors[0].u_iso_w_per_m2k - 0.17, 4)
+    expect((Object.values(ep.Building)[0] as any).minimum_number_of_warmup_days).toBeGreaterThanOrEqual(25)
+    // The results panel's label reads the run's one ground block.
+    expect(groundNotes(r)[0]).toMatch(/^Ground floor: ISO 13370, B' = 6\.7 m, clay or silt \(Table 7\); exposed perimeter 60\.0 m \(from the drawing\)/)
+    // Today's method: unchanged, the weather file's mean on every month.
+    const t = groundBox({ W: 20, D: 10, insulation_m: 0.1, walls: 'ordinary', ground: { method: 'annual_mean_outdoor' } })
+    const ept = toEnergyPlus(t.doc, W, t.lib, runModel(t.doc, W, t.lib, REFEREE_OPTIONS)).epjson as any
+    expect(Object.values(ept['Site:GroundTemperature:BuildingSurface'])).toHaveLength(1)
+    expect(ept['SurfaceProperty:OtherSideCoefficients']).toBeUndefined()
   })
 })

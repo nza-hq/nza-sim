@@ -539,6 +539,19 @@ export function readRunDocument(input: unknown): { ok: true; doc: ModelDocument 
   return { ok: true, doc }
 }
 
+/**
+ * Brief 133: the ground floor's method and effective U in words, read from the run's one `ground` block (absent under
+ * today's method, which says nothing new).
+ */
+export function groundNotes(results: ModelResults): string[] {
+  const g = results.ground
+  if (!g) return []
+  const A = g.floors.reduce((t, f) => t + f.area_m2, 0)
+  const u = g.floors.reduce((t, f) => t + f.u_iso_w_per_m2k * f.area_m2, 0) / A, uL = g.floors.reduce((t, f) => t + f.u_layers_w_per_m2k * f.area_m2, 0) / A
+  const tv = g.floors[0].theta_virtual_c
+  return [`Ground floor: ${g.label}; exposed perimeter ${g.exposed_perimeter_m.toFixed(1)} m (${g.perimeter_source === 'stated' ? 'stated' : 'from the drawing'}), walls ${(g.wall_thickness_m * 1000).toFixed(0)} mm. Effective U ${u.toFixed(3)} W/m²K (its layers alone ${uL.toFixed(3)}), against a ground that runs ${Math.min(...tv).toFixed(1)} to ${Math.max(...tv).toFixed(1)} °C over the year, a little behind the seasons (ISO 13370 Annex F). Not modelled: ${g.not_modelled.join('; ')}.`]
+}
+
 /** Brief 125: the run's outside film in words: how it was worked out, the terrain it took, and whether rain was known. */
 function methodNotes(doc: ModelDocument, w: Weather, options: RunOptions): string[] {
   if (options.surface_physics?.outside_convection !== 'doe2') return []
@@ -626,7 +639,7 @@ export function simulate(
   const summary: Summary = {
     engine: results.engine, run_ms: results.run_ms, steps_per_hour: options.time_step?.steps_per_hour ?? 1,
     weather: { file_name: weather.file_name, station: weather.station, sha256: weather.sha256 },
-    method_notes: methodNotes(doc, weather.weather, options),
+    method_notes: [...methodNotes(doc, weather.weather, options), ...groundNotes(results)],
     building: {
       floor_m2: readDocFloorM2(doc),
       heating_kwh: readBuildingHeatingKwh(results), cooling_kwh: readBuildingCoolingKwh(results),

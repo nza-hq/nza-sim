@@ -361,3 +361,18 @@ export function groundHours(plan: GroundResult, weather: Weather, elementIds: st
     return a
   })
 }
+
+/**
+ * The start state of an ISO 13370 floor in the run: each node on the steady line from its outer face at θ_b (the first
+ * hour's virtual temperature) to the room at θ_in (inside film R_si 0.17), rather than every node at the room's
+ * temperature. The soil and virtual layer have time constants of weeks to months, longer than the warm-up, so a floor
+ * started at room temperature would lose too little for its first months. Node j of the element (0 at the ground).
+ */
+export function groundStartProfile(e: { g_boundary: number; g: ArrayLike<number>; c: ArrayLike<number> }, tb: number, tin: number): Float64Array {
+  const L = e.c.length
+  const R = new Float64Array(L)
+  R[0] = 1 / e.g_boundary
+  for (let j = 1; j < L; j++) R[j] = R[j - 1] + 1 / e.g[j - 1]
+  const tot = R[L - 1] + K.R_si_floor
+  return Float64Array.from(R, (r) => tb + (tin - tb) * (r / tot))
+}

@@ -14,6 +14,7 @@
  * state and the response to a unit heat input are both solved, and the system is linear, so the exact input that
  * puts the control temperature on the setpoint is found without iteration.
  */
+import { groundStartProfile } from './ground'
 import { ENGINE_CONSTANTS as K, heatFlowDirection } from './constants'
 import type { Element } from './elements'
 import { luFactor, luSolve } from './linalg'
@@ -315,6 +316,8 @@ export function runZone(inp: ZoneInputs): ZoneRun {
 
   const xF = new Float64Array(F).fill(inp.initial_c)
   for (const x of xs) x.fill(inp.initial_c)
+  // Brief 133: an ISO 13370 floor starts on its steady line from the ground to the room (ground.ts groundStartProfile).
+  els.forEach((e, k) => { const g = inp.theta_ground_by_element?.[k]; if (g && e.boundary === 'ground') { const p = groundStartProfile(e, g[0], inp.initial_c); for (let j = 0; j < nI[k]; j++) xs[k][j] = p[j] } })
   const bF = new Float64Array(F), z = new Float64Array(F)
   const sky = els.map((e) => -e.f_sky * e.h_re * K.delta_theta_sky_k * e.area_m2)
   const share = els.map((e) => e.area_m2 / A_tot)

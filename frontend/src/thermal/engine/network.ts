@@ -29,6 +29,7 @@ import { luFactor, luFactorInto, luSolve, type LU } from './linalg'
 import { sparseLuFactor, sparseLuSolve, type SparseLU } from './sparse'
 import { checkSetpointHours } from './zone'
 import { doe2Film, filmStep, iso15099Inside, outdoorAirRhoCp, outsideLongwave, type FilmStep, type FilmWeather, type OutsideFace } from './outsideConvection'
+import { groundStartProfile } from './ground'
 
 export interface NetworkZone {
   /** C_int: air ρ·c·V plus the zone's internal heat capacity, J/K. */
@@ -686,6 +687,9 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
     gAc[k] = t.gA; gBc[k] = t.gB
     for (let j = 0; j < t.m; j++) {
       CX[o + j] = inp.zones[inp.elements[k].zone_a].initial_c
+      // Brief 133: an ISO 13370 floor starts on its steady line from the ground to the room (ground.ts groundStartProfile).
+      const gk = inp.theta_ground_by_element?.[k]
+      if (gk && els[k].boundary === 'ground') CX[o + j] = groundStartProfile(els[k], gk[0], inp.zones[inp.elements[k].zone_a].initial_c)[t.first + j]
       CD[o + j] = t.cap[j] / DT
       if (j > 0) COFF[o + j] = t.off[j - 1]
       CCP[o + j] = t.cp[j]; CPIV[o + j] = t.piv[j]; CWA[o + j] = t.wA[j]; CWB[o + j] = t.wB ? t.wB[j] : 0
