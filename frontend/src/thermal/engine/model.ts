@@ -15,7 +15,7 @@ import { computeBridging } from './bridging'
 import { ENGINE_CONSTANTS as K } from './constants'
 import { ElementError, innerElement, layerFaceNode, opaqueElement, windowElement, type ConstructionBody, type Element, type Layer } from './elements'
 import { runNetwork } from './network'
-import type { BreakdownLine, ModelResults, PlantResults, ZoneResults } from './results'
+import type { BreakdownLine, DistributionResult, ModelResults, PlantResults, ZoneResults } from './results'
 import { shadingFactor } from './shading'
 import { solarOnSurface, type SolarOptions } from './solar'
 import { simpleGlazingAngular, simpleGlazingOptics } from './glazing'
@@ -27,6 +27,7 @@ import { VentilationError, zoneVentilation, type ZoneVentilation } from './venti
 import { EmitterError, zoneCooling, zoneEmitters, type ZoneCooling, type ZoneEmitters } from './emitters'
 import { zoneHotWater } from './hotWater'
 import type { NetworkPlant } from './network'
+import { DistributionError, distributionEntries, lossHeat, zoneSources, type LossEntry } from './distribution'
 
 export class ModelError extends Error {
   constructor(message: string, readonly path: string) { super(`${path}: ${message}`); this.name = 'ModelError' }
@@ -343,6 +344,8 @@ interface Solved {
   closure_wh: Float64Array
   /** Brief 115: each weather-driven air line's heat, W (AIR_LINES order). */
   air_lines_w?: Float64Array[]
+  /** Brief 132: the stores' and pipes' heat into the room's air, W (network only). */
+  source_w?: Float64Array
   /** Heat into the zone from the others per hour, W (zeros on Engine 1's solver: one zone). */
   interzone_w: Float64Array
   /** Per element of the model: its outside terms over the run, kWh (null when not this zone's). */
@@ -394,7 +397,15 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
   // system capacities (Brief 120): their limits are shared among zones within the step.
   // Brief 115: weather-driven air is worked out every step from the room's temperature, on the network solver.
   const weatherAir = doc.building.air.method === 'weather_driven'
-  const network = weatherAir || plantGroups.length > 0 || Zn > 1 || elements.some((e) => e.boundary === 'zone') || (options.time_step?.steps_per_hour ?? 1) > 1
+  // Brief 132: hot water store and pipework losses stated on the systems; a loss in a room is a held-temperature source
+  // in the room's air, solved with it (network.ts `source`), so it runs on the network solver.
+  let losses: LossEntry[]
+  try { losses = distributionEntries(doc, weather.hours) } catch (e) {
+    if (e instanceof DistributionError) throw new ModelError(e.message.slice(e.path.length + 2), e.path)
+    throw e
+  }
+  const sources = zoneSources(losses, Zn, H)
+  const network = sources.some((x) => x != null) || weatherAir || plantGroups.length > 0 || Zn > 1 || elements.some((e) => e.boundary === 'zone') || (options.time_step?.steps_per_hour ?? 1) > 1
     || options.surface_physics?.inside_convection === 'tarp' || options.surface_physics?.outside_convection === 'doe2' || options.air_heat_capacity === 'outdoor' || doc.zones.some((z) => z.emitters.some((e) => e.kind === 'underfloor'))
 
   // The window junction over several zones: 4√A per facade (all its glazing, every zone), shared out by area. On one
@@ -683,6 +694,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
         initial_c: zone.setpoints.heat_c ?? weather.hours.dry_bulb[0],
         heating_cap_w: capOf(zi), heating_cap_at: capAtOf(zi), heating_convective_fraction: hcfHeatOf(zi), cooling_cap_w: coolCapOf(zi),
         heating_source: sourceOf(zi),
+        ...(sources[zi] ? { source: sources[zi] } : {}),
         ...(weatherAir ? { air_at: airAtOf(zi), air_lines: AIR_LINES.length } : {}),
       })),
       elements: elements.map((element, k) => ({
@@ -709,6 +721,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       bridging_w: z.terms.bridging_w, ventilation_w: z.terms.ventilation_w, solar_lost_w: z.terms.solar_lost_w,
       other_gains_w: z.terms.other_gains_w, storage_w: z.terms.storage_w, closure_wh: z.closure_wh, interzone_w: z.terms.interzone_w,
       air_lines_w: z.terms.air_lines_w,
+      source_w: z.terms.source_w,
       // The network sums the hours in the same order as kwhOf, so the values are the same sums.
       element: (k) => {
         if (zoneA[k] !== zi || elements[k].boundary === 'zone') return null
@@ -776,6 +789,8 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
     if (options.other_gains) lines.push({ term: 'other_gains', surface_id: null, kwh: kwh(run.other_gains_w) })
     // One line per gain profile (Rule 9): their sum is the gain the solver took (the closure checks the integrand).
     for (const g of gains[zi]?.gains ?? []) lines.push({ term: `${g.kind}_gains`, surface_id: null, profile_id: g.profile_id, kwh: kwh(g.w) })
+    // Brief 132: one line per hot water store or pipe run in the room, from the room's own air (their sum is the run's source_w).
+    for (const e of losses) if (e.zone_index === zi) lines.push({ term: e.kind === 'store' ? 'store_loss_gains' : 'pipework_gains', surface_id: null, loss_id: `${e.group_id}/${e.id}`, kwh: kwh(lossHeat(e, run.theta_air)) })
     lines.push({ term: 'storage', surface_id: null, kwh: -kwh(run.storage_w) })
 
     let mn = Infinity, mx = -Infinity, mean = 0, maxClosure = 0
@@ -880,7 +895,20 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       zones: p.zones.map(({ zone, share }, j) => ({ zone_id: doc.zones[zone].id, share, given_w: r.zone_w[j] })),
     }
   })
-  return { engine: network ? 'thermal-2' : 'thermal-1', zones, solver, run_ms, plants: plantResults }
+  // Brief 132: each store and pipe run over the year, from the air of the room it is in (or its stated or outdoor air).
+  const distribution: DistributionResult[] = losses.map((e) => {
+    const amb = e.location.kind === 'zone' ? solved[e.zone_index!].theta_air : e.location.kind === 'outdoor' ? weather.hours.dry_bulb : new Float64Array(H).fill(e.location.ambient_c)
+    const w = lossHeat(e, amb)
+    let useful = 0
+    if (e.zone_index != null) { const hw = solved[e.zone_index].heating_w; for (let h = 0; h < H; h++) if (hw[h] > 0) useful += w[h] }
+    const kwhAll = kwhOf(w)
+    return {
+      group_id: e.group_id, kind: e.kind, id: e.id, label: e.label, end_use: e.end_use, zone_id: e.zone_index == null ? null : doc.zones[e.zone_index].id,
+      location: e.location.kind, water_c: e.water_c, coefficient_w_per_k: e.coefficient_w_per_k, w_per_m_k: e.w_per_m_k, length_m: e.length_m,
+      hours_hot: e.hours_hot, heat_w: w, kwh: kwhAll, into_room_kwh: e.zone_index == null ? 0 : kwhAll, useful_kwh: useful / 1000, method: e.method, default_from: e.default_from,
+    }
+  })
+  return { engine: network ? 'thermal-2' : 'thermal-1', zones, solver, run_ms, plants: plantResults, ...(distribution.length ? { distribution } : {}) }
 }
 
 /**
