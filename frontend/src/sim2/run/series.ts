@@ -50,6 +50,7 @@ const f32 = (a: ArrayLike<number>) => Float32Array.from(a as ArrayLike<number>)
 const END_USE_WORDS: Record<string, string> = {
   heating: 'Heating', cooling: 'Cooling', dhw: 'Hot water', dhw_circulation: 'Hot water pump', pumps: 'Pumps', fans: 'Fans',
   lighting: 'Lighting', small_power: 'Small power', auxiliary: 'Other electrical',
+  dhw_storage_loss: 'Hot water store loss', dhw_distribution_loss: 'Hot water circulation loss', heating_distribution_loss: 'Heating pipework loss',
 }
 const FUEL_WORDS: Record<string, string> = { electricity: 'electricity', gas: 'gas', oil: 'oil', biomass: 'biomass', district_heating: 'district heat', district_cooling: 'district cooling' }
 const SERVICE_WORDS: Record<string, string> = { heating: 'Heating', cooling: 'Cooling', dhw: 'Hot water', lighting: 'Lighting', small_power: 'Small power', ventilation: 'Ventilation' }
@@ -77,6 +78,7 @@ export function seriesCatalogue(doc: ModelDocument, results: ModelResults, weath
     const at = (end_use: string, fuel: string) => { const k = `${end_use}|${fuel}`; let l = lines.get(k); if (!l) { l = { end_use, fuel, w: new Float64Array(H) }; lines.set(k, l) } return l.w }
     for (const g of systems.groups) { const a = at(g.service, g.fuel); for (let h = 0; h < H; h++) a[h] += g.fuel_w[h]! }
     for (const u of systems.ungrouped) { const a = at(u.end_use, 'electricity'); for (let h = 0; h < H; h++) a[h] += u.w[h]! }
+    for (const l of systems.losses ?? []) { const a = at(l.end_use, l.fuel); for (let h = 0; h < H; h++) a[h] += l.fuel_w[h]! }
     const fuels = new Map<string, Float64Array>()
     for (const l of lines.values()) { let f = fuels.get(l.fuel); if (!f) { f = new Float64Array(H); fuels.set(l.fuel, f) } for (let h = 0; h < H; h++) f[h] += l.w[h]! }
     for (const [fuel, a] of fuels) if (a.some((v) => v > 0))

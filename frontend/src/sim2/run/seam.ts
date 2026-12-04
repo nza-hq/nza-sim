@@ -234,6 +234,11 @@ export interface Summary {
         /** Brief 137: lighting dimmed to daylight or by occupancy sensing, per zone and profile, with its method label and saving lines. */
         lighting_controls: (LightingControlResult & { zone_name: string })[]
         /**
+         * Brief 132: each hot water store and pipe run: its heat lost, the part into a room and the part that room took in
+         * place of heating, the fuel its system used to make it (its end-use line), and its method and source in words.
+         */
+        losses: { label: string; system: string; kind: 'store' | 'pipe'; end_use: EndUse; room: string | null; heat_kwh: number; into_room_kwh: number; useful_kwh: number; fuel_kwh: number; method: string; default_from: string | null }[]
+        /**
          * 17 Nov 2026 (load profiles, Linzie's end goal): each end use's energy by fuel hour by hour, W (8,760 values),
          * regrouped from the systems engine's own hourly draws in the same way as `end_uses` (each line sums to its
          * `end_uses` kWh; Rule 9, Rule 11). Not a second calculation.
@@ -996,6 +1001,15 @@ export function energyOf(doc: ModelDocument, results: ModelResults, weather: Wea
     pumps: s.pumps.map((p) => { const g = doc.system_groups.find((x) => x.id === p.id)!; return { ...p, kwh: readEntryKwh(s, 'pumps', p.id), label: g.label || `${SERVICE_WORDS[g.service] ?? g.service} system` } }),
     other_loads: s.other_loads.map((o) => ({ ...o, kwh: readEntryKwh(s, 'auxiliary', o.id) })),
     lighting_controls: s.lighting_controls.map((l) => { const z = doc.zones.find((x) => x.id === l.zone_id); return { ...l, zone_name: z?.name || l.zone_id } }),
+    losses: s.losses.map((l) => {
+      const g = doc.system_groups.find((x) => x.id === l.group_id)!
+      const system = g.label || `${SERVICE_WORDS[g.service] ?? g.service} system`
+      const z = l.zone_id == null ? null : doc.zones.find((x) => x.id === l.zone_id)!
+      return {
+        label: l.kind === 'store' ? `${system}: store` : `${system}: ${l.label || l.id}`, system, kind: l.kind, end_use: l.end_use, room: z ? z.name || z.id : null,
+        heat_kwh: l.heat_kwh, into_room_kwh: l.into_room_kwh, useful_kwh: l.useful_kwh, fuel_kwh: l.fuel_kwh, method: l.method, default_from: l.default_from,
+      }
+    }),
     hourly: hourlyEndUseLines(s),
     accounts: accountsSummary(runEnergyAccounts(doc.energy, s, weather.weather, runOptionsFor(doc).solar)),
   }

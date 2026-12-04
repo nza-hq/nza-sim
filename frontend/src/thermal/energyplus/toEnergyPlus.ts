@@ -39,6 +39,7 @@ import { zoneCooling, zoneEmitters } from '../engine/emitters'
 import { airWeather, rhoAir } from '../engine/airflow'
 import { buildInterzoneAir, InterzoneError } from '../engine/interzone'
 import { shadingCopies, siteGeometry } from '../engine/obstructions'
+import { DistributionError, distributionEntries } from '../engine/distribution'
 
 export class EnergyPlusInputError extends Error {
   constructor(message: string, readonly path: string) { super(`${path}: ${message}`); this.name = 'EnergyPlusInputError' }
@@ -703,6 +704,43 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
       note('Air between rooms: a stated transfer flow is one-way mixing into the receiving room (ZoneMixing), as in NZA Sim.')
     }
   }
+  // ── Brief 132: hot water stores and pipe runs in a room, each as EnergyPlus's own stand-alone WaterHeater:Mixed held
+  // at the water's temperature (a modulating heater), all its loss UA·(T − T_zone) to the zone. ───────────────────
+  let losses: ReturnType<typeof distributionEntries> = []
+  try { losses = distributionEntries(doc, weather.hours) } catch (e) {
+    if (e instanceof DistributionError) throw new EnergyPlusInputError(e.message.slice(e.path.length + 2), e.path)
+    throw e
+  }
+  for (const e of losses) {
+    if (e.zone_index == null) continue
+    const zn = zones.find((z) => z.zone_id === doc.zones[e.zone_index!].id)!.ep_name
+    const wn = epName(`${zn}_${e.kind}_${e.group_id}_${e.id}`)
+    const full = e.g_w_per_k.every((g) => Math.abs(g - e.coefficient_w_per_k) <= 1e-9 * (e.coefficient_w_per_k + 1))
+    let sp = `${wn} setpoint`
+    if (full) put('Schedule:Constant', sp, { schedule_type_limits_name: 'Any Number', hourly_value: e.water_c })
+    else {
+      // Off hours: the setpoint drops, the heater stops and the small tank falls to the room. Part hours (a schedule's
+      // fraction) count as on when at least half on.
+      const col = Float64Array.from(e.g_w_per_k, (g) => (g >= 0.5 * e.coefficient_w_per_k && g > 0 ? e.water_c : 5))
+      put('Schedule:File', sp, cols.add(sp, col))
+      if (e.g_w_per_k.some((g) => g > 0 && Math.abs(g - e.coefficient_w_per_k) > 1e-9 * (e.coefficient_w_per_k + 1))) note(`"${e.id}": hot for part of some hours in the hourly run; EnergyPlus has it hot those hours when it is hot for at least half of them.`)
+      note(`"${e.id}": off its hours EnergyPlus lets its small tank fall to the room, so a little heat is still exchanged then.`)
+    }
+    void sp
+    put('WaterHeater:Mixed', wn, {
+      tank_volume: 0.001, setpoint_temperature_schedule_name: sp, deadband_temperature_difference: 0, maximum_temperature_limit: 99,
+      heater_control_type: 'Modulate', heater_maximum_capacity: r6(Math.max(1000, 10 * e.coefficient_w_per_k * Math.abs(e.water_c) + 1000)), heater_minimum_capacity: 0,
+      heater_fuel_type: 'Electricity', heater_thermal_efficiency: 1,
+      off_cycle_parasitic_fuel_consumption_rate: 0, off_cycle_parasitic_fuel_type: 'Electricity', off_cycle_parasitic_heat_fraction_to_tank: 0,
+      on_cycle_parasitic_fuel_consumption_rate: 0, on_cycle_parasitic_fuel_type: 'Electricity', on_cycle_parasitic_heat_fraction_to_tank: 0,
+      ambient_temperature_indicator: 'Zone', ambient_temperature_zone_name: zn,
+      off_cycle_loss_coefficient_to_ambient_temperature: r6(e.coefficient_w_per_k), off_cycle_loss_fraction_to_zone: 1,
+      on_cycle_loss_coefficient_to_ambient_temperature: r6(e.coefficient_w_per_k), on_cycle_loss_fraction_to_zone: 1,
+      peak_use_flow_rate: 0,
+    })
+  }
+  if (losses.some((e) => e.zone_index != null)) note('Hot water stores and pipework: each in its room as EnergyPlus\'s own water heater (WaterHeater:Mixed, stand-alone) held at the water\'s temperature, with its loss coefficient to the room and all of the loss to the room\'s air, as the hourly run has it. Its heating energy is the loss.')
+  if (losses.some((e) => e.zone_index == null)) note('Hot water stores and pipework outside the rooms (a stated or outdoor temperature) warm no room, so EnergyPlus is not given them; their loss is the hourly run\'s.')
   if (doc.system_groups.some((g) => g.enabled && (g.service === 'heating' || g.service === 'cooling') && g.capacity_kw != null)) {
     note('System capacity (kW) is not given to EnergyPlus yet: its rooms are limited only by their own emitters and units.')
   }
@@ -718,6 +756,7 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
   })
   put('Output:JSON', 'Output:JSON 1', { option_type: 'TimeSeries', output_json: 'Yes', output_cbor: 'No', output_messagepack: 'No' })
   const vars = ['Zone Ideal Loads Supply Air Sensible Heating Energy', 'Zone Ideal Loads Supply Air Sensible Cooling Energy', 'Zone Mean Air Temperature', 'Zone Operative Temperature']
+  if (losses.some((e) => e.zone_index != null)) vars.push('Water Heater Heating Energy', 'Water Heater Heat Loss Energy', 'Water Heater Tank Temperature')
   vars.forEach((v, i) => put('Output:Variable', `Output:Variable ${i + 1}`, { key_value: '*', variable_name: v, reporting_frequency: 'Hourly' }))
 
   if (shaded.length) notes.unshift(`Overhangs and fins are not carried (EnergyPlus needs each window's real size and position, which the model does not hold yet), so ${shaded.length === 1 ? 'one window has' : `${shaded.length} windows have`} more sun in EnergyPlus than in NZA Sim: ${shaded.join(', ')}.`)

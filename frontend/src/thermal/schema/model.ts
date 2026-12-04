@@ -551,6 +551,64 @@ export const DaylightControl = z
   .strict()
 export type DaylightControl = z.infer<typeof DaylightControl>
 
+/**
+ * Brief 132: where a hot water store or a run of pipe loses its heat. 'zone': in that room (a heat gain to it, worked out
+ * each step at the room's air temperature); 'fixed': an unheated space held at a stated temperature; 'outdoor': the
+ * outdoor air, hour by hour. Only a loss in a zone warms a room.
+ */
+export const LossLocation = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('zone'), zone_id: id }).strict(),
+  z.object({ kind: z.literal('fixed'), ambient_c: finite }).strict(),
+  z.object({ kind: z.literal('outdoor') }).strict(),
+])
+export type LossLocation = z.infer<typeof LossLocation>
+
+/**
+ * Brief 132: a hot water store's standing loss (engine/distribution.ts). `loss`: the declared standing loss, kWh in 24 h
+ * (BS EN 12897:2016, the ErP label's figure, measured at 65 °C in 20 °C air); or its heat loss coefficient UA, W/K; or
+ * its insulation (area, thickness, conductivity) as a flat layer with BS EN ISO 6946's 0.13 m²K/W surface resistance.
+ * The store is at `services.dhw.storage_setpoint_c` all year. Hot water systems only.
+ */
+export const StoreLoss = z
+  .object({
+    loss: z.union([
+      z.object({ declared_kwh_per_24h: nonNeg }).strict(),
+      z.object({ ua_w_per_k: nonNeg }).strict(),
+      z.object({ area_m2: nonNeg, insulation_mm: finite.positive(), conductivity_w_mk: finite.positive() }).strict(),
+    ]),
+    location: LossLocation,
+    default_from: z.string().min(1).nullable().default(null),
+  })
+  .strict()
+export type StoreLoss = z.infer<typeof StoreLoss>
+
+/**
+ * Brief 132: one run of a heating or hot water system's pipework (engine/distribution.ts). `length` in metres, or metres
+ * per m² of its zone's floor (zone location only). `water_c`: the run's mean water temperature. `loss`: the linear heat
+ * loss coefficient stated, W per metre per kelvin; or the pipe and its insulation, worked out by BS EN ISO 12241
+ * (cylindrical conduction and the outer surface film, the method BS 5422 is calculated with). Hot while `runs` says:
+ * 'continuous' every hour of its season, or 'schedule' the fraction of each hour in `schedule_ref`; `season_months`
+ * (1–12), null for all year.
+ */
+export const PipeRun = z
+  .object({
+    id,
+    label: z.string().optional(),
+    location: LossLocation,
+    length: z.union([z.object({ m: nonNeg }).strict(), z.object({ m_per_m2: nonNeg }).strict()]),
+    water_c: finite,
+    loss: z.union([
+      z.object({ w_per_m_k: nonNeg }).strict(),
+      z.object({ outside_diameter_mm: finite.positive(), insulation_mm: nonNeg, conductivity_w_mk: finite.positive(), emissivity: finite.min(0).max(1) }).strict(),
+    ]),
+    runs: z.enum(['continuous', 'schedule']),
+    schedule_ref: id.nullable().default(null),
+    season_months: z.array(z.number().int().min(1).max(12)).min(1).nullable().default(null),
+    default_from: z.string().min(1).nullable().default(null),
+  })
+  .strict()
+export type PipeRun = z.infer<typeof PipeRun>
+
 /** One installed system serving a service over a set of zones, with its share of that service's demand. */
 export const SystemGroup = z
   .object({
@@ -600,6 +658,10 @@ export const SystemGroup = z
      * (optional; lighting only). Multiplies every lit hour; not with a profile that already follows the people.
      */
     occupancy_factor_fo: fraction.nullable().optional(),
+    /** Brief 132: a hot water system's store standing loss. Absent or null: not stated (no loss modelled, as before). */
+    store_loss: StoreLoss.nullable().optional(),
+    /** Brief 132: a heating or hot water system's pipework runs. Absent: none stated (no loss modelled, as before). */
+    pipework: z.array(PipeRun).optional(),
   })
   .strict()
 export type SystemGroup = z.infer<typeof SystemGroup>
@@ -1080,6 +1142,29 @@ export const ModelDocument = z
       const sm = g.pumps.season_months
       if (sm != null && g.pumps.runs !== 'continuous') ctx.addIssue({ code: 'custom', path: [...at, 'season_months'], message: 'only pumps that run continuously have a season; leave empty' })
       if (sm != null && new Set(sm).size !== sm.length) ctx.addIssue({ code: 'custom', path: [...at, 'season_months'], message: 'a month is given twice' })
+    })
+    // Brief 132: a store's loss on a hot water system; pipework on heating or hot water; each place exists.
+    const lossZones = new Set(doc.zones.map((z0) => z0.id))
+    const lossAt = (loc: { kind: string; zone_id?: string }, at: (string | number)[]) => {
+      if (loc.kind === 'zone' && !lossZones.has(loc.zone_id!)) ctx.addIssue({ code: 'custom', path: [...at, 'location', 'zone_id'], message: `zone "${loc.zone_id}" does not exist` })
+    }
+    doc.system_groups.forEach((g, i) => {
+      if (g.store_loss != null) {
+        const at = ['system_groups', i, 'store_loss']
+        if (g.service !== 'dhw') ctx.addIssue({ code: 'custom', path: at, message: `a ${g.service} system has no hot water store; leave empty` })
+        lossAt(g.store_loss.location, at)
+      }
+      const pipeIds = new Set<string>()
+      ;(g.pipework ?? []).forEach((r, j) => {
+        const at = ['system_groups', i, 'pipework', j]
+        if (g.service !== 'heating' && g.service !== 'dhw') ctx.addIssue({ code: 'custom', path: at, message: `a ${g.service} system has no water pipework; leave empty` })
+        if (pipeIds.has(r.id)) ctx.addIssue({ code: 'custom', path: [...at, 'id'], message: `pipework id "${r.id}" is used twice` })
+        pipeIds.add(r.id)
+        lossAt(r.location, at)
+        if ('m_per_m2' in r.length && r.location.kind !== 'zone') ctx.addIssue({ code: 'custom', path: [...at, 'length'], message: 'a length per m² of floor needs the run to be in a zone' })
+        scheduleRef(r.runs, r.schedule_ref, at, `pipework "${r.id}"`)
+        if (r.season_months != null && new Set(r.season_months).size !== r.season_months.length) ctx.addIssue({ code: 'custom', path: [...at, 'season_months'], message: 'a month is given twice' })
+      })
     })
     const otherIds = new Set<string>()
     doc.other_loads.forEach((o, i) => {

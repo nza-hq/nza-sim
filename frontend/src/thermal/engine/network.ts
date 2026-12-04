@@ -74,6 +74,13 @@ export interface NetworkZone {
   heating_source?: { element: number; node: number; share: number } | null
   /** Every node of the zone starts here before the warm-up, °C. */
   initial_c: number
+  /**
+   * Brief 132: heat sources held at a temperature with a conductance to the zone's air (a hot water store, a run of
+   * pipe): each step G·(T − θ_air) enters the air node, with G = `w_per_k[h]` (W/K, 0 when off) and T = `c[h]` (°C, the
+   * conductance-weighted temperature of the zone's sources). Solved with the room, so a warmer room takes less. Reported
+   * as terms.source_w. Absent or null: none.
+   */
+  source?: { w_per_k: ArrayLike<number>; c: ArrayLike<number> } | null
 }
 
 export interface NetworkElement {
@@ -234,6 +241,8 @@ export interface NetworkZoneRun {
     /** Brief 138: heat into the zone carried by air from other zones (Σ of its interzone_air links), W; absent without links. */
     interzone_air_w?: Float64Array
     storage_w: Float64Array
+    /** Brief 132: the held-temperature sources' heat into the zone's air, W (hourly means); zeros without sources. */
+    source_w: Float64Array
   }
   /** |Σ terms + heating − cooling − storage| per hour, Wh, over this zone's own nodes. */
   closure_wh: Float64Array
@@ -316,6 +325,10 @@ function check(inp: NetworkInputs) {
     if (z.heating_cap_at != null && z.heating_cap_w != null) throw new NetworkError('give a fixed limit or one that follows the room, not both', `${p}.heating_cap_at`)
     if (z.heating_cap_at != null && typeof z.heating_cap_at !== 'function') throw new NetworkError('must be a function of the room temperature', `${p}.heating_cap_at`)
     if (z.heating_convective_fraction != null && !(z.heating_convective_fraction >= 0 && z.heating_convective_fraction <= 1)) throw new NetworkError('must be 0 to 1', `${p}.heating_convective_fraction`)
+    if (z.source != null) {
+      arr(z.source.w_per_k, `${p}.source.w_per_k`); arr(z.source.c, `${p}.source.c`)
+      for (let h = 0; h < H; h++) if (z.source.w_per_k[h] < 0) throw new NetworkError(`hour ${h} is negative`, `${p}.source.w_per_k`)
+    }
     if (z.other_gains !== null) {
       arr(z.other_gains.w, `${p}.other_gains.w`)
       const f = z.other_gains.convective_fraction
@@ -824,7 +837,9 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
     const v = ventIn[z], so = solIn[z], be = beamIn[z]
     for (let h = 0; h < H; h++) { const o = (h * Z + z) * 3; zIn[o] = v[h]; zIn[o + 1] = so[h]; zIn[o + 2] = be ? be[h] : 0 }
   }
-  const NO = 13  // per zone and hour: air, mrt, op, heating, cooling, bridging, ventilation, solar in, solar lost, other, interzone, storage, closure
+  const NO = 14  // per zone and hour: air, mrt, op, heating, cooling, bridging, ventilation, solar in, solar lost, other, interzone, storage, closure, source
+  const srcIn = inp.zones.map((z) => z.source ?? null)
+  const srcG = new Float64Array(Z)
   const zOut = new Float64Array(H * Z * NO)
   const elB = new Float64Array(E), elS = new Float64Array(E), elK = new Float64Array(E), elI = new Float64Array(E)
 
@@ -1206,6 +1221,9 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
       const ogw = ogIn[z] ? ogIn[z]![h] : 0, ogc = ogCh[z] ? ogCh[z]![h] : ogC[z]
       // Ventilation's h_v·θ_e is a source; its h_v·θ_a is in the reduced system.
       bF[z] += brid[z] * te + fsc * sol + ogc * ogw + hv[z] * te
+      // Brief 132: a held-temperature source is one more conductance at the air node, its G·T a source.
+      const sr = srcIn[z]
+      if (sr) { const g = sr.w_per_k[h]; srcG[z] = g; hv[z] += g; bF[z] += g * sr.c[h] }
       radBeam[z] = (1 - fsc) * beam
       solDiffuse[z] = (1 - fsc) * (sol - beam) + radBeam[z] * beamRefl[z]
       ogRad[z] = (1 - ogc) * ogw
@@ -1291,8 +1309,10 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
     const ob = h * Z * NO
     for (let z = 0; z < Z; z++) {
       const o = ob + z * NO, ta = xF[z]
-      const tb = brid[z] * (te - ta), tv = hv[z] * (te - ta), ts = zIn[zi0 + 3 * z + 1], tl = -solDiffuse[z] * difLost[z], tg = ogIn[z] ? ogIn[z]![h] : 0
-      sum[z] = tb + tv + ts + tl + tg + phi[z]
+      const sr = srcIn[z], tp = sr ? srcG[z] * (sr.c[h] - ta) : 0
+      const tb = brid[z] * (te - ta), tv = (hv[z] - (sr ? srcG[z] : 0)) * (te - ta), ts = zIn[zi0 + 3 * z + 1], tl = -solDiffuse[z] * difLost[z], tg = ogIn[z] ? ogIn[z]![h] : 0
+      sum[z] = tb + tv + ts + tl + tg + tp + phi[z]
+      zOut[o + 13] += w * tp
       zOut[o + 5] += w * tb; zOut[o + 6] += w * tv; zOut[o + 7] += w * ts; zOut[o + 8] += w * tl; zOut[o + 9] += w * tg
       if (phi[z] > 0) zOut[o + 3] += w * phi[z]; else if (phi[z] < 0) zOut[o + 4] -= w * phi[z]
       izs[z] = 0
@@ -1363,7 +1383,7 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
     ...(capRec[z] ? { heating_cap_w: capRec[z]! } : {}),
     terms: {
       bridging_w: col(z, 5), ventilation_w: col(z, 6), solar_transmitted_w: col(z, 7), solar_lost_w: col(z, 8),
-      other_gains_w: col(z, 9), interzone_w: col(z, 10), storage_w: col(z, 11), ...(airRec[z] ? { air_lines_w: airRec[z]! } : {}),
+      other_gains_w: col(z, 9), interzone_w: col(z, 10), storage_w: col(z, 11), source_w: col(z, 13), ...(airRec[z] ? { air_lines_w: airRec[z]! } : {}),
       ...(LN ? { interzone_air_w: izZone(z) } : {}),
     },
     closure_wh: col(z, 12),

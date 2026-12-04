@@ -34,11 +34,16 @@ const END: Record<string, { id: string; label: string; type: FlowNode['type']; s
   pumps: { id: 'moving', label: 'Moving air and water', type: 'end_use', style: 'air' },
   dhw_circulation: { id: 'moving', label: 'Moving air and water', type: 'end_use', style: 'air' },
   auxiliary: { id: 'aux_del', label: 'Other electrical', type: 'end_use', style: 'electricity' },
+  // Brief 132: heat lost from stores and pipes (part of it warms rooms; the panel says how much).
+  dhw_storage_loss: { id: 'dist_loss', label: 'Store and pipe losses', type: 'waste', style: 'waste' },
+  dhw_distribution_loss: { id: 'dist_loss', label: 'Store and pipe losses', type: 'waste', style: 'waste' },
+  heating_distribution_loss: { id: 'dist_loss', label: 'Store and pipe losses', type: 'waste', style: 'waste' },
 }
 /** The node an end use's energy passes through when no system is listed for it (today's 'lighting', 'small_power'). */
 const VIA: Record<string, string> = {
   heating: 'Other heating', cooling: 'Other cooling', dhw: 'Other hot water', lighting: 'Lighting', small_power: 'Small Power',
   fans: 'Fans', pumps: 'Pumps', dhw_circulation: 'Hot water pump', auxiliary: 'Other loads',
+  dhw_storage_loss: 'Hot water store', dhw_distribution_loss: 'Hot water circulation', heating_distribution_loss: 'Heating pipework',
 }
 /** Today's chart's prefixes (sh_ sc_ dhw_ vent_), so a click finds the same section. */
 const PREFIX: Record<string, string> = { heating: 'sh_', cooling: 'sc_', dhw: 'dhw_', lighting: 'light_' }

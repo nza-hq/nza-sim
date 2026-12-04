@@ -29,6 +29,8 @@ export interface BreakdownLine {
     | 'intermittent_heating'
     /** Brief 138: heat carried into this zone by air through one opening from another room (interzone.ts). */
     | 'interzone_air'
+    /** Brief 132: a hot water store's standing loss and a pipe run's loss into the room it is in, one line each. */
+    | 'store_loss_gains' | 'pipework_gains'
   surface_id: string | null
   /** The profile a gains line comes from. */
   profile_id?: string
@@ -36,6 +38,8 @@ export interface BreakdownLine {
   ventilation_id?: string
   /** Brief 138: the opening (document interzone_air) an interzone_air line comes from. */
   opening_id?: string
+  /** Brief 132: the store or pipe run a loss line comes from, "system id/run id" (a store: "system id/system id"). */
+  loss_id?: string
   kwh: number
 }
 
@@ -152,7 +156,37 @@ export interface ModelResults {
   obstructions?: ObstructionResults
   /** Brief 133: how the ground was worked out under ISO 13370 (absent under 'annual_mean_outdoor', today's method). */
   ground?: GroundResult
+  /** Brief 132: each stated hot water store and pipe run, in the document's order; absent when none is stated. */
+  distribution?: DistributionResult[]
 }
+
+/**
+ * Brief 132: one hot water store or pipe run over the year (engine/distribution.ts). `heat_w` is its loss each hour, W,
+ * at the air of the room it is in (the same heat the room's balance takes as its line), or at its stated or outdoor
+ * air. `useful_kwh`: the part given in hours its room was being heated (it took the place of the room's heating).
+ * Systems makes the plant supply all of it (systems.ts); read it only through `readDistribution`.
+ */
+export interface DistributionResult {
+  group_id: string
+  kind: 'store' | 'pipe'
+  id: string
+  label: string | null
+  end_use: 'dhw_storage_loss' | 'dhw_distribution_loss' | 'heating_distribution_loss'
+  zone_id: string | null
+  location: 'zone' | 'fixed' | 'outdoor'
+  water_c: number
+  coefficient_w_per_k: number
+  w_per_m_k: number | null
+  length_m: number | null
+  hours_hot: number
+  heat_w: Float64Array
+  kwh: number
+  into_room_kwh: number
+  useful_kwh: number
+  method: string
+  default_from: string | null
+}
+export const readDistribution = (r: ModelResults): DistributionResult[] => r.distribution ?? []
 
 /**
  * Brief 120: a system's capacity against what its zones asked of it. `ask` is each hour's heating (or cooling) the

@@ -24,6 +24,8 @@ export function hourlyEndUseLines(s: SystemsResults): EndUseHourly[] {
   const at = (end_use: EndUseHourly['end_use'], fuel: EndUseHourly['fuel']) => { const k = `${end_use}|${fuel}`; let l = m.get(k); if (!l) { l = { end_use, fuel, w: new Float64Array(H) }; m.set(k, l) } return l.w }
   for (const g of s.groups) { const w = at(g.service, g.fuel); for (let h = 0; h < H; h++) w[h] += g.fuel_w[h] }
   for (const u of s.ungrouped) { const w = at(u.end_use, 'electricity'); for (let h = 0; h < H; h++) w[h] += u.w[h] }
+  // Brief 132 (#91, carried here at integration): each store and pipe run's fuel, in its system's fuel, as its own line.
+  for (const l of s.losses) { const w = at(l.end_use, l.fuel); for (let h = 0; h < H; h++) w[h] += l.fuel_w[h] }
   const order = s.end_uses.map((l) => `${l.end_use}|${l.fuel}`)
   return [...m.entries()].filter(([k, l]) => order.includes(k) && l.w.some((v) => v > 0)).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([, l]) => l)
 }
