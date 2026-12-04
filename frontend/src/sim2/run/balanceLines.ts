@@ -39,6 +39,8 @@ const COLOUR: Record<string, string> = {
   storage: '#9CA3AF',
   other_gains: '#9CA3AF',
   intermittent_heating: '#CBD5E1',
+  store_loss_gains: '#9D174D',
+  pipework_gains: '#DB2777',
 }
 
 export function balanceLines(breakdown: { term: string; kwh: number }[], floor_m2: number): BalanceLines {

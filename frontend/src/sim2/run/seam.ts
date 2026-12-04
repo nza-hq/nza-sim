@@ -226,6 +226,11 @@ export interface Summary {
         /** Brief 114: lifts, external lighting and other loads outside the rooms. */
         other_loads: (OtherLoadResult & { kwh: number })[]
         /**
+         * Brief 132: each hot water store and pipe run: its heat lost, the part into a room and the part that room took in
+         * place of heating, the fuel its system used to make it (its end-use line), and its method and source in words.
+         */
+        losses: { label: string; system: string; kind: 'store' | 'pipe'; end_use: EndUse; room: string | null; heat_kwh: number; into_room_kwh: number; useful_kwh: number; fuel_kwh: number; method: string; default_from: string | null }[]
+        /**
          * 17 Nov 2026 (load profiles, Linzie's end goal): each end use's energy by fuel hour by hour, W (8,760 values),
          * regrouped from the systems engine's own hourly draws in the same way as `end_uses` (each line sums to its
          * `end_uses` kWh; Rule 9, Rule 11). Not a second calculation.
@@ -959,6 +964,15 @@ export function energyOf(doc: ModelDocument, results: ModelResults, weather: Wea
     // Review F8: the kWh is the end-use line's (Rule 11), read through readEntryKwh.
     pumps: s.pumps.map((p) => { const g = doc.system_groups.find((x) => x.id === p.id)!; return { ...p, kwh: readEntryKwh(s, 'pumps', p.id), label: g.label || `${SERVICE_WORDS[g.service] ?? g.service} system` } }),
     other_loads: s.other_loads.map((o) => ({ ...o, kwh: readEntryKwh(s, 'auxiliary', o.id) })),
+    losses: s.losses.map((l) => {
+      const g = doc.system_groups.find((x) => x.id === l.group_id)!
+      const system = g.label || `${SERVICE_WORDS[g.service] ?? g.service} system`
+      const z = l.zone_id == null ? null : doc.zones.find((x) => x.id === l.zone_id)!
+      return {
+        label: l.kind === 'store' ? `${system}: store` : `${system}: ${l.label || l.id}`, system, kind: l.kind, end_use: l.end_use, room: z ? z.name || z.id : null,
+        heat_kwh: l.heat_kwh, into_room_kwh: l.into_room_kwh, useful_kwh: l.useful_kwh, fuel_kwh: l.fuel_kwh, method: l.method, default_from: l.default_from,
+      }
+    }),
     hourly: hourlyLines(s),
   }
 }
@@ -970,6 +984,7 @@ function hourlyLines(s: Extract<ReturnType<typeof runSystems>, { ok: true }>['sy
   const at = (end_use: EndUse, fuel: Fuel) => { const k = `${end_use}|${fuel}`; let l = m.get(k); if (!l) { l = { end_use, fuel, w: new Float64Array(H) }; m.set(k, l) } return l.w }
   for (const g of s.groups) { const w = at(g.service, g.fuel); for (let h = 0; h < H; h++) w[h] += g.fuel_w[h] }
   for (const u of s.ungrouped) { const w = at(u.end_use, 'electricity'); for (let h = 0; h < H; h++) w[h] += u.w[h] }
+  for (const l of s.losses) { const w = at(l.end_use, l.fuel); for (let h = 0; h < H; h++) w[h] += l.fuel_w[h] }
   const order = s.end_uses.map((l) => `${l.end_use}|${l.fuel}`)
   return [...m.entries()].filter(([k, l]) => order.includes(k) && l.w.some((v) => v > 0)).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([, l]) => l)
 }

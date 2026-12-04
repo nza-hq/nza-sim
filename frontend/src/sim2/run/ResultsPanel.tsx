@@ -30,11 +30,13 @@ export const TERMS: Record<string, string> = {
   window_ventilation: 'Open windows', single_sided_turbulence: 'Open windows (gusts, one side)',
   gains_not_used: 'Gains not used (room above setpoint)',
   intermittent_heating: 'Heat not lost while heating is off or set back',
+  store_loss_gains: 'Hot water store (its loss)', pipework_gains: 'Pipework (its loss)',
 }
 const FUEL_WORDS: Record<string, string> = { electricity: 'Electricity', gas: 'Gas', oil: 'Oil', biomass: 'Biomass', district_heating: 'District heat', district_cooling: 'District cooling' }
 const END_USE_WORDS: Record<string, string> = {
   heating: 'Heating', cooling: 'Cooling', dhw: 'Hot water', dhw_circulation: 'Hot water pump', pumps: 'Pumps', fans: 'Fans', lighting: 'Lighting',
   small_power: 'Small power', auxiliary: 'Other electrical',
+  dhw_storage_loss: 'Hot water store loss', dhw_distribution_loss: 'Hot water circulation loss', heating_distribution_loss: 'Heating pipework loss',
 }
 const mwh = (kwh: number) => (kwh / 1000).toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const signed = (kwh: number) => `${kwh >= 0 ? '+' : '−'}${mwh(Math.abs(kwh))}`
@@ -540,6 +542,19 @@ export function ResultsBody({ run, focusZone }: { run: Run; focusZone?: string |
                 </tbody>
               </table>
               {s.energy.no_hot_water && <p className="rp-none">No hot water system stated: hot water is not included.</p>}
+              {s.energy.losses.length > 0 && (
+                <table className="rp-table">
+                  <thead><tr><th>Store and pipe losses</th><th>Heat MWh</th><th>Into rooms (useful)</th><th>Uses MWh</th></tr></thead>
+                  <tbody>
+                    {s.energy.losses.map((l) => (
+                      <tr key={l.label}>
+                        <td>{l.label}{l.room ? ` · in ${l.room}` : ''}<span className="rp-sub" style={{ display: 'block' }}>{l.method}{l.default_from ? ` · default from ${l.default_from}` : ''}</span></td>
+                        <td>{mwh(l.heat_kwh)}</td><td>{mwh(l.into_room_kwh)} ({mwh(l.useful_kwh)})</td><td>{mwh(l.fuel_kwh)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
               {s.energy.not_modelled.length > 0 && <p className="rp-none">Stated but not used yet: {s.energy.not_modelled.join('; ')}.</p>}
               {s.energy.systems.length > 0 && (
                 <table className="rp-table">

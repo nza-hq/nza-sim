@@ -12,6 +12,7 @@ import { ModelDocument } from '../../schema/model'
 import { REFEREE_OPTIONS, runModel } from '../model'
 import { readDistribution, type ModelResults } from '../results'
 import { pipeLossPerMetre, pipeU, storeUa } from '../distribution'
+import { readEndUseKwh, readSystemsTotalKwh, runSystems } from '../systems'
 import { cooledRoomDocument } from './cooledRoom'
 import { MOS, readMos } from './denver'
 
@@ -130,5 +131,69 @@ describe('Brief 132 A4: nothing stated, nothing changes', () => {
       expect(Array.from(r1.zones[zi].hourly.heating_w)).toEqual(Array.from(r0.zones[zi].hourly.heating_w))
       expect(r1.zones[zi].breakdown).toEqual(r0.zones[zi].breakdown)
     }
+  })
+})
+
+describe('Brief 132: Systems makes each loss, as its own line (Rule 9)', () => {
+  const H = W.hours.count
+  function doc() {
+    const d: any = structuredClone(cooledRoomDocument().doc)
+    const ids = d.zones.map((z: any) => z.id)
+    d.system_groups = [
+      { id: 'boiler', service: 'heating', zones: ids, enabled: true, share_pct: 100, source: 'gas', efficiency_metric: 0.9 },
+      { id: 'hw', service: 'dhw', zones: ids, enabled: true, share_pct: 100, source: 'electricity', efficiency_metric: 2.5 },
+    ]
+    d.services.dhw = { storage_setpoint_c: 60, tap_outlet_temp_c: 40, cold_supply_temp_c: 10, load_shape: 'flat', circulation_pump_w: 0 }
+    d.profiles.push({ id: 'occ', kind: 'occupancy', density: { value: 0, basis: 'per_m2' }, occupancy_rate: 1, sensible_w_per_person: 75, radiant_fraction: 0.3, schedule: { weekday: Array(24).fill(1), saturday: Array(24).fill(1), sunday: Array(24).fill(1) }, dhw: { basis: 'per_m2', litres_per_day: 2 } })
+    for (const z of d.zones) z.profile_refs.occupancy = 'occ'
+    return d
+  }
+  const flat = (v: number) => new Float64Array(H).fill(v)
+  const entry = (group_id: string, kind: 'store' | 'pipe', end_use: any, w: number) => ({
+    group_id, kind, id: kind === 'store' ? group_id : 'run', label: null, end_use, zone_id: 'west', location: 'zone', water_c: 60, coefficient_w_per_k: 1, w_per_m_k: null, length_m: null,
+    hours_hot: H, heat_w: flat(w), kwh: (w * H) / 1000, into_room_kwh: (w * H) / 1000, useful_kwh: 0, method: 'stated for the test', default_from: null,
+  })
+  const res = (d: any, dist: any[]): ModelResults => ({
+    zones: d.zones.map((z: any) => ({ zone_id: z.id, hourly: { heating_w: flat(100), cooling_w: flat(0) }, annual: { heating_kwh: (100 * H) / 1000, cooling_kwh: 0 } })),
+    plants: [], distribution: dist,
+  }) as unknown as ModelResults
+  it('heat ÷ the system\'s efficiency, in its fuel, one end-use line each', () => {
+    const d = doc()
+    const a = runSystems(ModelDocument.parse(d), res(d, [entry('hw', 'store', 'dhw_storage_loss', 50), entry('hw', 'pipe', 'dhw_distribution_loss', 80), entry('boiler', 'pipe', 'heating_distribution_loss', 30)]), W.hours)
+    if (!a.ok) throw new Error(JSON.stringify(a.missing))
+    const s = a.systems
+    expect(readEndUseKwh(s, 'dhw_storage_loss')).toBeCloseTo((50 * H) / 1000 / 2.5, 6)
+    expect(readEndUseKwh(s, 'dhw_distribution_loss')).toBeCloseTo((80 * H) / 1000 / 2.5, 6)
+    expect(readEndUseKwh(s, 'heating_distribution_loss')).toBeCloseTo((30 * H) / 1000 / 0.9, 6)
+    expect(s.end_uses.find((l) => l.end_use === 'heating_distribution_loss')!.fuel).toBe('gas')
+    // Rule 9: the end-use lines sum to the total, and the base lines are unchanged.
+    const base = runSystems(ModelDocument.parse(d), res(d, []), W.hours)
+    if (!base.ok) throw new Error('base')
+    const added = (50 * H) / 1000 / 2.5 + (80 * H) / 1000 / 2.5 + (30 * H) / 1000 / 0.9
+    expect(readSystemsTotalKwh(s) - readSystemsTotalKwh(base.systems)).toBeCloseTo(added, 6)
+    expect(readEndUseKwh(s, 'heating')).toBeCloseTo(readEndUseKwh(base.systems, 'heating'), 9)
+    expect(s.losses.map((l) => l.method)).toEqual(['stated for the test', 'stated for the test', 'stated for the test'])
+  })
+  it('a water heater meets its own losses first: the taps get its output less them', () => {
+    const d = doc()
+    d.system_groups[1].capacity_kw = 0.3
+    d.system_groups[1].storage_litres = 0
+    const dd = ModelDocument.parse(d)
+    const a0 = runSystems(dd, res(d, []), W.hours), a1 = runSystems(dd, res(d, [entry('hw', 'store', 'dhw_storage_loss', 100)]), W.hours)
+    if (!a0.ok || !a1.ok) throw new Error('missing')
+    const w0 = a0.systems.water_heaters[0], w1 = a1.systems.water_heaters[0]
+    // Flat draw per hour: 2 l/m²·day over the floor × 0.6 × 50 K. With 300 W, then 200 W for the taps.
+    const draw = w0.draw_kwh * 1000 / H
+    expect(w0.short_kwh).toBeCloseTo(Math.max(0, draw - 300) * H / 1000, 6)
+    expect(w1.short_kwh).toBeCloseTo(Math.max(0, draw - 200) * H / 1000, 6)
+  })
+  it('a loss on a system with no efficiency is refused by path', () => {
+    const d = doc()
+    d.system_groups[0].efficiency_metric = null
+    d.system_groups[0].share_pct = 0
+    d.system_groups.push({ id: 'b2', service: 'heating', zones: d.zones.map((z: any) => z.id), enabled: true, share_pct: 100, source: 'gas', efficiency_metric: 0.9 })
+    const a = runSystems(ModelDocument.parse(d), res(d, [entry('boiler', 'pipe', 'heating_distribution_loss', 30)]), W.hours)
+    expect(a.ok).toBe(false)
+    if (!a.ok) expect(a.missing.map((m) => m.path)).toContain('system_groups[0].efficiency_metric')
   })
 })

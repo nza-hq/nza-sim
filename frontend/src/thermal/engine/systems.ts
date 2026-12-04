@@ -22,11 +22,16 @@
  * efficiency of 0 giving 0) are refusals here, each named by its path. A zone with demand that no group serves, or
  * whose groups' shares do not total 100 %, is refused. Proportional split only (no capacity, lead/lag or hand-off).
  *
- * Out of scope: carbon, renewables, plant curves, part load, distribution and standby losses (design note Rev A).
+ * Brief 132: a hot water store's standing loss and a heating or hot water system's pipework losses, as the run worked
+ * them out (results.distribution, engine/distribution.ts), are made by their system: their heat ÷ its efficiency, in
+ * the system's fuel, as their own end-use lines ('dhw_storage_loss', 'dhw_distribution_loss',
+ * 'heating_distribution_loss'; Rule 9). A water heater with an output keeps its store and pipes hot first.
+ *
+ * Out of scope: carbon, renewables, plant curves, part load, dead legs and primary pipework (design note Rev A).
  */
 import type { ModelDocument } from '../schema/model'
 import { zoneGains, GainsError, type GainKind } from './gains'
-import { readBuildingCoolingKwh, readBuildingHeatingKwh, type ModelResults } from './results'
+import { readBuildingCoolingKwh, readBuildingHeatingKwh, readDistribution, type ModelResults } from './results'
 import type { Weather } from './types'
 import { VentilationError, zoneVentilation } from './ventilation'
 import { hotWaterUse, waterHeater, zoneHotWater } from './hotWater'
@@ -41,7 +46,7 @@ const SOURCE_FUEL: Record<string, Fuel> = {
   biomass: 'biomass', district_heating: 'district_heating', district_cooling: 'district_cooling',
 }
 
-export const END_USES = ['heating', 'cooling', 'dhw', 'dhw_circulation', 'pumps', 'fans', 'lighting', 'small_power', 'auxiliary'] as const
+export const END_USES = ['heating', 'cooling', 'dhw', 'dhw_circulation', 'pumps', 'fans', 'lighting', 'small_power', 'auxiliary', 'dhw_storage_loss', 'dhw_distribution_loss', 'heating_distribution_loss'] as const
 export type EndUse = (typeof END_USES)[number]
 
 /** Water's heat capacity, kWh per litre per kelvin (today's WATER_SHC_KWH_PER_L_PER_K). */
@@ -93,6 +98,30 @@ export interface SystemsResults {
   pumps: PumpResult[]
   /** Brief 114: the building's other loads (lifts, external lighting); their energy is 'auxiliary' lines by load id. */
   other_loads: OtherLoadResult[]
+  /** Brief 132: each hot water store and pipe run, made by its system; their energy is their end-use lines. */
+  losses: LossResult[]
+}
+
+/** Brief 132: one store or pipe run's loss as its system makes it (heat from results.distribution, Rule 11). */
+export interface LossResult {
+  group_id: string
+  kind: 'store' | 'pipe'
+  id: string
+  label: string | null
+  end_use: 'dhw_storage_loss' | 'dhw_distribution_loss' | 'heating_distribution_loss'
+  zone_id: string | null
+  fuel: Fuel
+  efficiency: number
+  /** The heat lost, kWh a year; the part into a room; the part given while that room was being heated. */
+  heat_kwh: number
+  into_room_kwh: number
+  useful_kwh: number
+  /** The system's fuel to make it, kWh a year (its end-use line). */
+  fuel_kwh: number
+  fuel_w: Float64Array
+  /** The method and source, in words. */
+  method: string
+  default_from: string | null
 }
 
 export interface PumpResult {
@@ -352,6 +381,17 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
     if (anyPumps) not_modelled.push({ path: 'system_groups[].pumps', what: 'pump heat into the water (not counted)' })
   }
 
+  // Brief 132: each stated store and pipe run is made by its system, at its efficiency.
+  const dist = readDistribution(results)
+  for (const e of dist) {
+    const g = groups.find((x) => x.id === e.group_id)
+    if (!g) continue  // the run takes only enabled systems' losses
+    const sg = doc.system_groups[g.i]
+    if (sg.efficiency_metric == null) miss(`system_groups[${g.i}].efficiency_metric`, `required: the system's efficiency, to make its ${e.kind === 'store' ? 'store\'s standing loss' : 'pipework loss'}`)
+    else if (!(sg.efficiency_metric > 0)) miss(`system_groups[${g.i}].efficiency_metric`, 'must be above 0')
+  }
+  if (dist.length && results.plants?.length) not_modelled.push({ path: 'system_groups[].pipework', what: 'store and pipework losses are not taken from a heating plant\'s capacity or its hot-water-first reservation (they are added to its fuel)' })
+
   if (missing.length) return { ok: false, missing }
 
   // ── Draw: each group's energy, hour by hour ──────────────────────────────────────────────────────────────────
@@ -451,7 +491,16 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
     const sg = heaterOf(g)
     if (!draw || !sg) continue
     const store = doc.services.dhw.storage_setpoint_c!, cold = doc.services.dhw.cold_supply_temp_c!
-    const run = waterHeater(draw, sg.capacity_kw! * 1000, sg.storage_litres ?? 0, store, cold)
+    // Brief 132: the heater keeps its own store and pipes hot first; the taps get its output less that hour's losses.
+    const own = dist.filter((e) => e.group_id === g.id && (e.kind === 'store' || e.end_use === 'dhw_distribution_loss'))
+    let cap: number | Float64Array = sg.capacity_kw! * 1000
+    if (own.length) {
+      const c = new Float64Array(H).fill(cap)
+      for (const e of own) for (let h = 0; h < H; h++) c[h] -= e.heat_w[h]
+      for (let h = 0; h < H; h++) c[h] = Math.max(0, c[h])
+      cap = c
+    }
+    const run = waterHeater(draw, cap, sg.storage_litres ?? 0, store, cold)
     const r = groupOut(g)
     const sv = servedOf(g)
     let drawn = 0, short = 0, hrs = 0, peak = 0, minS = Infinity
@@ -464,9 +513,9 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
     r.served_kwh += (drawn - short) / 1000
     dhwShortKwh += short / 1000
     // Review F5: what the store calculation assumes, shown beside its result; a stated store's standing loss is not modelled.
-    if (sg.storage_litres != null) not_modelled.push({ path: `system_groups[${g.i}].storage_litres`, what: 'store standing loss' })
+    if (sg.storage_litres != null && sg.store_loss == null) not_modelled.push({ path: `system_groups[${g.i}].storage_litres`, what: 'store standing loss (none stated)' })
     water_heaters.push({
-      assumes: ['all of the store usable at the store temperature', 'each hour\'s draw spread evenly over the hour (a burst inside an hour is not seen, so short hours are a floor)', 'no standing loss', 'the year starts as it ends'],
+      assumes: ['all of the store usable at the store temperature', 'each hour\'s draw spread evenly over the hour (a burst inside an hour is not seen, so short hours are a floor)', own.length ? 'its store and pipework losses met first, from its output' : 'no standing loss', 'the year starts as it ends'],
       id: g.id, cap_w: sg.capacity_kw! * 1000, storage_litres: sg.storage_litres ?? null, usable_kwh: run.usable_kwh,
       peak_draw_w: peak, hours_short: hrs, short_kwh: short / 1000, draw_kwh: drawn / 1000, delivered_kwh: (drawn - short) / 1000, min_stored_kwh: H ? minS : 0,
       short_without_store: hrs > 0 && sg.storage_litres == null,
@@ -555,6 +604,20 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
     }
   })
 
+  // ── Brief 132: store and pipework losses, made by their system at its efficiency ────────────────────────────────
+  const losses: LossResult[] = []
+  for (const e of dist) {
+    const g = groups.find((x) => x.id === e.group_id)
+    if (!g) continue
+    const eff = doc.system_groups[g.i].efficiency_metric!
+    const fw = new Float64Array(H)
+    for (let h = 0; h < H; h++) fw[h] = e.heat_w[h] / eff
+    losses.push({
+      group_id: e.group_id, kind: e.kind, id: e.id, label: e.label, end_use: e.end_use, zone_id: e.zone_id, fuel: g.fuel, efficiency: eff,
+      heat_kwh: e.kwh, into_room_kwh: e.into_room_kwh, useful_kwh: e.useful_kwh, fuel_kwh: sum(fw) / 1000, fuel_w: fw, method: e.method, default_from: e.default_from,
+    })
+  }
+
   // ── Totals ───────────────────────────────────────────────────────────────────────────────────────────────────
   const groupsOut = [...out.entries()].sort((a, b) => a[0] - b[0]).map(([, r]) => { r.fuel_kwh = sum(r.fuel_w) / 1000; return r })
   const by_fuel = Object.fromEntries(FUELS.map((f) => [f, 0])) as Record<Fuel, number>
@@ -575,11 +638,15 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
     add(u.end_use, 'electricity', u.kwh)
     for (let h = 0; h < H; h++) electricity_w[h] += u.w[h]
   }
+  for (const l of losses) {
+    add(l.end_use, l.fuel, l.fuel_kwh)
+    if (l.fuel === 'electricity') for (let h = 0; h < H; h++) electricity_w[h] += l.fuel_w[h]
+  }
   const end_uses = [...lines.values()].sort((a, b) => END_USES.indexOf(a.end_use) - END_USES.indexOf(b.end_use) || FUELS.indexOf(a.fuel) - FUELS.indexOf(b.fuel))
   return {
     ok: true,
     systems: {
-      groups: groupsOut, ungrouped, end_uses, by_fuel, electricity_w, dhw: dhwInfo, water_heaters, zone_demand, floor_m2, not_modelled, pumps, other_loads,
+      groups: groupsOut, ungrouped, end_uses, by_fuel, electricity_w, dhw: dhwInfo, water_heaters, zone_demand, floor_m2, not_modelled, pumps, other_loads, losses,
     },
   }
 }
