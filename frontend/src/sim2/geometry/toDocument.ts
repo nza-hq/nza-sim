@@ -897,7 +897,7 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
       id: 'building_1',
       name: 'Geometry prototype',
       decoded_building_key: null,
-      site: { lat: null, lon: null, name: null, exposure: bi.exposure, ...(is21 ? { ground: { method: 'annual_mean_outdoor' } } : {}), terrain: am === 'weather_driven' ? bi.terrain ?? null : null },
+      site: { lat: null, lon: null, name: null, exposure: bi.exposure, ...(is21 ? { ground: bi.ground_soil ? { method: 'iso13370', floor_type: 'slab_on_ground', soil: bi.ground_soil, exposed_perimeter_m: bi.ground_perimeter_m ?? null, wall_thickness_m: null, edge_insulation: null, suspended: null } : { method: 'annual_mean_outdoor' } } : {}), terrain: am === 'weather_driven' ? bi.terrain ?? null : null },
       orientation_deg: 0,
       reported_floor_area_m2: null,
       thermal_bridging: bi.tb_multiplier != null ? { mode: 'iso14683_auto', multiplier: bi.tb_multiplier, alpha_pct: null } : { mode: null, multiplier: null, alpha_pct: null },

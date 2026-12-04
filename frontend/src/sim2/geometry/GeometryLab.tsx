@@ -1834,6 +1834,24 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
             W/m²K
           </label>
         </div>
+        {at.element === 'floor' && (() => {
+          // Brief 133: how the ground floor loses heat to the ground (the whole building's, ISO 13370 or today's).
+          const gb = plan.building ?? noBuildingInputs()
+          const setG = (q: Partial<BuildingInputs>) => commit({ ...plan, building: { ...gb, ...q } })
+          return <>
+            <h4>Heat loss to the ground</h4>
+            <div className="gl-row gl-librow"><span>Method</span>
+              <select className="gl-sel" aria-label="Heat loss to the ground" value={gb.ground_soil ?? ''} onChange={(e) => setG({ ground_soil: (e.target.value || null) as BuildingInputs['ground_soil'] })}>
+                <option value="">Weather file's average, all year (today's)</option>
+                <option value="clay_silt">ISO 13370, clay or silt (λ 1.5)</option>
+                <option value="sand_gravel">ISO 13370, sand or gravel (λ 2.0)</option>
+                <option value="rock">ISO 13370, rock (λ 3.5)</option>
+              </select>
+            </div>
+            {gb.ground_soil && <div className="gl-row gl-typed"><span>Exposed perimeter</span><Num value={gb.ground_perimeter_m ?? ''} unit="m" step={1} min={0} onCommit={(x) => setG({ ground_perimeter_m: Number.isFinite(x) && x > 0 ? x : null })} /></div>}
+            <p className="gl-hint">{gb.ground_soil ? "ISO 13370 (slab on ground): the soil's resistance and the floor's size and edge (B' = area ÷ half the exposed perimeter), and the ground's lag behind the seasons. The exposed perimeter is worked out from the ground-floor rooms; state it only where a wall is shared with another building. Soil values from ISO 13370 Table 7." : "Today's: the floor's layers against the weather file's average temperature all year. ISO 13370 adds the soil, the floor's size and edge, and the seasons' lag."}</p>
+          </>
+        })()}
         {at.element === 'glazing' && (() => {
           const o = at.opening ?? null, v = at.trickle ?? null
           const wd = (plan.building?.air_method ?? 'today') === 'weather_driven'

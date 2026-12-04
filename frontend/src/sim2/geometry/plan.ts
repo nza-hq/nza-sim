@@ -379,6 +379,10 @@ export type BuildingInputs = {
   single_sided_turbulence?: boolean | null
   /** Weather-driven only: the terrain around the site (the wind's profile with height). */
   terrain?: 'open' | 'suburban' | 'urban' | 'city' | null
+  /** Brief 133: ISO 13370 heat loss to the ground with this soil (ISO 13370 Table 7); left out or null: today's (the weather file's average). */
+  ground_soil?: 'clay_silt' | 'sand_gravel' | 'rock' | null
+  /** Brief 133: the ground floor's exposed perimeter, m, where the drawing cannot say (a party wall); null: from the drawing. */
+  ground_perimeter_m?: number | null
 }
 /** Hot water, for the whole building (the schema's service-level fields): stored, tap and cold-supply temperatures,
  * daily demand per person or per m² of floor, a circulation pump, and when it is used (shown as 'flat' until changed). Typed; null is not stated. */

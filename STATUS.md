@@ -2,6 +2,15 @@
 
 > **Reconciled 2026-05-28** as part of Brief 72 Part 1. Source: `git log --oneline 9fde212..286f57c` (Brief 64 close → tip-of-main at brief landing). Sections below for Briefs 65–71 are git-grounded — every claim is anchored to one or more commit SHAs from that range. The Brief-64-and-earlier sections that follow stay as a historical snapshot (Brief 23-tagged in CLAUDE.md is now technically out of date for that tag; the canonical sources remain `git log`, `docs/briefs/active/`, `docs/briefs/archive/`).
 
+## 🔧 Brief 133: ground floors by ISO 13370 — IN REVIEW 4 Dec 2026 on `sim2/133-ground-iso13370`
+
+Overnight capability build (Linzie, 4 Dec). Brief `docs/briefs/active/133_ground-iso13370.md`; referee `docs/audit/133/referee.md`.
+- New `thermal/engine/ground.ts`: ISO 13370:2017 slab on ground (7.1), edge insulation (Annex D), periodic coefficients and monthly heat flow (Annex H, C), suspended floors (7.2, steady); B' from the ground-floor polygons' exposed perimeter or stated; soil Table 7 or stated. New optional `building.site.ground.method 'iso13370'` (no schema bump); basements refused by name.
+- Hourly run: Annex F equivalent floor (layers + 0.5 m soil + virtual layer) against a monthly virtual ground temperature per floor, started on its steady line. Monthly estimate: same U and monthly temperature. EnergyPlus: same construction, OtherSideCoefficients at the monthly temperature, warm-up 2.3 τ. Fabric, ground floor: method picker; results notes and design heat loss show "ISO 13370, B' = …, clay or silt (Table 7)" and the effective U.
+- Referee: hand calculation exact (PASS); Kiva annual within 10 % FAIL in every case (Kiva itself spans ×6 with its deep-ground and grade assumptions; quantified), peak month FAIL, zone heating closer to Kiva than today's PASS; EP-translated within 3 % of the run in 3 of 4.
+- Examples (London): school heating −11.0 %, community centre −8.5 %; school gap to EnergyPlus unchanged (+6.8 → +6.3 %). `annual_mean_outdoor` documents unchanged (regression test against ab836e7).
+- Open: basements, Annex E per-room edge/centre, suspended-floor periodic part, ground water; the run's floor loses 6–13 % less than ISO's hand sum in a convectively heated room (inside film).
+
 ## 🔧 Brief 127: the results explorer (Explore tab): IN REVIEW 19 Nov 2026 on `sim2/127-results-explorer`
 
 Linzie asked on 18 Nov at 12:34 and again on 19 Nov at 00:30 to "layer lots of different data points" at room level, IES-style, and to see load shapes to check the tool is working. Brief: `docs/briefs/active/127_results-explorer.md`. Plan page: https://claude.ai/artifact/39XRDnugLYCShBYXxRfiHF.
