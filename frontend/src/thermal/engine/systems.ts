@@ -36,7 +36,7 @@
  */
 import type { ModelDocument } from '../schema/model'
 import { zoneGains, GainsError, type GainKind } from './gains'
-import { readBuildingCoolingKwh, readBuildingHeatingKwh, readDistribution, type ModelResults } from './results'
+import { readBuildingCoolingKwh, readBuildingHeatingKwh, readBuildingHumidificationKwh, readBuildingLatentCoolingKwh, readDistribution, readZoneMoisture, type ModelResults } from './results'
 import type { Weather } from './types'
 import { VentilationError, zoneVentilation } from './ventilation'
 import { hotWaterUse, waterHeater, zoneHotWater } from './hotWater'
@@ -76,6 +76,11 @@ export interface GroupResult {
   fuel_kwh: number
   /** Hourly energy drawn, W per hour. */
   fuel_w: Float64Array
+  /**
+   * Brief 135: the latent heat it serves over the year, kWh: dehumidification for a cooling system, humidification for a
+   * heating system (moisture.ts). Its own line, not in served_kwh; its fuel is in fuel_kwh at the same efficiency. Absent: none.
+   */
+  latent_kwh?: number
 }
 
 /** One line per end use and fuel: the building's energy use (Rule 9: these lines sum to the totals by fuel). */
@@ -99,7 +104,7 @@ export interface SystemsResults {
    */
   water_heaters: WaterHeaterResult[]
   /** Each served zone's demand by service, kWh a year. */
-  zone_demand: { zone_id: string; service: 'heating' | 'cooling' | 'dhw'; kwh: number }[]
+  zone_demand: { zone_id: string; service: 'heating' | 'cooling' | 'dhw' | 'cooling_latent' | 'humidification'; kwh: number }[]
   /** Inputs the document states that this engine does not use yet (review F4): shown, never silently dropped. */
   not_modelled: { path: string; what: string }[]
   /** Brief 114: each system's pumps, in the document's order; their energy is the 'pumps' lines (ungrouped, by system id). */
@@ -357,6 +362,27 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
     }
   })
 
+  // ── Brief 135: latent cooling and humidification (moisture.ts), each its own demand, served by the zone's cooling
+  // (heating) systems by their shares at their efficiency. A stated latent input with no moisture balance is listed.
+  const latentDemand: { zi: number; service: 'heating' | 'cooling'; kind: 'cooling_latent' | 'humidification'; w: Float64Array; kwh: number }[] = []
+  results.zones.forEach((z, zi) => {
+    const m = readZoneMoisture(z)
+    if (!m) return
+    for (const [kind, service, w] of [['cooling_latent', 'cooling', m.hourly.latent_cooling_w], ['humidification', 'heating', m.hourly.humidification_w]] as const) {
+      const kwh = sum(w) / 1000
+      if (kwh > 0 && sharesOk(service, zi, service)) latentDemand.push({ zi, service, kind, w, kwh })
+    }
+  })
+  doc.zones.forEach((z, zi) => {
+    if (z.moisture) return
+    z.ventilation.forEach((v, j) => { if (v.enabled && v.recovery_latent_pct != null) not_modelled.push({ path: `zones[${zi}].ventilation[${j}].recovery_latent_pct`, what: 'latent heat recovery (the room has no moisture balance)' }) })
+    const oi = z.profile_refs.occupancy != null ? doc.profiles.findIndex((p) => p.id === z.profile_refs.occupancy) : -1
+    const op = oi >= 0 ? doc.profiles[oi] : null
+    if (op && op.kind === 'occupancy' && op.latent_w_per_person != null && !not_modelled.some((x) => x.path === `profiles[${oi}].latent_w_per_person`)) {
+      not_modelled.push({ path: `profiles[${oi}].latent_w_per_person`, what: 'people\'s latent heat (no moisture balance in the rooms that use it)' })
+    }
+  })
+
   // ── Hot water: per zone, served by the hot water groups covering it ─────────────────────────────────────────
   const dhwGroups = groups.filter((g) => g.service === 'dhw')
   let dhwInfo: SystemsResults['dhw'] = null
@@ -605,6 +631,26 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
     })
   }
   checkServed([...out.values()], readBuildingHeatingKwh(results), readBuildingCoolingKwh(results), dhwNeeded - dhwShortKwh)
+  // Brief 135: latent lines, served after the sensible check (they are not in served_kwh) and before the pumps (which
+  // move the coil's whole load). A system's capacity does not limit them (stated).
+  for (const d of latentDemand) {
+    zone_demand.push({ zone_id: doc.zones[d.zi].id, service: d.kind, kwh: d.kwh })
+    for (const g of covering(d.service, d.zi)) {
+      if (g.share === 0) continue
+      const r = groupOut(g)
+      const f = g.share / 100
+      r.latent_kwh = (r.latent_kwh ?? 0) + d.kwh * f
+      const sv = servedOf(g)
+      for (let h = 0; h < H; h++) { r.fuel_w[h] += (d.w[h] * f) / g.eff!; sv[h] += d.w[h] * f }
+      const sg = doc.system_groups[g.i]
+      if (sg.capacity_kw != null && !not_modelled.some((x) => x.path === `system_groups[${g.i}].capacity_kw`)) not_modelled.push({ path: `system_groups[${g.i}].capacity_kw`, what: 'capacity limit on latent cooling or humidification (Brief 135: not limited)' })
+    }
+  }
+  // Rule 9, integrand against display: the latent served is the moisture balances' latent total.
+  for (const [service, want] of [['cooling', readBuildingLatentCoolingKwh(results)], ['heating', readBuildingHumidificationKwh(results)]] as const) {
+    const got = [...out.values()].filter((g) => g.service === service).reduce((a, g) => a + (g.latent_kwh ?? 0), 0)
+    if (Math.abs(got - want) > SERVED_TOL(want)) throw new ServedError(`systems serve ${got} kWh of latent ${service}; the rooms' moisture balances need ${want} kWh`)
+  }
   if (dhwDemand.length && pumpW > 0) ungrouped.push({ end_use: 'dhw_circulation', zone_id: null, entry_id: null, kwh: (pumpW * H) / 1000, w: new Float64Array(H).fill(pumpW) })
 
   // ── Brief 114: each system's pumps, from the heat it gave each hour ─────────────────────────────────────────────

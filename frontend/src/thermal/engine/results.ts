@@ -7,6 +7,39 @@ import type { Bridging } from './bridging'
 import type { Infiltration } from './air'
 import type { ENGINE_CONSTANTS } from './constants'
 import type { GroundResult } from './ground'
+import type { MoistureLine } from './moisture'
+
+/**
+ * Brief 135: a room's moisture balance (moisture.ts), present only when the zone states `moisture`. Its latent lines
+ * are separate from the sensible breakdown (which they do not enter); `balance` closes in kg of water every hour.
+ */
+export interface ZoneMoistureResults {
+  /** The method label, shown wherever these numbers are. */
+  method: string
+  /** People's latent W per person and where it came from (the occupancy profile, or the ASHRAE row); null: no people. */
+  people: { latent_w_per_person: number; source: string } | null
+  capacitance_multiplier: { value: number; source: string }
+  /** The cooling coil's drying, in words (null: no coil temperature stated, cooling leaves the moisture alone). */
+  cooling_coil: string | null
+  /** What the dehumidification / humidification holds, in words (null: none). */
+  dehumidify: string | null
+  humidify: string | null
+  hourly: { w_kg_per_kg: Float64Array; rh_pct: Float64Array; latent_cooling_w: Float64Array; humidification_w: Float64Array }
+  annual: {
+    latent_cooling_kwh: number
+    humidification_kwh: number
+    hours_rh_above_70: number
+    hours_rh_below_30: number
+    hours_rh_above_70_in_use: number
+    hours_rh_below_30_in_use: number
+    rh_pct: { min: number; mean: number; max: number }
+  }
+  /** kg of water a year per line (outdoor air by path, people, sources, dehumidification, humidification, condensed, storage). */
+  balance: MoistureLine[]
+  closure_max_kg: number
+  /** What the result assumes, in words, shown beside it. */
+  assumes: string[]
+}
 
 export interface BreakdownLine {
   /** What the line is: one term of the zone's balance. Positive = heat into the zone over the year. */
@@ -135,6 +168,8 @@ export interface ZoneResults {
   } | null
   /** Brief 119: the zone's cooling units and the limit they set, or null when none cools (cooling not limited). */
   cooling_units: { cap_w: number; hours_at_cap: number; units: { id: string; kind: string; output_w: number }[] } | null
+  /** Brief 135: the room's moisture balance, when the zone states `moisture` (absent otherwise). */
+  moisture?: ZoneMoistureResults
   /** Every term of the balance, per element where it has one (Rule 9). The lines sum to the closure residual. */
   breakdown: BreakdownLine[]
   closure: { max_wh: number; sum_kwh: number }
@@ -262,10 +297,18 @@ export const readZoneClosure = (r: ZoneResults) => r.closure
 export const readZoneTermKwh = (r: ZoneResults, term: BreakdownLine['term']) =>
   r.breakdown.filter((l) => l.term === term).reduce((s, l) => s + l.kwh, 0)
 
+/** Brief 135: the room's moisture balance, or null (Rule 11: the one read path). */
+export const readZoneMoisture = (r: ZoneResults) => r.moisture ?? null
+/** Brief 135: latent cooling (dehumidification) and humidification, kWh a year (0 without a moisture balance). */
+export const readZoneLatentCoolingKwh = (r: ZoneResults) => r.moisture?.annual.latent_cooling_kwh ?? 0
+export const readZoneHumidificationKwh = (r: ZoneResults) => r.moisture?.annual.humidification_kwh ?? 0
+
 const sumZones = (r: ModelResults, f: (z: ZoneResults) => number) => r.zones.reduce((s, z) => s + f(z), 0)
 export const readModelZones = (r: ModelResults) => r.zones
 export const readBuildingHeatingKwh = (r: ModelResults) => sumZones(r, readZoneHeatingKwh)
 export const readBuildingCoolingKwh = (r: ModelResults) => sumZones(r, readZoneCoolingKwh)
+export const readBuildingLatentCoolingKwh = (r: ModelResults) => sumZones(r, readZoneLatentCoolingKwh)
+export const readBuildingHumidificationKwh = (r: ModelResults) => sumZones(r, readZoneHumidificationKwh)
 /** The building's hourly heating or cooling, W: the zones' summed hour by hour. */
 export function readBuildingHourlyW(r: ModelResults, which: 'heating' | 'cooling'): Float64Array {
   const out = new Float64Array(r.zones[0]?.hourly.heating_w.length ?? 0)

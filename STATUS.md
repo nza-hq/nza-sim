@@ -94,6 +94,42 @@ Overnight capability list (Linzie, 4 Dec). Brief: `docs/briefs/active/130_plant-
 - **Checks:** BS EN 14825 bin SCOP_on hand calcs 0.000 % (cooling −0.06 %); EnergyPlus HeatPump:PlantLoop:EIR:Heating: isolated electricity −0.11 % / −0.07 %, seasonal COP −0.26 % / +0.38 %, unmet hours pass; **annual electricity −3.35 % / −3.44 % misses the 3 % gate** (the model's known −3.6 % heat gap, predicted) and the short case's hourly COP 2.11 % misses 2 %. Example plans byte-identical to main without curves. Thermal suite passes.
 - **Known issues:** seam.test's slow simulate tests time out at 5 s when the machine is loaded (pass alone, on main too). Not done: input UI for the curve (document field only), chiller against EnergyPlus, inverter part-load gains, a `water` source.
 
+## 🔧 Brief 135: moisture and latent loads: IN REVIEW 4 Dec 2026 on `sim2/135-moisture`
+
+Brief: `docs/briefs/active/135_moisture-and-latent-loads.md`. Referee record: `docs/audit/135/referee.md`.
+
+- **What it adds (optional `zone.moisture`, no schema version bump):** an hourly humidity balance per room in `thermal/engine/moisture.ts`. It follows EnergyPlus's own moisture method (exact solution each step, capacitance multiplier 1 by default).
+  - **Moisture in and out:**
+    - outdoor air from infiltration, vents, opening windows and mechanical ventilation;
+    - MVHR with no moisture recovery unless `recovery_latent_pct` is stated;
+    - people's latent heat by activity (ASHRAE Fundamentals 2017 Ch. 18 Table 1, labelled);
+    - stated sources in g/h with schedules.
+  - **Controls:**
+    - drying to a max RH, a max humidity ratio or by SHR;
+    - optional humidification to a min RH;
+    - optional `cooling_coil_supply_c`, the room unit's coil drying the air as EnergyPlus's ideal loads does.
+  - **Results:**
+    - hourly RH and humidity ratio;
+    - hours above 70 % and below 30 % RH;
+    - latent cooling kWh and humidification kWh, each its own line (Rule 9).
+  - **Systems:** they turn latent cooling (÷ SEER) and humidification (÷ efficiency) into fuel on their own `latent_kwh` line, checked against the room totals.
+  - **Results panel:** shows all of it with the method label.
+- **Changes nothing** for a room with no `moisture` block. The regression test is bit-for-bit, and the anchor is untouched.
+- **Checks:**
+  - Hand calcs A1–A3 exact.
+  - EnergyPlus referee (one room, London, Tampa and Golden) passes all gates written beforehand. Humidity ratio mean error is at most 2.9e-5 kg/kg; drying latent is within 0.5 %; SHR latent is within 0.24 %; humidification is within 1.6 %.
+  - Thermal + sim2 suites pass. One seam test timed out once under full parallel load and passes on its own.
+  - Build clean.
+- **Open:**
+  - Golden SHR +5.2 % and drying +1.6 % (reported, not gated).
+  - The outdoor humidity ratio is EnergyPlus's here, but the sensible run still uses its own.
+  - Latent results do not feed back into the sensible run.
+  - No moisture between rooms.
+  - The EnergyPlus translator does not carry moisture yet.
+  - ADP coils are refused.
+  - Capacity does not limit latent.
+  - A humidifier's own efficiency is not modelled.
+
 ## 🔧 Brief 127: the results explorer (Explore tab): IN REVIEW 19 Nov 2026 on `sim2/127-results-explorer`
 
 Linzie asked on 18 Nov at 12:34 and again on 19 Nov at 00:30 to "layer lots of different data points" at room level, IES-style, and to see load shapes to check the tool is working. Brief: `docs/briefs/active/127_results-explorer.md`. Plan page: https://claude.ai/artifact/39XRDnugLYCShBYXxRfiHF.

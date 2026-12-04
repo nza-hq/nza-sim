@@ -642,7 +642,7 @@ export function ResultsBody({ run, focusZone }: { run: Run; focusZone?: string |
                 <table className="rp-table">
                   <thead><tr><th>System</th><th>Serves MWh</th><th>Uses MWh</th></tr></thead>
                   <tbody>
-                    {s.energy.systems.map((g) => <tr key={g.id}><td>{g.label}{g.efficiency != null ? <span className="rp-eff"> · {g.efficiency}</span> : s.energy.ok && s.energy.curves.some((c) => c.id === g.id) ? <span className="rp-eff"> · curve</span> : null}</td><td>{mwh(g.served_kwh)}</td><td>{mwh(g.fuel_kwh)}</td></tr>)}
+                    {s.energy.systems.map((g) => <tr key={g.id}><td>{g.label}{g.efficiency != null ? <span className="rp-eff"> · {g.efficiency}</span> : s.energy.ok && s.energy.curves.some((c) => c.id === g.id) ? <span className="rp-eff"> · curve</span> : null}</td><td>{mwh(g.served_kwh)}{g.latent_kwh != null ? <span className="rp-eff"> + {mwh(g.latent_kwh)} latent</span> : null}</td><td>{mwh(g.fuel_kwh)}</td></tr>)}
                   </tbody>
                 </table>
               )}
@@ -686,6 +686,7 @@ export function ResultsBody({ run, focusZone }: { run: Run; focusZone?: string |
                 </tr>,
                 ...(zoneOpen === z.id ? [<BalanceRows key={`${z.id}-balance`} lines={z.breakdown} indent />] : []),
                 ...(zoneOpen === z.id && z.air && z.air.hours_windows_open > 0 ? [<tr key={`${z.id}-win`} className="rp-zone-line"><td colSpan={3} className="rp-none">Windows open in {z.air.hours_windows_open.toLocaleString('en-GB')} hours of the year</td></tr>] : []),
+                ...(zoneOpen === z.id && z.moisture ? [<MoistureRows key={`${z.id}-moist`} m={z.moisture} />] : []),
               ])}
             </tbody>
           </table>
@@ -727,5 +728,22 @@ export default function ResultsPanel({ doc, right = 16 }: { doc: unknown; right?
       <WeatherPick run={run} />
       <ResultsBody run={run} />
     </section>
+  )
+}
+
+/**
+ * Brief 135: a room's humidity and latent energy, read from the run's moisture balance (seam, readZoneMoisture), with
+ * its method and what it assumes shown beside the numbers (labelled). No figure is worked out here.
+ */
+function MoistureRows({ m }: { m: NonNullable<Summary['zones'][number]['moisture']> }) {
+  const pct = (x: number) => `${x.toFixed(0)} %`
+  const h = (n: number) => n.toLocaleString('en-GB')
+  return (
+    <>
+      <tr className="rp-zone-line"><td>Humidity: mean {pct(m.rh_mean)} RH, highest {pct(m.rh_max)}</td><td colSpan={2}>{h(m.hours_above_70)} h above 70 % · {h(m.hours_below_30)} h below 30 %</td></tr>
+      {m.dehumidify || m.coil || m.latent_cooling_kwh > 0 ? <tr className="rp-zone-line"><td>Latent cooling (dehumidifying)</td><td></td><td>{mwh(m.latent_cooling_kwh)}</td></tr> : null}
+      {m.humidify ? <tr className="rp-zone-line"><td>Humidification</td><td>{mwh(m.humidification_kwh)}</td><td></td></tr> : null}
+      <tr className="rp-zone-line"><td colSpan={3} className="rp-none">{m.method}.{m.people ? ` People: ${m.people}.` : ''}{m.coil ? ` Cooling coil: ${m.coil}.` : ''}{m.dehumidify ? ` Dehumidification: ${m.dehumidify}.` : ''}{m.humidify ? ` Humidification: ${m.humidify}.` : ''} Assumes {m.assumes.join('; ')}.</td></tr>
+    </>
   )
 }

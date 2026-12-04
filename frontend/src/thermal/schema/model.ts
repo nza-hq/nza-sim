@@ -452,6 +452,34 @@ export const ZoneDaylight = z
   .strict()
 export type ZoneDaylight = z.infer<typeof ZoneDaylight>
 
+/**
+ * Brief 135 (optional, no schema bump): the room's moisture balance (engine/moisture.ts). Absent: no moisture balance,
+ * today's numbers. `people_activity` names a row of the engine's ASHRAE table when the occupancy profile states no
+ * `latent_w_per_person`; `sources` other moisture (g/h on a schedule, null: always); `capacitance_multiplier` EnergyPlus's
+ * humidity capacity multiplier (null: 1, its default); `dehumidify` in the cooling hours, `humidify` in the heating hours;
+ * `cooling_coil_supply_c` the coil's leaving air temperature (the coil dries the air while cooling; null: it does not).
+ */
+export const ZoneMoisture = z
+  .object({
+    people_activity: z.string().min(1).nullable().default(null),
+    sources: z.array(z.object({ id, label: z.string().optional(), g_per_h: nonNeg, schedule_ref: z.string().nullable().default(null) }).strict()).default([]),
+    capacitance_multiplier: finite.nullable().default(null),
+    dehumidify: z
+      .discriminatedUnion('control', [
+        z.object({ control: z.literal('max_rh'), max_rh_pct: finite }).strict(),
+        z.object({ control: z.literal('max_w'), max_w_kg_per_kg: finite }).strict(),
+        z.object({ control: z.literal('shr'), shr: finite }).strict(),
+        z.object({ control: z.literal('adp'), apparatus_dew_point_c: finite, bypass_factor: finite }).strict(),
+      ])
+      .nullable()
+      .default(null),
+    humidify: z.object({ min_rh_pct: finite }).strict().nullable().default(null),
+    /** The cooling coil's supply (leaving) air temperature, °C: while cooled, the supply air is at most saturated at it. */
+    cooling_coil_supply_c: finite.nullable().default(null),
+  })
+  .strict()
+export type ZoneMoisture = z.infer<typeof ZoneMoisture>
+
 export const Zone = z
   .object({
     id,
@@ -526,6 +554,8 @@ export const Zone = z
     unconditioned_kind: z.enum(['ventilated_loft']).nullable().default(null),
     /** Brief 137: the room's daylight geometry (optional). */
     daylight: ZoneDaylight.optional(),
+    /** Brief 135: the room's moisture balance; absent: none (today's numbers). */
+    moisture: ZoneMoisture.optional(),
   })
   .strict()
 export type Zone = z.infer<typeof Zone>

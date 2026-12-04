@@ -32,6 +32,8 @@ import { resolveCurve } from './plantCurves'
 import type { NetworkPlant } from './network'
 import { buildInterzoneAir, INTERZONE_METHOD, InterzoneError, type InterzoneAir } from './interzone'
 import { DistributionError, distributionEntries, lossHeat, zoneSources, type LossEntry } from './distribution'
+import { MoistureError, zoneMoisture, type MoisturePath } from './moisture'
+import { rhoAir } from './airflow'
 
 export class ModelError extends Error {
   constructor(message: string, readonly path: string) { super(`${path}: ${message}`); this.name = 'ModelError' }
@@ -908,6 +910,34 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       if (e instanceof ModelError && Zn > 1) throw new ModelError(e.message, `zones[${zi}].${e.path}`)
       throw e
     }
+    // Brief 135: the room's moisture balance (moisture.ts), when it states one, on the outdoor air the run used.
+    let moisture: ZoneResults['moisture']
+    if (zone.moisture) {
+      const wOut = airWeather(weather.hours, weather.header.elevation).w
+      const rho = Float64Array.from({ length: H }, (_, h) => rhoAir(weather.hours.pressure[h], weather.hours.dry_bulb[h], wOut[h]))
+      const kg = (m3s: (h: number) => number) => Float64Array.from({ length: H }, (_, h) => m3s(h) * rho[h])
+      const paths: MoisturePath[] = []
+      if (a.inf.h_w_per_k > 0) paths.push({ line: 'infiltration', id: null, kg_s: kg(() => a.inf.h_w_per_k / K.rho_c_air), recovery: 0 })
+      if (Z.vents.length) paths.push({ line: 'permanent_vents', id: null, kg_s: kg((h) => a.ventH[h] / K.rho_c_air), recovery: 0 })
+      mech[zi].forEach((m) => {
+        if (mevInBalance[zi] && m.kind === 'mev') return
+        const j = zone.ventilation.findIndex((v) => v.id === m.id)
+        const lr = m.kind === 'mvhr' ? zone.ventilation[j].recovery_latent_pct ?? 0 : 0
+        if (!(lr >= 0 && lr <= 100)) throw new ModelError('must be 0 to 100', `zones[${zi}].ventilation[${j}].recovery_latent_pct`)
+        paths.push({ line: 'mechanical_ventilation', id: m.id, kg_s: kg((h) => m.flow_m3s * m.running[h]), recovery: lr / 100 })
+      })
+      if (weatherAir && !airModels![zi].fixed_leakage) paths.push({ line: 'weather_driven_air', id: null, kg_s: Float64Array.from(airInflow[zi], (x) => x / 3600), recovery: 0 })
+      try {
+        moisture = zoneMoisture({
+          doc, zi, weather, steps_per_hour: options.time_step?.steps_per_hour ?? 1, between: options.time_step?.theta_e_between ?? 'hold', warmup_days: options.warmup_days,
+          theta_air: run.theta_air, cooling_w: run.cooling_w, paths, occupancy: gains[zi]?.occupancy ?? null, gains_on: options.internal_gains === 'profiles',
+          setpoint_hours: sh, schedule: (ref, p) => scheduleFractions(doc, ref, weather.hours, p),
+        }) ?? undefined
+      } catch (e) {
+        if (e instanceof MoistureError || e instanceof ScheduleError) throw new ModelError(e.message.slice(e.path.length + 2), e.path)
+        throw e
+      }
+    }
     const r: ZoneResults = {
       engine: network ? 'thermal-2' : 'thermal-1', zone_id: zone.id, constants: K,
       conductances: {
@@ -936,6 +966,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       ...(co2Air[zi] ? { co2_air: co2Air[zi]! } : {}),
       ...(weatherAir ? { air: { inflow_kg_per_h: airInflow[zi], window_open_fraction: airOpen[zi], hours_windows_open: airOpen[zi].reduce((t, x) => t + (x > 0 ? 1 : 0), 0), leakage: airModels![zi].fixed_leakage ? 'q50_over_20' as const : 'weather' as const } } : {}),
       ...(izOpen.length ? { interzone_air: { method: { buoyancy: INTERZONE_METHOD.buoyancy, transfer: INTERZONE_METHOD.transfer, air: INTERZONE_METHOD.air }, openings: izOpen } } : {}),
+      ...(moisture ? { moisture } : {}),
       breakdown: lines,
       closure,
       run_ms,

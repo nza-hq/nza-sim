@@ -32,7 +32,7 @@ import { DesignError, designHeatLoss, systemRoomsDesignW, type DesignTerm } from
 import type { FanResult } from '../../thermal/engine/fans'
 import { FUELS, readDocFloorM2, readEntryKwh, readSeasonalCop, readSystemsEui, readSystemsTotalKwh, runSystems, ServedError, type EndUse, type Fuel, type LightingControlResult, type OtherLoadResult, type PumpResult, type WaterHeaterResult } from '../../thermal/engine/systems'
 import {
-  readBuildingCoolingKwh, readBuildingHeatingKwh, readBuildingHourlyW, readBuildingPeakW, readZoneMinControlC, type BreakdownLine, type ModelResults,
+  readBuildingCoolingKwh, readBuildingHeatingKwh, readBuildingHourlyW, readBuildingPeakW, readZoneMinControlC, readZoneMoisture, type BreakdownLine, type ModelResults,
 } from '../../thermal/engine/results'
 import { COOLING_KINDS, ModelDocument, type Surface } from '../../thermal/schema/model'
 type SurfaceKind = Surface['kind']
@@ -192,6 +192,15 @@ export interface Summary {
      * a room with no outside wall keeps today's leakage. Null under the fixed method.
      */
     air: { leakage: 'weather' | 'q50_over_20'; hours_windows_open: number } | null
+    /**
+     * Brief 135: the room's moisture balance, read from the run (readZoneMoisture, Rule 11), with its method and what it
+     * assumes in words. Null when the room states no moisture balance.
+     */
+    moisture: {
+      method: string; people: string | null; coil: string | null; dehumidify: string | null; humidify: string | null
+      rh_mean: number; rh_max: number; hours_above_70: number; hours_below_30: number
+      latent_cooling_kwh: number; humidification_kwh: number; assumes: string[]
+    } | null
   }[]
   /** Brief 120 P3: each heating or cooling system with a capacity, in the document's order (empty: none states one). */
   plants: PlantSummary[]
@@ -221,7 +230,8 @@ export interface Summary {
         ok: true; eui_kwh_per_m2: number; total_kwh: number
         by_fuel: { fuel: Fuel; kwh: number }[]
         end_uses: { end_use: EndUse; fuel: Fuel; kwh: number }[]
-        systems: { id: string; label: string; service: EndUse; fuel: Fuel; efficiency: number | null; served_kwh: number; fuel_kwh: number }[]
+        /** Brief 135: `latent_kwh` the latent heat it also serves (dehumidification or humidification), its own line; null: none. */
+        systems: { id: string; label: string; service: EndUse; fuel: Fuel; efficiency: number | null; served_kwh: number; fuel_kwh: number; latent_kwh: number | null }[]
         /** Inputs stated but not used yet, in words (review F4). */
         not_modelled: string[]
         /** True when no hot water system or hot water use is stated, so hot water is not in the total (review F1). */
@@ -692,6 +702,14 @@ export function simulate(
         cooling: z.annual.system_short_cooling_hours_in_use == null ? null : split(z.annual.unmet_cooling_hours_in_use ?? 0, z.annual.system_short_cooling_hours_in_use, z.annual.both_short_cooling_hours_in_use ?? 0),
       },
       air: z.air ? { leakage: z.air.leakage, hours_windows_open: z.air.hours_windows_open } : null,
+      moisture: (() => {
+        const m = readZoneMoisture(z)
+        return m ? {
+          method: m.method, people: m.people ? `${m.people.latent_w_per_person} W latent a person (${m.people.source})` : null, coil: m.cooling_coil, dehumidify: m.dehumidify, humidify: m.humidify,
+          rh_mean: m.annual.rh_pct.mean, rh_max: m.annual.rh_pct.max, hours_above_70: m.annual.hours_rh_above_70, hours_below_30: m.annual.hours_rh_below_30,
+          latent_cooling_kwh: m.annual.latent_cooling_kwh, humidification_kwh: m.annual.humidification_kwh, assumes: m.assumes,
+        } : null
+      })(),
     })),
     plants: results.plants.map((p) => {
       const g = doc.system_groups.find((x) => x.id === p.id)!
@@ -1004,7 +1022,7 @@ export function energyOf(doc: ModelDocument, results: ModelResults, weather: Wea
     ok: true, eui_kwh_per_m2: readSystemsEui(s), total_kwh: readSystemsTotalKwh(s),
     by_fuel: FUELS.filter((f) => s.by_fuel[f] > 0).map((fuel) => ({ fuel, kwh: s.by_fuel[fuel] })),
     end_uses: s.end_uses.filter((l) => l.kwh > 0),
-    systems: s.groups.map((g) => ({ id: g.id, label: g.label || `${SERVICE_WORDS[g.service] ?? g.service} system`, service: g.service, fuel: g.fuel, efficiency: g.efficiency, served_kwh: g.served_kwh, fuel_kwh: g.fuel_kwh })),
+    systems: s.groups.map((g) => ({ id: g.id, label: g.label || `${SERVICE_WORDS[g.service] ?? g.service} system`, service: g.service, fuel: g.fuel, efficiency: g.efficiency, served_kwh: g.served_kwh, fuel_kwh: g.fuel_kwh, latent_kwh: g.latent_kwh ?? null })),
     not_modelled: s.not_modelled.map((n) => {
       const m = n.path.match(/^system_groups\[(\d+)\]/)
       const v = n.path.match(/^zones\[(\d+)\]\.ventilation/)
