@@ -131,3 +131,13 @@ Referee report: `docs/audit/138/referee.md`.
 2. `interzone.ts`, schema field, `network.ts` coupling, `model.ts` wiring, results lines; hand-calc tests (a1–a6).
 3. EnergyPlus translation; referee script `scripts/138_interzone_referee.mts`; `docs/audit/138/referee.md`.
 4. Results panel label; STATUS.md; capability write-up `/mnt/project-files/nza-sim/capabilities/138.md`.
+
+## Result (4 Dec 2026, after the gates above)
+
+Full report: `docs/audit/138/referee.md`. Hand calculation a1–a6: all pass. EnergyPlus: cross mixing (b1) every gate
+passes (heat into the free room −0.17 %, its mean +0.013 K, RMS 0.07 K, change in the conditioned room's load +1.0 %);
+door (b2) heat −2.7 % and mean −0.016 K pass; **the formula gate fails** (EnergyPlus's flow ÷ ours 1.204, gate
+1.105 ± 0.02): the prediction left out EnergyPlus's doorway flow factor F_Flow = 1.1 (0.8 above 11 K; Engineering
+Reference eq. 8.28 and the v25.2.0 source). With it the prediction is 1.21. Recorded, not tuned. Existing documents run
+hash-identical to main (community centre, extended school). Extended school with 31 doors open in school hours: heating
+−9.8 % (EnergyPlus −10.4 %), cooling −14.0 % (EnergyPlus −14.1 %).

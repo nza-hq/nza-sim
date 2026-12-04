@@ -2,6 +2,15 @@
 
 > **Reconciled 2026-05-28** as part of Brief 72 Part 1. Source: `git log --oneline 9fde212..286f57c` (Brief 64 close → tip-of-main at brief landing). Sections below for Briefs 65–71 are git-grounded — every claim is anchored to one or more commit SHAs from that range. The Brief-64-and-earlier sections that follow stay as a historical snapshot (Brief 23-tagged in CLAUDE.md is now technically out of date for that tag; the canonical sources remain `git log`, `docs/briefs/active/`, `docs/briefs/archive/`).
 
+## 🔧 Brief 138: air between rooms (doors, grilles, open-plan links, transfers): IN REVIEW 4 Dec 2026 on `sim2/138-interzone-air`
+
+Linzie 4 Dec 00:35 (overnight capability build, item I). Brief: `docs/briefs/active/138_interzone-air.md`; referee: `docs/audit/138/referee.md`.
+- **Engine:** new `thermal/engine/interzone.ts`. Two-way buoyancy flow through doors, grilles and open-plan links (Brown and Solvason; CIBSE AM10), stated one-way transfer flows (EnergyPlus ZoneMixing convention). Document field `interzone_air[]`, optional, no schema bump. `network.ts` couples it implicitly in the zone-air system (stable at any step); one breakdown line per opening (`interzone_air`, labelled with its method).
+- **EnergyPlus:** ZoneRefrigerationDoorMixing (doors etc.) and ZoneMixing (transfers).
+- **Checks:** hand calc a1–a6 pass. EnergyPlus: cross mixing all gates pass (heat −0.17 %); door heat −2.7 %, free-room mean −0.016 K pass; formula gate fails (EnergyPlus moves 1.204× our air at Cd 0.6, predicted 1.105; cause: EnergyPlus's doorway factor F_Flow 1.1, left out of the prediction). Existing documents hash-identical to main. Thermal suite passes.
+- **Example:** extended school, 31 doors open in school hours: heating −9.8 % (EnergyPlus −10.4 %), cooling −14.0 % (−14.1 %).
+- **Not done:** instant monthly estimate (monthly.ts is PR #86's; the estimate says so in its notes); re-routing make-up air for transfers; openings between floors; wind-driven flow between rooms; plan editor UI for placing doors (document field only).
+
 ## 🔧 Brief 127: the results explorer (Explore tab): IN REVIEW 19 Nov 2026 on `sim2/127-results-explorer`
 
 Linzie asked on 18 Nov at 12:34 and again on 19 Nov at 00:30 to "layer lots of different data points" at room level, IES-style, and to see load shapes to check the tool is working. Brief: `docs/briefs/active/127_results-explorer.md`. Plan page: https://claude.ai/artifact/39XRDnugLYCShBYXxRfiHF.

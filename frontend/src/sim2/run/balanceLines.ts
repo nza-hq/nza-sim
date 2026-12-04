@@ -36,6 +36,7 @@ const COLOUR: Record<string, string> = {
   equipment_gains: INTERNAL_COLOURS.equipment,
   auxiliary_gains: INTERNAL_COLOURS.auxiliary,
   interzone: '#0EA5E9',
+  interzone_air: '#38BDF8',
   storage: '#9CA3AF',
   other_gains: '#9CA3AF',
   intermittent_heating: '#CBD5E1',
