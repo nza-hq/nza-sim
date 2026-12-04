@@ -10,7 +10,7 @@
  * from here.
  */
 import { readBuildingHourlyW, type ModelResults } from '../../thermal/engine/results'
-import type { SystemsResults } from '../../thermal/engine/systems'
+import { groupDrawsByEndUse, type SystemsResults } from '../../thermal/engine/systems'
 import type { ZoneSetpointHours } from '../../thermal/engine/model'
 import type { ModelDocument } from '../../thermal/schema/model'
 import type { Weather } from '../../thermal/engine/types'
@@ -48,7 +48,7 @@ const CUM_DAYS = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334]
 const kw = (a: ArrayLike<number>) => { const o = new Float32Array(a.length); for (let i = 0; i < a.length; i++) o[i] = a[i]! / 1000; return o }
 const f32 = (a: ArrayLike<number>) => Float32Array.from(a as ArrayLike<number>)
 const END_USE_WORDS: Record<string, string> = {
-  heating: 'Heating', cooling: 'Cooling', dhw: 'Hot water', dhw_circulation: 'Hot water pump', pumps: 'Pumps', fans: 'Fans',
+  heating: 'Heating', cooling: 'Cooling', cooling_latent: 'Cooling: drying the air', humidification: 'Humidifying', dhw: 'Hot water', dhw_circulation: 'Hot water pump', pumps: 'Pumps', fans: 'Fans',
   lighting: 'Lighting', small_power: 'Small power', auxiliary: 'Other electrical',
 }
 const FUEL_WORDS: Record<string, string> = { electricity: 'electricity', gas: 'gas', oil: 'oil', biomass: 'biomass', district_heating: 'district heat', district_cooling: 'district cooling' }
@@ -75,7 +75,7 @@ export function seriesCatalogue(doc: ModelDocument, results: ModelResults, weath
   if (systems) {
     const lines = new Map<string, { end_use: string; fuel: string; w: Float64Array }>()
     const at = (end_use: string, fuel: string) => { const k = `${end_use}|${fuel}`; let l = lines.get(k); if (!l) { l = { end_use, fuel, w: new Float64Array(H) }; lines.set(k, l) } return l.w }
-    for (const g of systems.groups) { const a = at(g.service, g.fuel); for (let h = 0; h < H; h++) a[h] += g.fuel_w[h]! }
+    for (const g of systems.groups) for (const d of groupDrawsByEndUse(g)) { const a = at(d.end_use, g.fuel); for (let h = 0; h < H; h++) a[h] += d.w[h]! }
     for (const u of systems.ungrouped) { const a = at(u.end_use, 'electricity'); for (let h = 0; h < H; h++) a[h] += u.w[h]! }
     const fuels = new Map<string, Float64Array>()
     for (const l of lines.values()) { let f = fuels.get(l.fuel); if (!f) { f = new Float64Array(H); fuels.set(l.fuel, f) } for (let h = 0; h < H; h++) f[h] += l.w[h]! }

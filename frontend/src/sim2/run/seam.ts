@@ -28,7 +28,7 @@ import { runMonthly, type MonthlyOptions, type MonthlyResults } from '../../ther
 import { zoneEmitters, zoneSizing, type ZoneSizing as EngineZoneSizing } from '../../thermal/engine/emitters'
 import { CATALOGUES, checkCatalogueRefs, suggestItem } from '../../thermal/catalogue'
 import { DesignError, designHeatLoss, systemRoomsDesignW, type DesignTerm } from '../../thermal/engine/designHeatLoss'
-import { FUELS, readDocFloorM2, readEntryKwh, readSystemsEui, readSystemsTotalKwh, runSystems, ServedError, type EndUse, type Fuel, type OtherLoadResult, type PumpResult, type WaterHeaterResult } from '../../thermal/engine/systems'
+import { FUELS, groupDrawsByEndUse, readDocFloorM2, readEntryKwh, readSystemsEui, readSystemsTotalKwh, runSystems, ServedError, type EndUse, type Fuel, type OtherLoadResult, type PumpResult, type WaterHeaterResult } from '../../thermal/engine/systems'
 import {
   readBuildingCoolingKwh, readBuildingHeatingKwh, readBuildingHourlyW, readBuildingPeakW, readZoneMinControlC, readZoneMoisture, type BreakdownLine, type ModelResults,
 } from '../../thermal/engine/results'
@@ -223,8 +223,12 @@ export interface Summary {
         ok: true; eui_kwh_per_m2: number; total_kwh: number
         by_fuel: { fuel: Fuel; kwh: number }[]
         end_uses: { end_use: EndUse; fuel: Fuel; kwh: number }[]
-        /** Brief 135: `latent_kwh` the latent heat it also serves (dehumidification or humidification), its own line; null: none. */
-        systems: { id: string; label: string; service: EndUse; fuel: Fuel; efficiency: number | null; served_kwh: number; fuel_kwh: number; latent_kwh: number | null }[]
+        /**
+         * Brief 135: `latent_kwh` the latent heat it also serves (dehumidification or humidification), its own line; null:
+         * none. `latent_fuel_kwh` the part of `fuel_kwh` drawn for it, which the end uses show as 'cooling_latent' /
+         * 'humidification' (review M6); null: none.
+         */
+        systems: { id: string; label: string; service: EndUse; fuel: Fuel; efficiency: number | null; served_kwh: number; fuel_kwh: number; latent_kwh: number | null; latent_fuel_kwh: number | null }[]
         /** Inputs stated but not used yet, in words (review F4). */
         not_modelled: string[]
         /** True when no hot water system or hot water use is stated, so hot water is not in the total (review F1). */
@@ -964,7 +968,7 @@ export function energyOf(doc: ModelDocument, results: ModelResults, weather: Wea
     ok: true, eui_kwh_per_m2: readSystemsEui(s), total_kwh: readSystemsTotalKwh(s),
     by_fuel: FUELS.filter((f) => s.by_fuel[f] > 0).map((fuel) => ({ fuel, kwh: s.by_fuel[fuel] })),
     end_uses: s.end_uses.filter((l) => l.kwh > 0),
-    systems: s.groups.map((g) => ({ id: g.id, label: g.label || `${SERVICE_WORDS[g.service] ?? g.service} system`, service: g.service, fuel: g.fuel, efficiency: g.efficiency, served_kwh: g.served_kwh, fuel_kwh: g.fuel_kwh, latent_kwh: g.latent_kwh ?? null })),
+    systems: s.groups.map((g) => ({ id: g.id, label: g.label || `${SERVICE_WORDS[g.service] ?? g.service} system`, service: g.service, fuel: g.fuel, efficiency: g.efficiency, served_kwh: g.served_kwh, fuel_kwh: g.fuel_kwh, latent_kwh: g.latent_kwh ?? null, latent_fuel_kwh: g.latent_fuel_kwh ?? null })),
     not_modelled: s.not_modelled.map((n) => {
       const m = n.path.match(/^system_groups\[(\d+)\]/)
       const v = n.path.match(/^zones\[(\d+)\]\.ventilation/)
@@ -986,7 +990,8 @@ function hourlyLines(s: Extract<ReturnType<typeof runSystems>, { ok: true }>['sy
   const H = s.electricity_w.length
   const m = new Map<string, { end_use: EndUse; fuel: Fuel; w: Float64Array }>()
   const at = (end_use: EndUse, fuel: Fuel) => { const k = `${end_use}|${fuel}`; let l = m.get(k); if (!l) { l = { end_use, fuel, w: new Float64Array(H) }; m.set(k, l) } return l.w }
-  for (const g of s.groups) { const w = at(g.service, g.fuel); for (let h = 0; h < H; h++) w[h] += g.fuel_w[h] }
+  // Brief 135 (M6): a group's latent draw on its own line, as the engine's end uses split it.
+  for (const g of s.groups) for (const d of groupDrawsByEndUse(g)) { const w = at(d.end_use, g.fuel); for (let h = 0; h < H; h++) w[h] += d.w[h] }
   for (const u of s.ungrouped) { const w = at(u.end_use, 'electricity'); for (let h = 0; h < H; h++) w[h] += u.w[h] }
   const order = s.end_uses.map((l) => `${l.end_use}|${l.fuel}`)
   return [...m.entries()].filter(([k, l]) => order.includes(k) && l.w.some((v) => v > 0)).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([, l]) => l)

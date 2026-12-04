@@ -41,7 +41,7 @@ const SOURCE_FUEL: Record<string, Fuel> = {
   biomass: 'biomass', district_heating: 'district_heating', district_cooling: 'district_cooling',
 }
 
-export const END_USES = ['heating', 'cooling', 'dhw', 'dhw_circulation', 'pumps', 'fans', 'lighting', 'small_power', 'auxiliary'] as const
+export const END_USES = ['heating', 'cooling', 'cooling_latent', 'humidification', 'dhw', 'dhw_circulation', 'pumps', 'fans', 'lighting', 'small_power', 'auxiliary'] as const
 export type EndUse = (typeof END_USES)[number]
 
 /** Water's heat capacity, kWh per litre per kelvin (today's WATER_SHC_KWH_PER_L_PER_K). */
@@ -68,6 +68,12 @@ export interface GroupResult {
    * heating system (moisture.ts). Its own line, not in served_kwh; its fuel is in fuel_kwh at the same efficiency. Absent: none.
    */
   latent_kwh?: number
+  /**
+   * Brief 135 (review M6, Rule 9): the part of fuel_kwh / fuel_w drawn for that latent heat. It goes to its own end-use
+   * line ('cooling_latent' for a cooling system, 'humidification' for a heating system), never to 'cooling' / 'heating'.
+   */
+  latent_fuel_kwh?: number
+  latent_fuel_w?: Float64Array
 }
 
 /** One line per end use and fuel: the building's energy use (Rule 9: these lines sum to the totals by fuel). */
@@ -179,6 +185,16 @@ export const readDocFloorM2 = (doc: ModelDocument) => doc.zones.reduce((s, z) =>
 export const readSystemsTotalKwh = (s: SystemsResults) => FUELS.reduce((a, f) => a + s.by_fuel[f], 0)
 /** The v2 delivered-energy EUI, kWh/m² a year (Rule 11: read only here; not the instant engine's, not EnergyPlus's). */
 export const readSystemsEui = (s: SystemsResults) => readSystemsTotalKwh(s) / s.floor_m2  // runSystems refuses a zero floor
+/** Brief 135 (M6): the end-use line a group's latent fuel goes to: a cooling system's drying, a heating system's humidifying. */
+export const latentEndUse = (service: EndUse): EndUse => (service === 'cooling' ? 'cooling_latent' : 'humidification')
+/** Brief 135 (M6): a group's hourly draw by end-use line, as the totals split it (Rule 11: the one split everywhere). */
+export function groupDrawsByEndUse(g: GroupResult): { end_use: EndUse; w: Float64Array }[] {
+  const lw = g.latent_fuel_w
+  if (!lw) return [{ end_use: g.service, w: g.fuel_w }]
+  const w = new Float64Array(g.fuel_w.length)
+  for (let h = 0; h < w.length; h++) w[h] = g.fuel_w[h] - lw[h]
+  return [{ end_use: g.service, w }, { end_use: latentEndUse(g.service), w: lw }]
+}
 export const readEndUseKwh = (s: SystemsResults, u: EndUse) => s.end_uses.filter((l) => l.end_use === u).reduce((a, l) => a + l.kwh, 0)
 /** One entry's energy (a system's pumps, an other load, a fan), kWh: its end-use line (Brief 114 review F8, Rule 11). */
 export const readEntryKwh = (s: SystemsResults, u: EndUse, entryId: string) => s.ungrouped.filter((l) => l.end_use === u && l.entry_id === entryId).reduce((a, l) => a + l.kwh, 0)
@@ -509,7 +525,8 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
       const f = g.share / 100
       r.latent_kwh = (r.latent_kwh ?? 0) + d.kwh * f
       const sv = servedOf(g)
-      for (let h = 0; h < H; h++) { r.fuel_w[h] += (d.w[h] * f) / g.eff!; sv[h] += d.w[h] * f }
+      const lw = (r.latent_fuel_w ??= new Float64Array(H))
+      for (let h = 0; h < H; h++) { const q = (d.w[h] * f) / g.eff!; r.fuel_w[h] += q; lw[h] += q; sv[h] += d.w[h] * f }
       const sg = doc.system_groups[g.i]
       if (sg.capacity_kw != null && !not_modelled.some((x) => x.path === `system_groups[${g.i}].capacity_kw`)) not_modelled.push({ path: `system_groups[${g.i}].capacity_kw`, what: 'capacity limit on latent cooling or humidification (Brief 135: not limited)' })
     }
@@ -602,7 +619,7 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
   })
 
   // ── Totals ───────────────────────────────────────────────────────────────────────────────────────────────────
-  const groupsOut = [...out.entries()].sort((a, b) => a[0] - b[0]).map(([, r]) => { r.fuel_kwh = sum(r.fuel_w) / 1000; return r })
+  const groupsOut = [...out.entries()].sort((a, b) => a[0] - b[0]).map(([, r]) => { r.fuel_kwh = sum(r.fuel_w) / 1000; if (r.latent_fuel_w) r.latent_fuel_kwh = sum(r.latent_fuel_w) / 1000; return r })
   const by_fuel = Object.fromEntries(FUELS.map((f) => [f, 0])) as Record<Fuel, number>
   const lines = new Map<string, EndUseLine>()
   const add = (end_use: EndUse, fuel: Fuel, kwh: number) => {
@@ -614,7 +631,10 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
   }
   const electricity_w = new Float64Array(H)
   for (const r of groupsOut) {
-    add(r.service, r.fuel, r.fuel_kwh)
+    // Brief 135 (M6): the latent part of a group's fuel on its own end-use line; the rest on the group's service.
+    const lf = r.latent_fuel_kwh ?? 0
+    add(r.service, r.fuel, r.fuel_kwh - lf)
+    if (r.latent_fuel_kwh != null) add(latentEndUse(r.service), r.fuel, lf)
     if (r.fuel === 'electricity') for (let h = 0; h < H; h++) electricity_w[h] += r.fuel_w[h]
   }
   for (const u of ungrouped) {

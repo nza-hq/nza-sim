@@ -14,7 +14,7 @@ import { ModelDocument } from '../../schema/model'
 import { REFEREE_OPTIONS, runModel } from '../model'
 import type { ModelResults } from '../results'
 import { readBuildingLatentCoolingKwh, readZoneLatentCoolingKwh, readZoneMoisture } from '../results'
-import { runSystems } from '../systems'
+import { groupDrawsByEndUse, runSystems } from '../systems'
 import { cooledRoomDocument } from './cooledRoom'
 import { MOS, readMos } from './denver'
 
@@ -115,5 +115,27 @@ describe('Brief 135 A3: latent lines in Systems', () => {
     expect(Math.abs(bo.fuel_kwh / (((1500 + 100) * H) / 1000 / 0.9) - 1)).toBeLessThan(1e-9)
     expect(s.zone_demand.find((z) => z.service === 'cooling_latent')!.kwh).toBeCloseTo(readBuildingLatentCoolingKwh(res), 9)
     expect(s.zone_demand.find((z) => z.service === 'humidification')!.zone_id).toBe('west')
+  })
+  it('review M6 (Rule 9): latent fuel on its own end-use lines, never in cooling / heating; the lines sum to the totals', () => {
+    if (!ans.ok) throw new Error(JSON.stringify(ans.missing))
+    const s = ans.systems
+    const line = (u: string, f: string) => s.end_uses.find((l) => l.end_use === u && l.fuel === f)?.kwh ?? 0
+    const rel = (a: number, b: number) => Math.abs(a / b - 1)
+    expect(rel(line('cooling_latent', 'electricity'), (348 * H) / 1000 / 3)).toBeLessThan(1e-9)
+    expect(rel(line('cooling', 'electricity'), (800 * H) / 1000 / 3)).toBeLessThan(1e-9)
+    expect(rel(line('humidification', 'gas'), (100 * H) / 1000 / 0.9)).toBeLessThan(1e-9)
+    expect(rel(line('heating', 'gas'), (1500 * H) / 1000 / 0.9)).toBeLessThan(1e-9)
+    // Every group's fuel and every ungrouped draw is on exactly one line: the lines sum to each fuel's total and to the
+    // groups' own meters.
+    for (const [f, total] of Object.entries(s.by_fuel)) expect(Math.abs(s.end_uses.filter((l) => l.fuel === f).reduce((a, l) => a + l.kwh, 0) - total)).toBeLessThan(1e-6)
+    const metered = s.groups.reduce((a, g) => a + g.fuel_kwh, 0) + s.ungrouped.reduce((a, u) => a + u.kwh, 0)
+    expect(rel(s.end_uses.reduce((a, l) => a + l.kwh, 0), metered)).toBeLessThan(1e-9)
+    const ch = s.groups.find((g) => g.id === 'chiller')!
+    expect(rel(ch.latent_fuel_kwh!, (348 * H) / 1000 / 3)).toBeLessThan(1e-9)
+    // The hourly split reads the same lines (Rule 11).
+    const split = groupDrawsByEndUse(ch)
+    expect(split.map((x) => x.end_use)).toEqual(['cooling', 'cooling_latent'])
+    expect(rel(split[1].w.reduce((a, v) => a + v, 0) / 1000, line('cooling_latent', 'electricity'))).toBeLessThan(1e-9)
+    expect(rel(split[0].w.reduce((a, v) => a + v, 0) / 1000, line('cooling', 'electricity'))).toBeLessThan(1e-9)
   })
 })
