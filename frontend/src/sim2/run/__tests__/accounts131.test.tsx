@@ -7,7 +7,9 @@
  */
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { EnergyAccounts } from '../EnergyAccounts'
 import { parse as parseYaml } from 'yaml'
 import { fromBuildingConfig } from '../../../thermal/schema/fromBuildingConfig'
 import { ModelDocument } from '../../../thermal/schema/model'
@@ -76,6 +78,14 @@ describe('Brief 131 accounts through the seam', async () => {
     expect(eb.accounts.peaks.grid_import!.year.kw).toBeLessThanOrEqual(eb.accounts.peaks.electricity!.year.kw + 1e-9)
     expect(c.source).toBe('test factors')
     expect(p.method).toMatch(/PVWatts v5/)
+  })
+  it('the results block shows every line with its source and method, and says what is not stated', () => {
+    const html = renderToStaticMarkup(<EnergyAccounts energy={eb} fuelWords={{}} endUseWords={{}} />)
+    for (const t of ['Peak demand', 'hourly mean', 'Solar PV', 'PVWatts v5', 'Carbon', 'test factors', 'Running cost', 'test tariff', 'Standing charge', 'PV exported', 'PV used in the building', 'overshading']) expect(html).toContain(t)
+    const none = renderToStaticMarkup(<EnergyAccounts energy={ea} fuelWords={{}} endUseWords={{}} />)
+    expect(none).toContain('No PV arrays stated')
+    expect(none).toContain('No carbon factors stated')
+    expect(none).toContain('No tariffs stated')
   })
   it('a refused PV array holds carbon and cost back, by path', () => {
     const d2 = ModelDocument.parse({ ...structuredClone(d0), energy: { ...ENERGY, pv: { arrays: [{ ...ENERGY.pv.arrays[0], dc_kwp: null }] } } })
