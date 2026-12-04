@@ -13,6 +13,7 @@ import { RunClient, type InstantAnswer, type RunAnswer, type WeatherAnswer } fro
 import { BUCKET, listOrganisationWeather, saveToOrganisation } from './weather'
 import type { InstantEstimate, Level, Missing, Summary, WhatIf } from './seam'
 import { EmitterSizing } from './EmitterSizing'
+import { EnergyAccounts } from './EnergyAccounts'
 import { EnergyPlusButton, EnergyPlusCompare, useEnergyPlus } from './EnergyPlusCompare'
 // @ts-expect-error untyped JS from today's app (Brief 110b: reused, not redrawn)
 import LiveResultsStrip from '../../components/shared/LiveResultsStrip.jsx'
@@ -549,6 +550,8 @@ export function ResultsBody({ run, focusZone }: { run: Run; focusZone?: string |
                   </tbody>
                 </table>
               )}
+              {/* Brief 131: peak demand, PV, carbon and running cost from the same run, each with its source. */}
+              <EnergyAccounts energy={s.energy} fuelWords={FUEL_WORDS} endUseWords={END_USE_WORDS} />
             </>
           ) : (
             <div className="rp-missing" role="status">
@@ -572,7 +575,7 @@ export function ResultsBody({ run, focusZone }: { run: Run; focusZone?: string |
               that demand through each system's share and efficiency, plus hot water, fans, lighting and equipment. On the
               Bridgewater test building, given the same demand, it matches today's tool to the kWh; fans follow their
               schedule here. Lighting and equipment controls act through the gains; a control factor only splits
-              electricity between systems sharing a zone. Carbon is not included yet.
+              electricity between systems sharing a zone. Carbon, running cost and PV (Brief 131) follow under Energy used, from the factors, tariffs and arrays stated on Systems.
             </p>
           )}
           <table className="rp-table">

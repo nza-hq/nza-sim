@@ -40,6 +40,8 @@ import type { WeatherChoice } from './weather'
 import type { Weather } from '../../thermal/engine/types'
 import { seriesCatalogue, type SeriesSet } from './series'
 import type { SystemsResults } from '../../thermal/engine/systems'
+import { hourlyEndUseLines, runEnergyAccounts, type EnergyAccounts } from '../../thermal/engine/accounts'
+import type { PvArrayResult } from '../../thermal/engine/pv'
 
 export type { Missing } from './library'
 
@@ -231,6 +233,12 @@ export interface Summary {
          * `end_uses` kWh; Rule 9, Rule 11). Not a second calculation.
          */
         hourly: { end_use: EndUse; fuel: Fuel; w: Float64Array }[]
+        /**
+         * Brief 131: peak demand (always), and solar PV, carbon and running cost when the document states them
+         * (`energy`), from the systems engine's own hourly draws (thermal/engine/accounts.ts). Each labelled with its
+         * method and the source its inputs name. Null parts: not stated.
+         */
+        accounts: AccountsSummary
       }
     | { ok: false; missing: Missing[] }
     /** Brief 111: no systems at this level, so no energy. */
@@ -959,20 +967,39 @@ export function energyOf(doc: ModelDocument, results: ModelResults, weather: Wea
     // Review F8: the kWh is the end-use line's (Rule 11), read through readEntryKwh.
     pumps: s.pumps.map((p) => { const g = doc.system_groups.find((x) => x.id === p.id)!; return { ...p, kwh: readEntryKwh(s, 'pumps', p.id), label: g.label || `${SERVICE_WORDS[g.service] ?? g.service} system` } }),
     other_loads: s.other_loads.map((o) => ({ ...o, kwh: readEntryKwh(s, 'auxiliary', o.id) })),
-    hourly: hourlyLines(s),
+    hourly: hourlyEndUseLines(s),
+    accounts: accountsSummary(runEnergyAccounts(doc.energy, s, weather.weather, runOptionsFor(doc).solar)),
   }
 }
 
-/** The systems engine's hourly draws grouped as its end-use lines are (systems.ts, Totals): groups by service and fuel, the rest as electricity. */
-function hourlyLines(s: Extract<ReturnType<typeof runSystems>, { ok: true }>['systems']): { end_use: EndUse; fuel: Fuel; w: Float64Array }[] {
-  const H = s.electricity_w.length
-  const m = new Map<string, { end_use: EndUse; fuel: Fuel; w: Float64Array }>()
-  const at = (end_use: EndUse, fuel: Fuel) => { const k = `${end_use}|${fuel}`; let l = m.get(k); if (!l) { l = { end_use, fuel, w: new Float64Array(H) }; m.set(k, l) } return l.w }
-  for (const g of s.groups) { const w = at(g.service, g.fuel); for (let h = 0; h < H; h++) w[h] += g.fuel_w[h] }
-  for (const u of s.ungrouped) { const w = at(u.end_use, 'electricity'); for (let h = 0; h < H; h++) w[h] += u.w[h] }
-  const order = s.end_uses.map((l) => `${l.end_use}|${l.fuel}`)
-  return [...m.entries()].filter(([k, l]) => order.includes(k) && l.w.some((v) => v > 0)).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([, l]) => l)
+/**
+ * Brief 131: what the panel shows of the accounts: everything but the PV's hourly arrays (the explorer reads those from
+ * the engine's result). A refusal becomes the run's Missing, its path kept.
+ */
+export interface AccountsSummary {
+  peaks: EnergyAccounts['peaks']
+  pv: ({ ok: true } & Omit<Extract<NonNullable<EnergyAccounts['pv']>, { ok: true }>['value'], 'arrays' | 'ac_w' | 'use'> & {
+    arrays: Omit<PvArrayResult, 'poa_w_m2' | 'tcell_c' | 'dc_w' | 'ac_w'>[]
+    self_kwh: number; export_kwh: number; grid_import_kwh: number
+  }) | { ok: false; missing: Missing[] } | null
+  carbon: ({ ok: true } & Extract<NonNullable<EnergyAccounts['carbon']>, { ok: true }>['value']) | { ok: false; missing: Missing[] } | null
+  cost: ({ ok: true } & Extract<NonNullable<EnergyAccounts['cost']>, { ok: true }>['value']) | { ok: false; missing: Missing[] } | null
 }
+const ACCOUNT_WORDS = { pv: 'Solar PV', carbon: 'Carbon', cost: 'Running cost' } as const
+function accountsSummary(a: EnergyAccounts): AccountsSummary {
+  const miss = (k: keyof typeof ACCOUNT_WORDS, m: { path: string; message: string }[]) => ({ ok: false as const, missing: m.map((x) => ({ path: x.path, what: `${ACCOUNT_WORDS[k]}: ${x.message} (${x.path}).` })) })
+  return {
+    peaks: a.peaks,
+    pv: a.pv == null ? null : !a.pv.ok ? miss('pv', a.pv.missing) : (() => {
+      const { arrays, ac_w: _ac, use, ...rest } = a.pv.value
+      void _ac
+      return { ok: true as const, ...rest, arrays: arrays.map(({ poa_w_m2: _p, tcell_c: _t, dc_w: _d, ac_w: _a, ...x }) => { void _p; void _t; void _d; void _a; return x }), self_kwh: use.self_kwh, export_kwh: use.export_kwh, grid_import_kwh: use.grid_import_kwh }
+    })(),
+    carbon: a.carbon == null ? null : a.carbon.ok ? { ok: true, ...a.carbon.value } : miss('carbon', a.carbon.missing),
+    cost: a.cost == null ? null : a.cost.ok ? { ok: true, ...a.cost.value } : miss('cost', a.cost.missing),
+  }
+}
+
 
 /**
  * Brief 122 P3: the monthly estimate (static), the instant tier on Site, Shape and Fabric. Rule 7: a Static engine,
