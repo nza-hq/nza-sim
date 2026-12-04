@@ -10,7 +10,7 @@ import { parseEpw } from '../epw'
 import { runModel, REFEREE_OPTIONS } from '../model'
 import { runMonthly } from '../monthly'
 import { sunPosition } from '../solar'
-import { siteGeometry, siteShading, skyRatios, sunlitFraction, sunlitTable, tableAt } from '../obstructions'
+import { OBSTRUCTION_METHOD, siteGeometry, siteShading, skyRatios, sunlitFraction, sunlitTable, tableAt, zoneHeights } from '../obstructions'
 import { ModelDocument } from '../../schema/model'
 import { airBoxDocument, AIR_SPEC } from './airBox'
 
@@ -153,5 +153,16 @@ describe('Brief 136 overshading: hand calculation (gates A1–A5)', () => {
     const { doc: d } = box({ self_shading: true, blocks: [BLOCK], trees: [] })
     const sh = siteShading(d, W, REFEREE_OPTIONS.solar)!
     expect(sh.results().ms).toBeLessThan(1000)
+  })
+
+  it('the label says windows are spread along their wall, the largest difference from EnergyPlus (review M1)', () => {
+    expect(OBSTRUCTION_METHOD).toContain('spread along its whole wall edge')
+    expect(OBSTRUCTION_METHOD).toContain('639 kWh here against 328 kWh in EnergyPlus')
+  })
+
+  it('a basement zone (negative floor) sits below ground, not on the ground floor (review L2)', () => {
+    const z = (id: string, floor: number, height_m: number) => ({ id, floor, height_m, storeys: 1, polygon: [[0, 0], [10, 0], [10, 10], [0, 10]] })
+    const h = zoneHeights({ zones: [z('b2', -2, 2.5), z('b1', -1, 3), z('g', 0, 4), z('f1', 1, 3)] } as unknown as ModelDocument)
+    expect(h).toEqual([{ z0: -5.5, z1: -3 }, { z0: -3, z1: 0 }, { z0: 0, z1: 4 }, { z0: 4, z1: 7 }])
   })
 })

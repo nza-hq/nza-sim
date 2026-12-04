@@ -31,7 +31,7 @@ import type { SurfaceIrradiance, Weather } from './types'
 import type { OutsideFace } from './outsideConvection'
 
 export const OBSTRUCTION_METHOD =
-  'Overshading: NZA Sim ray trace of the neighbouring blocks, trees and (when stated) the building\'s own zones, sunlit fraction by sun position on a 3° sky grid; sky diffuse and sky long-wave by sky view (EnergyPlus\'s Perez split) (Brief 136)'
+  'Overshading: NZA Sim ray trace of the neighbouring blocks, trees and (when stated) the building\'s own zones, sunlit fraction by sun position on a 3° sky grid; sky diffuse and sky long-wave by sky view (EnergyPlus\'s Perez split). The document does not give where a window sits along its wall, so each window is taken as spread along its whole wall edge and gets the wall\'s shading: this was the largest difference from EnergyPlus in the referee (an L-shaped building shading itself: the main room\'s cooling fell 639 kWh here against 328 kWh in EnergyPlus, with the window drawn as a centred strip) (Brief 136)'
 export const GRID_DEG = 3
 export const HORIZON_DEG = 6
 const NALT = 90 / GRID_DEG + 1
@@ -172,7 +172,7 @@ export interface SiteGeometry {
 
 const geoCache = new WeakMap<ModelDocument, SiteGeometry>()
 
-/** The zones' bottom and top heights, m: z0 is the sum of the storey heights below the zone's floor. */
+/** The zones' bottom and top heights, m: z0 is the sum of the storey heights below the zone's floor (negative below ground for a basement floor). */
 export function zoneHeights(doc: ModelDocument): { z0: number; z1: number }[] {
   const storey = new Map<number, number>()
   for (const z of doc.zones) {
@@ -182,6 +182,7 @@ export function zoneHeights(doc: ModelDocument): { z0: number; z1: number }[] {
   return doc.zones.map((z) => {
     let z0 = 0
     for (let f = 0; f < z.floor; f++) z0 += storey.get(f) ?? z.height_m
+    for (let f = z.floor; f < 0; f++) z0 -= storey.get(f) ?? z.height_m  // a basement (negative floor) sits below ground
     return { z0, z1: z0 + z.height_m * z.storeys }
   })
 }
