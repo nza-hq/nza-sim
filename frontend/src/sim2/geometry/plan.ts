@@ -14,6 +14,7 @@
  */
 import { area, ccw, type XY } from './ported/zones'
 import type { PlanEnergy } from './energy'
+import type { PlanCurve, PlanDimming, PlanInterzone, PlanObstructions, PlanPipe, PlanStoreLoss, SpaceDaylight, SpaceMoisture } from './capabilities'
 import type { RoofPart, RoofRecipe } from './roof'
 import type { WallCurve } from './curves'
 import { type Profile, profile as libProfile, profilesFor as libProfilesFor } from '../library/library'
@@ -86,6 +87,16 @@ export type PlanSystem = {
   fan?: { by?: 'sfp' | 'pressure'; pressure_pa: number | null; total_efficiency: number | null; extract_pressure_pa?: number | null; extract_total_efficiency?: number | null; part_load: 'affinity' | 'energyplus_vav' | 'ashrae_90_1' | null; static_fraction: number | null } | null
   /** Brief 134: ventilation on demand following a CO₂ balance of the people (null or absent: the people's share). */
   demand_co2?: { setpoint_ppm: number | null; outdoor_ppm: number | null; l_s_per_person: number | null } | null
+  /** Brief 130: heating or cooling, a heat pump's or chiller's performance curve as typed (capabilities.ts). */
+  performance?: PlanCurve | null
+  /** Brief 132: hot water, the store's standing loss; heating or hot water, its pipework runs (capabilities.ts). */
+  store_loss?: PlanStoreLoss | null
+  pipework?: PlanPipe[]
+  /** Brief 135: cooling, the coil's leaving (supply) air temperature, °C: it dries the air while cooling. */
+  coil_supply_c?: number | null
+  /** Brief 137: lighting, dimming to daylight and occupancy sensing (EN 15193-1 F_O, stated). */
+  dimming?: PlanDimming | null
+  occupancy_fo?: number | null
 }
 /** Brief 114: a system's pumps as typed; each null is not stated. `default_from`: the source "Use defaults" filled them
  * from, cleared on any edit. `schedule`: a profile key, with runs 'schedule' only. */
@@ -367,6 +378,10 @@ export type SpaceType = {
   standby_factor?: number | null
   lighting: string | null
   equipment: string | null
+  /** Brief 135: the rooms' moisture: people's activity, other sources, humidity limits (demand; capabilities.ts). */
+  moisture?: SpaceMoisture | null
+  /** Brief 137: the rooms' daylight: reflectances, glass, working plane (with the drawing's window wall; capabilities.ts). */
+  daylight?: SpaceDaylight | null
 }
 
 /** Air leakage (q50, m³/h·m² at 50 Pa, every zone), thermal bridging (ISO 14683 default junctions × multiplier) and
@@ -435,12 +450,8 @@ export function profileOf(plan: Pick<Plan, 'own_profiles'>, key: string | null |
 /** A kind's profiles: the project's own, then the library's. */
 export const profilesOfKind = (plan: Pick<Plan, 'own_profiles'>, t: OwnProfile['schedule_type']) => [...(plan.own_profiles ?? []).filter((x) => x.schedule_type === t).map((x) => profileOf(plan, x.key)!), ...libProfilesFor(t)]
 
-/** Brief 136: the document's `obstructions`, as the plan holds them. */
-export type ObstructionsInput = {
-  self_shading: boolean
-  blocks: { id: string; label?: string; footprint: [number, number][]; bottom_m: number; top_m: number }[]
-  trees: { id: string; label?: string; footprint: [number, number][]; bottom_m: number; top_m: number; transmittance_summer: number; transmittance_winter: number; summer_months: number[] }[]
-}
+/** Brief 136: the document's `obstructions`, as the plan holds them (each may keep how it was placed; capabilities.ts). */
+export type ObstructionsInput = PlanObstructions
 
 export type Plan = {
   /** Separate outlines, each anticlockwise. Blocks never touch or overlap (touching ones are joined). */
@@ -469,9 +480,11 @@ export type Plan = {
   energy?: PlanEnergy
   /**
    * Brief 136: what shades the building (neighbouring blocks, trees, its own wings), in plan metres (x east, y north);
-   * carried to the document as `obstructions` unchanged (thermal/schema/model.ts Obstructions). No editor yet.
+   * carried to the document as `obstructions` (thermal/schema/model.ts Obstructions); edited on Site.
    */
   obstructions?: ObstructionsInput
+  /** Brief 138: doors, grilles, open links and transfers between rooms (Shape, Rooms), written as `interzone_air`. */
+  between_rooms?: PlanInterzone[]
   /** The project's own profiles (edited copies; see OwnProfile). */
   own_profiles?: OwnProfile[]
   /** Whole-building fabric inputs, typed (null: not stated). */

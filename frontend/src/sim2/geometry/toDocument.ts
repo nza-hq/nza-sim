@@ -23,6 +23,7 @@
  */
 import pc from 'polygon-clipping'
 import { energyToDocument } from './energy'
+import { type Bands, obstructionsToDocument, withCapabilities } from './capabilities'
 import { ModelDocument, SCHEMA_VERSION } from '../../thermal/schema/model'
 import { TODAY } from '../../thermal/schema/upgrade'
 import { ALWAYS, FINISH_KEY, finishesOf, floorsOf, type PlanFloor, WINDOW_STYLES, allWindows, edgesOf, facade4, type FabricElement, hotWaterOnSpaces, isWet, lightingBy, roomLuminaires, coolingKind, profileOf, isTemperature, tempRange, noDhw, type Plan, type PlanSystem, SERVICES, type Service, type SpaceType, ringArea, wallRuns, noBuildingInputs } from './plan'
@@ -48,6 +49,8 @@ export type Built = {
   /** Plain-words problems from the plan itself (a window set that no longer fits, a gap between zones). */
   notes: string[]
   totals: { zones: number; rooms: number; floor_m2: number; walls: number; wall_net_m2: number; glazing: number; glazing_m2: number; windows: number; doors: number; door_m2: number; partitions: number; systems: number }
+  /** Brief 137: each glazing surface's lowest sill and highest head, from the drawing (for a room's daylight). */
+  bands?: Bands
 }
 
 /**
@@ -77,7 +80,8 @@ export function freshAirOf(sp: SpaceType | undefined | null): Array<{ basis: 'pe
  */
 export function buildDocument(plan0: Plan, roofsIn?: readonly BlockRoof[]): Built {
   const floors = floorsOf(plan0)
-  return floors.length > 1 ? buildStacked(plan0, floors) : buildFloor(plan0, roofsIn)
+  // Briefs 130–138: curves, losses, moisture, daylight and openings between rooms, added once on the whole building.
+  return withCapabilities(plan0, floors.length > 1 ? buildStacked(plan0, floors) : buildFloor(plan0, roofsIn))
 }
 
 /**
@@ -194,6 +198,7 @@ function buildStacked(plan0: Plan, floors: PlanFloor[]): Built {
     doc,
     ok: res.success,
     issues: res.success ? [] : res.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+    bands: Object.assign({}, ...subs.map((s) => s.bands ?? {})),
     notes: [...new Set([...notes, ...subs.flatMap((s, k) => s.notes.map((n) => (/^(A window|\d+ window)|separate parts|m of side/.test(n) ? `${floors[k]!.name}: ${n}` : n)))])],
     totals: {
       zones: zones.filter((z) => z.use_type !== 'loft').length, rooms: rooms.length, floor_m2: r3(add('floor_m2')),
@@ -348,6 +353,7 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
     return out
   }
   const taken = new Set<number>()
+  const bands: Bands = {}
   for (const w of walls) {
     // Windows whose middle falls on this zone's stretch of the run (each window once: a middle exactly on a zone line
     // goes to the first zone that claims it).
@@ -381,8 +387,10 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
       }, 'wall'))
     }
     if (wins.length) {
+      const gid = uid(`${w.zone}_glazing_${w.run + 1}`)
+      bands[gid] = { sill_m: Math.min(...wins.map((x) => x.sill_m)), head_m: Math.max(...wins.map((x) => x.sill_m + x.height_m)) }
       add(w.zone, ext({
-        id: uid(`${w.zone}_glazing_${w.run + 1}`), kind: 'glazing', zone_a: w.zone, zone_b: 'outside', facade: facade4(w.azimuth_deg),
+        id: gid, kind: 'glazing', zone_a: w.zone, zone_b: 'outside', facade: facade4(w.azimuth_deg),
         area_m2: r3(glz), azimuth_deg: w.azimuth_deg, tilt_deg: 90,
         construction_ref: constructionOf(w.glazing), g_value: gOf(w.glazing),
         wwr: r3(glz / gross), window_count: wins.length, openings: openingsOf(w.glazing, wins),
@@ -960,7 +968,7 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
     weather_ref: { kind: 'legacy', id: 'unassigned' },
     library_refs: libraryRefs(),
     // Brief 136: what shades the building, as stated on the plan (absent: nothing).
-    ...(plan.obstructions ? { obstructions: plan.obstructions } : {}),
+    ...(plan.obstructions ? { obstructions: obstructionsToDocument(plan.obstructions, notes) } : {}),
   }
 
   const res = ModelDocument.safeParse(doc)
@@ -971,6 +979,7 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
     ok: res.success,
     issues,
     notes,
+    bands,
     totals: {
       zones: zones.length,
       rooms: plan.rooms.length,
