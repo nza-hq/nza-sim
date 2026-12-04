@@ -1022,6 +1022,15 @@ export function energyOf(doc: ModelDocument, results: ModelResults, weather: Wea
   if (!a.ok) return { ok: false, missing: a.missing.map((m) => explainSystems(m.path, m.message, doc)) }
   const s = a.systems
   if (keep) keep.systems = s
+  // Integration (Rule 9): the hourly end-use lines are checked against the end-use totals (accounts.ts); a miss is a fault.
+  let hourly: ReturnType<typeof hourlyEndUseLines>, accounts: AccountsSummary
+  try {
+    hourly = hourlyEndUseLines(s)
+    accounts = accountsSummary(runEnergyAccounts(doc.energy, s, weather.weather, runOptionsFor(doc).solar, doc.obstructions != null))
+  } catch (e) {
+    if (e instanceof ServedError) return { ok: false, missing: [{ path: 'systems', what: `The energy check failed (${e.message}). This is a fault in the tool; please report it.` }] }
+    throw e
+  }
   return {
     ok: true, eui_kwh_per_m2: readSystemsEui(s), total_kwh: readSystemsTotalKwh(s),
     by_fuel: FUELS.filter((f) => s.by_fuel[f] > 0).map((fuel) => ({ fuel, kwh: s.by_fuel[fuel] })),
@@ -1050,8 +1059,8 @@ export function energyOf(doc: ModelDocument, results: ModelResults, weather: Wea
       }
     }),
     fans: s.fans.map((f) => ({ ...f, kwh: readEntryKwh(s, 'fans', f.id, f.zone_id) })),
-    hourly: hourlyEndUseLines(s),
-    accounts: accountsSummary(runEnergyAccounts(doc.energy, s, weather.weather, runOptionsFor(doc).solar)),
+    hourly,
+    accounts,
     curves: s.curves.map((c) => ({
       id: c.id, label: doc.system_groups.find((g) => g.id === c.id)!.label || (c.kind === 'heat_pump' ? 'heat pump' : 'chiller'), kind: c.kind, method: c.method, assumes: c.assumes,
       seasonal: readSeasonalCop(s, c.id), stated_metric: c.stated_metric, hours_running: c.hours_running, hours_cycling: c.hours_cycling, hours_outside_table: c.hours_outside_table,

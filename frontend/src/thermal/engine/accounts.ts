@@ -11,7 +11,7 @@ import { runCarbon, runCost, type AccountMissing, type CarbonResults, type CostR
 import { runPeaks, type EndUseHourly, type PeakResults } from './peak'
 import { runPv, type PvResults } from './pv'
 import type { SolarOptions } from './solar'
-import { groupDrawsByEndUse, type SystemsResults } from './systems'
+import { groupDrawsByEndUse, ServedError, type SystemsResults } from './systems'
 import type { Weather } from './types'
 
 /**
@@ -28,6 +28,16 @@ export function hourlyEndUseLines(s: SystemsResults): EndUseHourly[] {
   // Brief 132 (#91, carried here at integration): each store and pipe run's fuel, in its system's fuel, as its own line.
   for (const l of s.losses) { const w = at(l.end_use, l.fuel); for (let h = 0; h < H; h++) w[h] += l.fuel_w[h] }
   const order = s.end_uses.map((l) => `${l.end_use}|${l.fuel}`)
+  // Integration (Rule 9, integrand against display): every end-use line with energy has its hourly line here, summing to
+  // it, so carbon, cost and the peaks see every term. A line the regrouping misses is a fault in the tool, never dropped.
+  for (const l of s.end_uses) {
+    if (!(l.kwh > 0)) continue
+    const w = m.get(`${l.end_use}|${l.fuel}`)
+    let k = 0
+    if (w) for (let h = 0; h < H; h++) k += w.w[h]
+    k /= 1000
+    if (Math.abs(k - l.kwh) > 1e-6 * Math.max(1, l.kwh)) throw new ServedError(`the hourly ${l.end_use} (${l.fuel}) lines sum to ${k} kWh, but its end-use line is ${l.kwh} kWh`)
+  }
   return [...m.entries()].filter(([k, l]) => order.includes(k) && l.w.some((v) => v > 0)).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([, l]) => l)
 }
 
@@ -51,7 +61,8 @@ export interface EnergyAccounts {
   cost: Part<CostResults>
 }
 
-export function runEnergyAccounts(energy: EnergyInputs | undefined, s: SystemsResults, weather: Weather, solar: SolarOptions): EnergyAccounts {
+/** `obstructed`: the document states obstructions (Brief 136); the arrays have no place on the site, so they are not shaded (said). */
+export function runEnergyAccounts(energy: EnergyInputs | undefined, s: SystemsResults, weather: Weather, solar: SolarOptions, obstructed = false): EnergyAccounts {
   const hours = weather.hours
   const H = hours.count
   const lines = hourlyEndUseLines(s)
@@ -61,6 +72,8 @@ export function runEnergyAccounts(energy: EnergyInputs | undefined, s: SystemsRe
     const r = runPv(energy.pv.arrays, weather, solar)
     if (!r.ok) pv = r
     else {
+      // Integration (Briefs 131 × 136): an array has no position on the site, so the stated obstructions cannot shade it.
+      if (obstructed) r.pv.not_modelled = [...r.pv.not_modelled, 'the stated obstructions (Brief 136) on the arrays: an array has no position on the site, so its sun is not shaded by them']
       const self_w = new Float64Array(H), export_w = new Float64Array(H)
       for (let h = 0; h < H; h++) { const a = r.pv.ac_w[h], e = s.electricity_w[h]; self_w[h] = Math.min(a, e); export_w[h] = a - self_w[h] }
       const kwh = (w: Float64Array) => w.reduce((x, v) => x + v, 0) / 1000

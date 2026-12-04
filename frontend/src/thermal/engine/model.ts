@@ -937,6 +937,8 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
         if (e instanceof MoistureError || e instanceof ScheduleError) throw new ModelError(e.message.slice(e.path.length + 2), e.path)
         throw e
       }
+      // Integration (Briefs 135 × 138): air from other rooms carries heat in the run but no moisture in this balance; said.
+      if (moisture && izAir?.openings.some((o) => o.zone_a === zi || o.zone_b === zi)) moisture.assumes.push('air from other rooms through doors, grilles or transfers (interzone_air) carries their heat in the run, but no moisture in this balance (not modelled)')
     }
     const r: ZoneResults = {
       engine: network ? 'thermal-2' : 'thermal-1', zone_id: zone.id, constants: K,

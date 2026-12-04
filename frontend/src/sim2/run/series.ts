@@ -10,7 +10,8 @@
  * from here.
  */
 import { readBuildingHourlyW, type ModelResults } from '../../thermal/engine/results'
-import { groupDrawsByEndUse, type SystemsResults } from '../../thermal/engine/systems'
+import type { SystemsResults } from '../../thermal/engine/systems'
+import { hourlyEndUseLines } from '../../thermal/engine/accounts'
 import type { ZoneSetpointHours } from '../../thermal/engine/model'
 import type { ModelDocument } from '../../thermal/schema/model'
 import type { Weather } from '../../thermal/engine/types'
@@ -74,11 +75,8 @@ export function seriesCatalogue(doc: ModelDocument, results: ModelResults, weath
   add({ id: 'building.heating', scope: 'building', owner: null, owner_name: null, label: 'Heating demand (all rooms)', unit: 'kW', agg: 'energy', from: 'Every room\'s heating, summed (readBuildingHourlyW)' }, kw(readBuildingHourlyW(results, 'heating')))
   add({ id: 'building.cooling', scope: 'building', owner: null, owner_name: null, label: 'Cooling demand (all rooms)', unit: 'kW', agg: 'energy', from: 'Every room\'s cooling, summed (readBuildingHourlyW)' }, kw(readBuildingHourlyW(results, 'cooling')))
   if (systems) {
-    const lines = new Map<string, { end_use: string; fuel: string; w: Float64Array }>()
-    const at = (end_use: string, fuel: string) => { const k = `${end_use}|${fuel}`; let l = lines.get(k); if (!l) { l = { end_use, fuel, w: new Float64Array(H) }; lines.set(k, l) } return l.w }
-    for (const g of systems.groups) for (const d of groupDrawsByEndUse(g)) { const a = at(d.end_use, g.fuel); for (let h = 0; h < H; h++) a[h] += d.w[h]! }
-    for (const u of systems.ungrouped) { const a = at(u.end_use, 'electricity'); for (let h = 0; h < H; h++) a[h] += u.w[h]! }
-    for (const l of systems.losses ?? []) { const a = at(l.end_use, l.fuel); for (let h = 0; h < H; h++) a[h] += l.fuel_w[h]! }
+    // Integration (Rule 11): the one regrouping of the systems engine's draws by end use (accounts.ts), as carbon and cost read it.
+    const lines = new Map(hourlyEndUseLines(systems).map((l) => [`${l.end_use}|${l.fuel}`, l]))
     const fuels = new Map<string, Float64Array>()
     for (const l of lines.values()) { let f = fuels.get(l.fuel); if (!f) { f = new Float64Array(H); fuels.set(l.fuel, f) } for (let h = 0; h < H; h++) f[h] += l.w[h]! }
     for (const [fuel, a] of fuels) if (a.some((v) => v > 0))
