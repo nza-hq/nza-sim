@@ -472,7 +472,7 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
     const c = curveOf.get(g.i)
     if (!c) continue
     const sv = servedW.get(g.i) ?? new Float64Array(H)
-    const run = curveFuel(c, sv)
+    const run = curveFuel(c, sv, results.plants?.find((p) => p.id === g.id)?.flow_c_h ?? null)
     const r = groupOut(g)
     for (let h = 0; h < H; h++) r.fuel_w[h] += run.fuel_w[h]
     let on = 0, outside = 0, cmin = Infinity, cmax = -Infinity, kmin = Infinity, kmax = -Infinity

@@ -128,6 +128,13 @@ describe('Brief 130 (a): hourly spot checks by hand', () => {
     // At the minimum modulation and above, the curve's COP.
     expect(curveFuel(c, [2400]).cop_h[0]).toBeCloseTo(4.4, 9)
   })
+  it('a short heat pump whose water falls (Brief 120 P2b): its COP is read at the lower flow, its output at the stated one', () => {
+    const c = resolved({ ...HP(), design_flow_c: 55 }, [7])
+    // A7: W55 COP 2.9, W35 4.4; at 45 °C the mean, 3.65. Output stays at W55's 7.2 kW: 7.2 kW given is PLR 1.
+    expect(curveFuel(c, [7200], [45]).cop_h[0]).toBeCloseTo(3.65, 9)
+    expect(curveFuel(c, [7200], [60]).cop_h[0]).toBeCloseTo(2.9, 9)  // never above the curve's own flow
+    expect(curveFuel(c, [7200]).cop_h[0]).toBeCloseTo(2.9, 9)
+  })
   it('outside the table: A−15/W35 is held at A−7 (COP 2.6, 6 kW) and counted', () => {
     const c = resolved(HP(), [-15])
     expect(c.cop[0]).toBeCloseTo(2.6, 9)

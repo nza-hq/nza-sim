@@ -31,7 +31,7 @@
 
 **Results.** `SystemsResults.curves[]`, one per curve group: hourly COP/EER, the seasonal figure the curve produced (heat ÷ electricity over the year), the stated `efficiency_metric` beside it (not used, so it is also listed in `not_modelled`), the hours cycling below minimum modulation, the hours outside the table, the capacity range, and the method label. Hours capacity-limited are the plant's own `hours_short` (one exposure, Rule 11). Shown on the Systems results panel with the label.
 
-**Not in scope.** Part-load COP improvement of inverter units within their modulation range (needs part-load test data); defrost as a separate model; a chiller's condenser-water side; lowered flow temperature when a plant is short (the curve is read at the stated flow); the hot water a heat pump heats first is still converted at the hot water system's own efficiency; a `water` source (the WSHP library curve is used with `ambient_ground` and a stated `source_c`).
+**Not in scope.** Part-load COP improvement of inverter units within their modulation range (needs part-load test data); defrost as a separate model; a chiller's condenser-water side; the hot water a heat pump heats first is still converted at the hot water system's own efficiency; a `water` source (the WSHP library curve is used with `ambient_ground` and a stated `source_c`).
 
 ## Referee (fixed before any result was looked at)
 
@@ -49,3 +49,7 @@ Recorded honestly in `docs/audit/130/referee.md` whatever the result.
 ## Backwards compatibility
 
 No document field changes meaning. A document with no `performance` gives exactly today's numbers (regression test on the cooled room and on a capacity case, compared field by field with the run before this brief's code).
+
+## Found by the referee (after the gates were fixed)
+
+The first EnergyPlus comparison read the COP at the stated flow every hour (this brief had listed a lowered flow when short as out of scope). EnergyPlus reads its EIR at the water's actual outlet temperature (Engineering Reference eq 16.498), which in the short case fell to a median 42.4 °C in the short steps; the isolated electricity was +3.33 % (gate 1 %). Engine 2 already lowers a short wet plant's flow (Brief 120 P2b), so the curve's COP is now read at that flow (`PlantResults.flow_c_h`); the output stays at the stated flow, as EnergyPlus's. The first run is kept in `docs/audit/130/02_referee_run1_design_flow.json`; results and the misses that remain are in `docs/audit/130/referee.md`.

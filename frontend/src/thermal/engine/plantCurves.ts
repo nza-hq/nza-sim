@@ -61,6 +61,8 @@ export interface ResolvedCurve {
   cap_const_w: number | null
   /** 1 in an hour whose source or flow temperature was outside the table (held at its edge), or ΔT below 15 K (library). */
   outside: Uint8Array
+  /** The full-output COP in hour h at flow temperature `flow_c` (a heat pump's water falling when it is short). */
+  cop_at: (h: number, flow_c: number) => number
   /** Each hour's flow temperature, °C (heat pumps), or null (chillers). */
   flow_c: Float64Array | null
   source_c: Float64Array
@@ -162,7 +164,7 @@ export function resolveCurve(doc: ModelDocument, gi: number, hours: Weather['hou
     }
     method = `chiller EER and output from ${pts.length} rated point${pts.length > 1 ? 's' : ''} by outdoor dry bulb (linear, held at the table's ends)`
     assumes.push('the condenser side is not modelled beyond the outdoor dry bulb')
-    return { ok: true, curve: { id: g.id, kind: 'chiller', method, assumes, cop, cap_w, cap_const_w, outside, flow_c, source_c, min_modulation_ratio: pf.min_modulation_ratio, cd, cd_from: cdFrom, delivers_to: pf.delivers_to } }
+    return { ok: true, curve: { id: g.id, kind: 'chiller', method, assumes, cop, cop_at: (h) => cop[h], cap_w, cap_const_w, outside, flow_c, source_c, min_modulation_ratio: pf.min_modulation_ratio, cd, cd_from: cdFrom, delivers_to: pf.delivers_to } }
   }
 
   // ── Heat pump ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -229,7 +231,9 @@ export function resolveCurve(doc: ModelDocument, gi: number, hours: Weather['hou
     assumes.push('the paper\'s 0.85 field correction is not applied: cycling and pumps are counted separately (BS EN 14825 Cd; Brief 114)')
     assumes.push('defrost: in the manufacturer data the curve is fitted to (BS EN 14511 integrated values); nothing added')
   }
-  return { ok: true, curve: { id: g.id, kind: 'heat_pump', method, assumes, cop, cap_w, cap_const_w, outside, flow_c, source_c, min_modulation_ratio: pf.min_modulation_ratio, cd, cd_from: cdFrom, delivers_to: pf.delivers_to } }
+  assumes.push('output read at the stated flow temperature; when the heat pump is short and its water falls (Brief 120 P2b), its COP is read at the lower flow, as EnergyPlus\'s EIR heat pump does (Engineering Reference eq 16.498)')
+  const cop_at = (h: number, f: number) => (pf.points != null ? bilinear(xs, ys, copG, source_c[h], f).v : ruhnauCop(pf.library!, f, source_c[h]).v)
+  return { ok: true, curve: { id: g.id, kind: 'heat_pump', method, assumes, cop, cop_at, cap_w, cap_const_w, outside, flow_c, source_c, min_modulation_ratio: pf.min_modulation_ratio, cd, cd_from: cdFrom, delivers_to: pf.delivers_to } }
 }
 
 /** The curve's output in hour h, W. */
@@ -246,8 +250,12 @@ export interface CurveRun {
   hours_above_capacity: number
 }
 
-/** Electricity for the heat (cooling) `served_w` each hour, at the curve's COP and BS EN 14825 part load. */
-export function curveFuel(c: ResolvedCurve, served_w: ArrayLike<number>): CurveRun {
+/**
+ * Electricity for the heat (cooling) `served_w` each hour, at the curve's COP and BS EN 14825 part load. `flow_h`: the
+ * run's flow temperature each hour (a short heat pump feeding wet emitters); where it is below the curve's, the COP is
+ * read there. Null: the curve's flow every hour.
+ */
+export function curveFuel(c: ResolvedCurve, served_w: ArrayLike<number>, flow_h: ArrayLike<number> | null = null): CurveRun {
   const H = served_w.length
   const fuel_w = new Float64Array(H), cop_h = new Float64Array(H).fill(NaN)
   let cyc = 0, above = 0
@@ -258,7 +266,8 @@ export function curveFuel(c: ResolvedCurve, served_w: ArrayLike<number>): CurveR
     let plr = q / cap
     if (plr > 1 + 1e-9) { above++; plr = 1 }
     if (plr < c.min_modulation_ratio) cyc++
-    const k = c.cop[h] * partLoadFactor(plr, c.min_modulation_ratio, c.cd, c.delivers_to)
+    const full = flow_h && c.flow_c && flow_h[h] < c.flow_c[h] - 1e-9 ? c.cop_at(h, flow_h[h]) : c.cop[h]
+    const k = full * partLoadFactor(plr, c.min_modulation_ratio, c.cd, c.delivers_to)
     cop_h[h] = k
     fuel_w[h] = q / k
   }

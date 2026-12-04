@@ -175,6 +175,11 @@ export interface PlantResults {
   /** Brief 120 P2b: the lowest flow temperature it fell to, °C (its design flow if never short); null when it does not feed wet emitters in every zone (shared in proportion to ask). */
   min_flow_c: number | null
   /**
+   * Brief 130: each hour's flow temperature, °C (the lowest step's when short), for a plant with a performance curve that
+   * feeds wet emitters in every zone (its curve's COP is read there when the flow falls); null otherwise.
+   */
+  flow_c_h?: Float64Array | null
+  /**
    * Review F1: what it gave each zone it serves, W each hour (Σ = what it delivered). With a short plant beside others,
    * the zone's systems no longer give in fixed shares (the others top up); Systems reads each system's energy from here.
    */

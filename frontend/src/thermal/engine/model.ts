@@ -890,6 +890,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       id: p.id, service: p.service, cap_w: p.cap_w, peak_ask_w: peak, hours_short: hrs, ask_kwh: ask / 1000, delivered_kwh: del / 1000,
       asked_not_given_step_sum_kwh: byMonth.reduce((a, b) => a + b, 0), reserved_kwh: res / 1000, peak_reserved_w: resPeak, asked_not_given_step_sum_kwh_by_month: byMonth,
       min_flow_c: r.flow_c ? minFlow : null,
+      flow_c_h: r.flow_c && curveCap.has(plantGroups[k].i) ? r.flow_c : null,
       zones: p.zones.map(({ zone, share }, j) => ({ zone_id: doc.zones[zone].id, share, given_w: r.zone_w[j] })),
     }
   })
