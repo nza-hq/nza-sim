@@ -493,7 +493,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
   let gains: (ZoneGains | null)[] = doc.zones.map(() => null)
   if (options.internal_gains === 'profiles') {
     if (options.other_gains) throw new ModelError('give internal gains from the document or reference-case other gains, not both', 'options.other_gains')
-    try { gains = zoneGains(doc, weather.hours) } catch (e) {
+    try { gains = zoneGains(doc, weather.hours, weather.header) } catch (e) {
       if (e instanceof GainsError) throw new ModelError(e.message.slice(e.path.length + 2), e.path)
       throw e
     }

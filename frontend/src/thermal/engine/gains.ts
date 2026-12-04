@@ -26,6 +26,7 @@
 import type { ModelDocument, Profile } from '../schema/model'
 import type { Weather } from './types'
 import { lightingWm2, zoneEfficacy } from './lighting'
+import { controlLabel, daylightMultiplier, DaylightError, hourlyDaylight, roomDaylight, zoneLightingControl, type ZoneLightingControl } from './daylight'
 
 export class GainsError extends Error {
   constructor(message: string, readonly path: string) { super(`${path}: ${message}`); this.name = 'GainsError' }
@@ -44,6 +45,12 @@ export interface ZoneGain {
    * occupancy. Heat and electricity are two quantities from one loop; neither is recomputed elsewhere.
    */
   electric_w: Float64Array | null
+  /**
+   * Brief 137: a lighting profile whose lighting system dims to daylight or senses occupancy. `electric_w` (and so `w`)
+   * is already multiplied by `daylight_multiplier` × `fo` each hour; `undimmed_electric_w` is what it drew without them,
+   * kept only for the saving line (daylight.ts `lightingControlKwh`). Absent: no lighting controls.
+   */
+  controls?: { label: string; daylight_multiplier: Float64Array | null; daylight_lux: Float64Array[] | null; fo: number | null; setpoint_lux: number | null; undimmed_electric_w: Float64Array }
 }
 
 /** A zone's gains: each profile's, their total, and the hourly convective share of the total (0 when there is none). */
@@ -107,10 +114,14 @@ const LIGHT_REL = new Set(['always_on', 'independent', 'proportional', 'proporti
 const EQUIP_REL = new Set(['independent', 'proportional'])
 
 /**
+ * Brief 137: `header`, the weather file's location, is needed only when a lighting system dims to daylight (the sun's
+ * position). Left out with such a system: refused by name. Null: the caller reads occupancy only (ventilation's
+ * presence), and lighting controls are not applied (their gains carry no `controls`).
+ *
  * Each zone's gains over the weather year, or null for a zone that refers to no gain profile. `share[z]` is computed
  * here: the zone's share of a building-total profile, by floor area among the zones that refer to it.
  */
-export function zoneGains(doc: ModelDocument, hours: Weather['hours']): (ZoneGains | null)[] {
+export function zoneGains(doc: ModelDocument, hours: Weather['hours'], header?: Weather['header'] | null): (ZoneGains | null)[] {
   const H = hours.count
   const c = calendar(hours)
   const byId = new Map<string, { p: Profile; i: number }>(doc.profiles.map((p, i) => [p.id, { p, i }]))
@@ -190,6 +201,21 @@ export function zoneGains(doc: ModelDocument, hours: Weather['hours']): (ZoneGai
       occupancy = { people: people * occRate, presence }
     }
 
+    // ── Brief 137: the lighting system's controls on this zone (daylight dimming, occupancy sensing) ──────────────
+    let lc: ZoneLightingControl = { daylight: null, fo: null, group_ids: [] }
+    let dlLux: Float64Array[] | null = null
+    let room: ReturnType<typeof roomDaylight> | null = null
+    if (refs.lighting.length && header !== null) {
+      try {
+        lc = zoneLightingControl(doc, zi)
+        if (lc.daylight) {
+          room = roomDaylight(doc, zi)
+          if (header === undefined) throw new DaylightError('daylight dimming needs the weather file\'s location (the run did not pass it)', 'weather')
+          dlLux = hourlyDaylight(room, hours, header).points
+        }
+      } catch (e) { if (e instanceof DaylightError) throw new GainsError(e.message.slice(e.path.length + 2), e.path); throw e }
+    }
+
     // ── Lighting, auxiliary, equipment ─────────────────────────────────────────────────────────────────────────
     const gainProfile = (id: string, kind: Exclude<GainKind, 'occupancy'>, j: number) => {
       const { p, i } = get(id, kind, `${zp}.profile_refs.${kind}[${j}]`)
@@ -227,6 +253,21 @@ export function zoneGains(doc: ModelDocument, hours: Weather['hours']): (ZoneGai
       } else {
         act = watts(need(g.magnitude, `${pp}.magnitude`, kind === 'lighting' ? 'required: the lux needed (with the lighting system\'s efficacy), or a W/m² stated directly' : 'required'), g.id, `${pp}.magnitude`) * areaShare
       }
+      // Brief 137: the controls on a lighting profile, one multiplier for its electricity and its heat (Rule 11).
+      let mult: Float64Array | null = null, sp: number | null = null
+      const controlled = kind === 'lighting' && (lc.daylight != null || lc.fo != null)
+      if (controlled && lc.fo != null && rel === 'proportional') throw new GainsError(`follows the people already ('proportional'), so occupancy sensing (F_O) would count the same absence twice`, `${pp}.relationship_to_occupancy`)
+      if (controlled && lc.daylight) {
+        if (rel === 'proportional_with_spill' && daylight < 1) throw new GainsError(`already cuts lighting by a fixed ${daylight} between 09:00 and 17:00 for daylight; with daylight dimming on the lighting system, set it to 1`, `${pp}.daylight_factor`)
+        if (lc.daylight.setpoint === 'space_lux') {
+          if (g.lux == null) throw new GainsError(`the daylight control dims to the space's lux, and "${g.id}" states none`, `${lc.daylight.path}.setpoint`)
+          sp = g.lux
+        } else sp = lc.daylight.setpoint.lux
+        if (!(sp > 0)) throw new GainsError('the setpoint must be above 0 lux', `${lc.daylight.path}.setpoint`)
+        mult = daylightMultiplier(room!, dlLux!, lc.daylight, sp)
+      }
+      const fo = controlled ? lc.fo : null
+      const undimmed = controlled ? new Float64Array(H) : null
       const w = new Float64Array(H)
       const e = new Float64Array(H)
       for (let h = 0; h < H; h++) {
@@ -244,9 +285,12 @@ export function zoneGains(doc: ModelDocument, hours: Weather['hours']): (ZoneGai
           if (hr >= 9 && hr <= 16 && daylight < 1) f *= daylight
         }
         e[h] = base + act * f
+        if (undimmed) { undimmed[h] = e[h]; e[h] *= (mult ? mult[h] : 1) * (fo ?? 1) }
         w[h] = e[h] * gainFraction
       }
-      out.push({ kind, profile_id: g.id, w, radiant_fraction: rf, electric_w: e })
+      const gain: ZoneGain = { kind, profile_id: g.id, w, radiant_fraction: rf, electric_w: e }
+      if (undimmed) gain.controls = { label: controlLabel(lc.daylight?.kind ?? null, sp, fo), daylight_multiplier: mult, daylight_lux: dlLux, fo, setpoint_lux: sp, undimmed_electric_w: undimmed }
+      out.push(gain)
     }
     refs.lighting.forEach((id, j) => gainProfile(id, 'lighting', j))
     refs.equipment.forEach((id, j) => gainProfile(id, 'equipment', j))

@@ -307,7 +307,7 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
   let slot = 0
   const place = (zFloor: number): Vec => { slot++; return [slot * 400, slot * 400, zFloor] }
   const zones: EnergyPlusInput['zones'] = []
-  const gainsAll = zoneGains(doc, weather.hours)
+  const gainsAll = zoneGains(doc, weather.hours, weather.header)
   const ventAll = zoneVentilation(doc, weather.hours)
   const spAll = zoneSetpointHours(doc, weather.hours)
   const emAll = zoneEmitters(doc)
@@ -659,5 +659,9 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
   vars.forEach((v, i) => put('Output:Variable', `Output:Variable ${i + 1}`, { key_value: '*', variable_name: v, reporting_frequency: 'Hourly' }))
 
   if (shaded.length) notes.unshift(`Overhangs and fins are not carried (EnergyPlus needs each window's real size and position, which the model does not hold yet), so ${shaded.length === 1 ? 'one window has' : `${shaded.length} windows have`} more sun in EnergyPlus than in NZA Sim: ${shaded.join(', ')}.`)
+  // Brief 137: lighting controls are carried as NZA Sim's hourly lighting (the gains above), not as EnergyPlus's own
+  // Daylighting:Controls: the model does not hold each window's real position for EnergyPlus's reference points.
+  const controlled = [...new Set(gainsAll.flatMap((g) => g?.gains.filter((x) => x.controls).map((x) => x.controls!.label) ?? []))]
+  if (controlled.length) notes.push(`Lighting controls are carried as NZA Sim's hourly lighting (${controlled.join('; ')}), not worked out by EnergyPlus's Daylighting:Controls, because the model does not hold each window's real position.`)
   return { epjson: ep, schedules_csv: cols.csv(), zones, notes }
 }

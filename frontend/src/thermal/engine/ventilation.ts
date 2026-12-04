@@ -182,7 +182,7 @@ function designOccupants(doc: ModelDocument, zi: number, path: string): number {
  */
 function zonePresence(doc: ModelDocument, hours: Weather['hours']): (Float64Array | null)[] {
   try {
-    return zoneGains(doc, hours).map((g) => g?.occupancy?.presence ?? null)
+    return zoneGains(doc, hours, null).map((g) => g?.occupancy?.presence ?? null)  // presence only (Brief 137)
   } catch (e) {
     if (e instanceof GainsError) throw new VentilationError(e.message.slice(e.path.length + 2), e.path)
     throw e

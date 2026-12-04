@@ -30,6 +30,7 @@ import { readBuildingCoolingKwh, readBuildingHeatingKwh, type ModelResults } fro
 import type { Weather } from './types'
 import { VentilationError, zoneVentilation } from './ventilation'
 import { hotWaterUse, waterHeater, zoneHotWater } from './hotWater'
+import { lightingControlKwh } from './daylight'
 import { isDark, runPumps, scheduleFractions, ScheduleError } from './pumps'
 
 export const FUELS = ['electricity', 'gas', 'oil', 'biomass', 'district_heating', 'district_cooling'] as const
@@ -93,7 +94,14 @@ export interface SystemsResults {
   pumps: PumpResult[]
   /** Brief 114: the building's other loads (lifts, external lighting); their energy is 'auxiliary' lines by load id. */
   other_loads: OtherLoadResult[]
+  /**
+   * Brief 137: each lit zone's lighting profile whose lighting system dims to daylight or senses occupancy, with its
+   * method label and kWh without the controls, taken off by each, and left (the left is inside the 'lighting' line).
+   */
+  lighting_controls: LightingControlResult[]
 }
+
+export interface LightingControlResult { zone_id: string; profile_id: string; label: string; undimmed_kwh: number; daylight_saving_kwh: number; occupancy_saving_kwh: number; kwh: number }
 
 export interface PumpResult {
   id: string
@@ -185,7 +193,7 @@ const sum = (a: Float64Array) => { let s = 0; for (let i = 0; i < a.length; i++)
  * states design conditions (designHeatLoss.ts `systemRoomsDesignW`); the pumps of a system with no capacity are sized
  * on it. Null or absent: not available.
  */
-export function runSystems(doc: ModelDocument, results: ModelResults, hours: Weather['hours'], designW: ReadonlyMap<string, number> | null = null): SystemsAnswer {
+export function runSystems(doc: ModelDocument, results: ModelResults, hours: Weather['hours'], designW: ReadonlyMap<string, number> | null = null, header?: Weather['header']): SystemsAnswer {
   const H = hours.count
   const missing: SystemsMissing[] = []
   const miss = (path: string, message: string) => { if (!missing.some((m) => m.path === path)) missing.push({ path, message }) }
@@ -247,7 +255,7 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
   // ── Gains and ventilation, from the same functions as the demand run ─────────────────────────────────────────
   let gains: ReturnType<typeof zoneGains> = []
   let vent: ReturnType<typeof zoneVentilation> = []
-  try { gains = zoneGains(doc, hours) } catch (e) { if (e instanceof GainsError) miss(e.path, e.message.slice(e.path.length + 2)); else throw e }
+  try { gains = zoneGains(doc, hours, header) } catch (e) { if (e instanceof GainsError) miss(e.path, e.message.slice(e.path.length + 2)); else throw e }
   try { vent = zoneVentilation(doc, hours) } catch (e) { if (e instanceof VentilationError) miss(e.path, e.message.slice(e.path.length + 2)); else throw e }
 
   // ── Heating and cooling: which zones have demand, and are they served ───────────────────────────────────────
@@ -530,6 +538,18 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
   })
   if (pumpMissing.length) return { ok: false, missing: pumpMissing }
 
+  // Brief 137: the lighting controls' lines, read from the gains (daylight.ts lightingControlKwh, the one read).
+  const lighting_controls: LightingControlResult[] = []
+  doc.zones.forEach((zone, zi) => {
+    for (const g of gains[zi]?.gains ?? []) if (g.controls) lighting_controls.push({ zone_id: zone.id, profile_id: g.profile_id, label: g.controls.label, ...lightingControlKwh(g.controls.undimmed_electric_w, g.controls.daylight_multiplier, g.controls.fo) })
+    if (zone.daylight && !(gains[zi]?.gains ?? []).some((g) => g.controls?.daylight_multiplier)) not_modelled.push({ path: `zones[${zi}].daylight`, what: 'daylight geometry (no lighting system dims to daylight here)' })
+    else if (zone.daylight) {
+      const listed = new Set(zone.daylight.window_surface_ids)
+      const other = doc.surfaces.filter((s) => s.kind === 'glazing' && s.zone_a === zone.id && s.zone_b === 'outside' && s.area_m2 > 0 && !listed.has(s.id))
+      if (other.length) not_modelled.push({ path: `zones[${zi}].daylight.window_surface_ids`, what: `daylight through ${other.map((s) => s.id).join(', ')} (not on the room's window wall, so not counted: the dimming is conservative)` })
+    }
+  })
+
   // Lighting, small power, auxiliary: the gains' electricity, split by share × control factor.
   const THIN: [GainKind, EndUse][] = [['lighting', 'lighting'], ['equipment', 'small_power'], ['auxiliary', 'auxiliary']]
   doc.zones.forEach((zone, zi) => {
@@ -579,7 +599,7 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
   return {
     ok: true,
     systems: {
-      groups: groupsOut, ungrouped, end_uses, by_fuel, electricity_w, dhw: dhwInfo, water_heaters, zone_demand, floor_m2, not_modelled, pumps, other_loads,
+      groups: groupsOut, ungrouped, end_uses, by_fuel, electricity_w, dhw: dhwInfo, water_heaters, zone_demand, floor_m2, not_modelled, pumps, other_loads, lighting_controls,
     },
   }
 }

@@ -56,6 +56,7 @@ export async function parseEpw(bytes: Uint8Array): Promise<Weather> {
     present_weather_observation: f64() as Float64Array | null, present_weather_codes: new Array<string>(n) as string[] | null,
     liquid_precipitation_mm: f64() as Float64Array | null,
     horizontal_infrared: f64(),
+    global_horizontal_illuminance: f64(), direct_normal_illuminance: f64(), diffuse_horizontal_illuminance: f64(),
   }
   for (let i = 0; i < n; i++) {
     const line = i + 9
@@ -74,6 +75,10 @@ export async function parseEpw(bytes: Uint8Array): Promise<Weather> {
     // Brief 126: horizontal infrared radiation from the sky (field 13), EnergyPlus's sky temperature. 9999 or more,
     // or blank, is missing: NaN, and that hour's sky comes from Clark and Allen as EnergyPlus does (outsideConvection.ts).
     { const ir = p[12] != null && p[12].trim() !== '' ? Number(p[12]) : NaN; h.horizontal_infrared[i] = Number.isFinite(ir) && ir < 9999 ? ir : NaN }
+    // Brief 137: illuminance, lux (fields 16 to 18), for daylight dimming. 999999 or blank is missing: NaN, refused by
+    // daylight.ts only if a daylit room needs it.
+    { const il = (k: number) => { const v = p[k] != null && p[k].trim() !== '' ? Number(p[k]) : NaN; return Number.isFinite(v) && v < 999900 ? v : NaN }
+      h.global_horizontal_illuminance[i] = il(16); h.direct_normal_illuminance[i] = il(17); h.diffuse_horizontal_illuminance[i] = il(18) }
     h.global_horizontal[i] = num(p[13], line, 'global horizontal')
     h.direct_normal[i] = num(p[14], line, 'direct normal')
     h.diffuse_horizontal[i] = num(p[15], line, 'diffuse horizontal')

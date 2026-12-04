@@ -579,6 +579,22 @@ export function ResultsBody({ run, focusZone }: { run: Run; focusZone?: string |
                   {s.energy.end_uses.map((l) => <tr key={`${l.end_use}|${l.fuel}`}><td>{END_USE_WORDS[l.end_use] ?? l.end_use}</td><td>{FUEL_WORDS[l.fuel] ?? l.fuel}</td><td>{mwh(l.kwh)}</td></tr>)}
                 </tbody>
               </table>
+              {/* Brief 137 (Rule 9): lighting controls, each with its method, and what they took off the lighting line. */}
+              {s.energy.lighting_controls.length > 0 && (
+                <table className="rp-table">
+                  <thead><tr><th>Lighting controls</th><th>Without MWh</th><th>Saved MWh</th><th>Lighting MWh</th></tr></thead>
+                  <tbody>
+                    {s.energy.lighting_controls.map((l) => (
+                      <tr key={`${l.zone_id}|${l.profile_id}`}>
+                        <td>{l.zone_name}<span className="rp-eff"> · {l.label}</span></td>
+                        <td>{mwh(l.undimmed_kwh)}</td>
+                        <td>{l.daylight_saving_kwh > 0 ? <>−{mwh(l.daylight_saving_kwh)} daylight</> : null}{l.occupancy_saving_kwh > 0 ? <> −{mwh(l.occupancy_saving_kwh)} occupancy</> : null}</td>
+                        <td>{mwh(l.kwh)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
               {s.energy.no_hot_water && <p className="rp-none">No hot water system stated: hot water is not included.</p>}
               {s.energy.not_modelled.length > 0 && <p className="rp-none">Stated but not used yet: {s.energy.not_modelled.join('; ')}.</p>}
               {s.energy.systems.length > 0 && (
