@@ -165,7 +165,8 @@ export interface CurveResult {
 /** Brief 130: a curve's seasonal COP (EER): its group's heat ÷ its electricity over the year; null with no output. */
 export const readSeasonalCop = (s: SystemsResults, id: string) => {
   const g = s.groups.find((x) => x.id === id)
-  return g && g.fuel_kwh > 0 ? g.served_kwh / g.fuel_kwh : null
+  // Integration (Briefs 130 × 135): its fuel includes the latent heat it gave (#99's latent_kwh), so that heat counts too.
+  return g && g.fuel_kwh > 0 ? (g.served_kwh + (g.latent_kwh ?? 0)) / g.fuel_kwh : null
 }
 
 /** Brief 132: one store or pipe run's loss as its system makes it (heat from results.distribution, Rule 11). */
@@ -486,6 +487,7 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
     const g = groups.find((x) => x.id === e.group_id)
     if (!g) continue  // the run takes only enabled systems' losses
     const sg = doc.system_groups[g.i]
+    if (curveOf.has(g.i)) continue  // Integration (Briefs 130 × 132): made at its curve's hourly COP, below
     if (sg.efficiency_metric == null) miss(`system_groups[${g.i}].efficiency_metric`, `required: the system's efficiency, to make its ${e.kind === 'store' ? 'store\'s standing loss' : 'pipework loss'}`)
     else if (!(sg.efficiency_metric > 0)) miss(`system_groups[${g.i}].efficiency_metric`, 'must be above 0')
   }
@@ -564,30 +566,6 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
     const served = g ? out.get(g.i)?.served_kwh ?? 0 : 0
     if (Math.abs(served - p.delivered_kwh) > SERVED_TOL(p.delivered_kwh)) throw new ServedError(`"${p.id}" serves ${served} kWh, but the run says it delivered ${p.delivered_kwh} kWh`)
   }
-  // Brief 130: each curve system's electricity from the heat (cooling) it gave each hour, at that hour's COP (EER).
-  const curves: CurveResult[] = []
-  for (const g of groups) {
-    const c = curveOf.get(g.i)
-    if (!c) continue
-    const sv = servedW.get(g.i) ?? new Float64Array(H)
-    const run = curveFuel(c, sv, results.plants?.find((p) => p.id === g.id)?.flow_c_h ?? null)
-    const r = groupOut(g)
-    for (let h = 0; h < H; h++) r.fuel_w[h] += run.fuel_w[h]
-    let on = 0, outside = 0, cmin = Infinity, cmax = -Infinity, kmin = Infinity, kmax = -Infinity
-    for (let h = 0; h < H; h++) {
-      const cap = c.cap_w ? c.cap_w[h] : c.cap_const_w!
-      cmin = Math.min(cmin, cap); cmax = Math.max(cmax, cap)
-      if (!(sv[h] > 0)) continue
-      on++; if (c.outside[h]) outside++
-      kmin = Math.min(kmin, c.cop[h]); kmax = Math.max(kmax, c.cop[h])
-    }
-    curves.push({
-      id: g.id, kind: c.kind, method: c.method, assumes: c.assumes, cop_h: run.cop_h, stated_metric: doc.system_groups[g.i].efficiency_metric,
-      hours_running: on, hours_cycling: run.hours_cycling, hours_outside_table: outside, hours_above_capacity: run.hours_above_capacity,
-      cap_min_w: H ? cmin : 0, cap_max_w: H ? cmax : 0, cop_min: on ? kmin : null, cop_max: on ? kmax : null,
-      cd: c.cd, cd_from: c.cd_from, min_modulation_ratio: c.min_modulation_ratio,
-    })
-  }
   // Brief 120: a hot water system with its heater's output takes its share of every zone's draw into one store; the
   // others serve each zone's draw as before. What a short heater's taps did not get is not served (Rule 9: it is
   // taken off the need below, and shown).
@@ -659,6 +637,9 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
     })
   }
   checkServed([...out.values()], readBuildingHeatingKwh(results), readBuildingCoolingKwh(results), dhwNeeded - dhwShortKwh)
+  // Integration (Briefs 130 × 135): each curve system's latent heat each hour, W (its fuel is made with the curve, below).
+  const latentHeat = new Map<number, Float64Array>()
+  const latentHeatOf = (g: G) => { let a = latentHeat.get(g.i); if (!a) { a = new Float64Array(H); latentHeat.set(g.i, a) } return a }
   // Brief 135: latent lines, served after the sensible check (they are not in served_kwh) and before the pumps (which
   // move the coil's whole load). A system's capacity does not limit them (stated).
   for (const d of latentDemand) {
@@ -670,7 +651,12 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
       r.latent_kwh = (r.latent_kwh ?? 0) + d.kwh * f
       const sv = servedOf(g)
       const lw = (r.latent_fuel_w ??= new Float64Array(H))
-      for (let h = 0; h < H; h++) { const q = (d.w[h] * f) / g.eff!; r.fuel_w[h] += q; lw[h] += q; sv[h] += d.w[h] * f }
+      if (curveOf.has(g.i)) {
+        // Integration (Briefs 130 × 135): a curve system's latent heat is part of the output its curve sees (once, in sv);
+        // its fuel is made there, at each hour's COP (EER), and split back to this line.
+        const lh = latentHeatOf(g)
+        for (let h = 0; h < H; h++) { lh[h] += d.w[h] * f; sv[h] += d.w[h] * f }
+      } else for (let h = 0; h < H; h++) { const q = (d.w[h] * f) / g.eff!; r.fuel_w[h] += q; lw[h] += q; sv[h] += d.w[h] * f }
       const sg = doc.system_groups[g.i]
       if (sg.capacity_kw != null && !not_modelled.some((x) => x.path === `system_groups[${g.i}].capacity_kw`)) not_modelled.push({ path: `system_groups[${g.i}].capacity_kw`, what: 'capacity limit on latent cooling or humidification (Brief 135: not limited)' })
     }
@@ -679,6 +665,54 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
   for (const [service, want] of [['cooling', readBuildingLatentCoolingKwh(results)], ['heating', readBuildingHumidificationKwh(results)]] as const) {
     const got = [...out.values()].filter((g) => g.service === service).reduce((a, g) => a + (g.latent_kwh ?? 0), 0)
     if (Math.abs(got - want) > SERVED_TOL(want)) throw new ServedError(`systems serve ${got} kWh of latent ${service}; the rooms' moisture balances need ${want} kWh`)
+  }
+  // Integration (Briefs 130 × 132): a curve system's pipework heat each hour, summed over its runs (null: none).
+  const curveLossFuel = new Map<string, { heat_w: Float64Array; fuel_w: Float64Array }>()
+  const curveLossHeat = (id: string) => {
+    const es = dist.filter((e) => e.group_id === id)
+    if (!es.length) return null
+    const a = new Float64Array(H)
+    for (const e of es) for (let h = 0; h < H; h++) a[h] += e.heat_w[h]
+    return a
+  }
+  // Brief 130: each curve system's electricity from the heat (cooling) it gave each hour, at that hour's COP (EER).
+  const curves: CurveResult[] = []
+  for (const g of groups) {
+    const c = curveOf.get(g.i)
+    if (!c) continue
+    const sv = servedW.get(g.i) ?? new Float64Array(H)
+    // Integration (Briefs 130 × 132 × 135): the curve sees each hour's whole output, once: the rooms' heat (cooling), the
+    // latent heat it also gave (already in sv) and its pipework losses. Each part's fuel is its share of the hour's fuel
+    // (one COP per hour for all of it): the latent part to its own line, the loss part to the loss lines.
+    const lossW = curveLossHeat(g.id)
+    const tot = lossW ? Float64Array.from(sv, (v, h) => v + lossW[h]) : sv
+    const run = curveFuel(c, tot, results.plants?.find((p) => p.id === g.id)?.flow_c_h ?? null)
+    const r = groupOut(g)
+    const lh = latentHeat.get(g.i) ?? null
+    const lf = lh ? (r.latent_fuel_w ??= new Float64Array(H)) : null
+    const lossF = lossW ? new Float64Array(H) : null
+    for (let h = 0; h < H; h++) {
+      if (!(tot[h] > 0)) continue
+      const k = run.fuel_w[h] / tot[h]
+      r.fuel_w[h] += k * sv[h]
+      if (lf) lf[h] += k * lh![h]
+      if (lossF) lossF[h] = k * lossW![h]
+    }
+    if (lossF) curveLossFuel.set(g.id, { heat_w: lossW!, fuel_w: lossF })
+    let on = 0, outside = 0, cmin = Infinity, cmax = -Infinity, kmin = Infinity, kmax = -Infinity
+    for (let h = 0; h < H; h++) {
+      const cap = c.cap_w ? c.cap_w[h] : c.cap_const_w!
+      cmin = Math.min(cmin, cap); cmax = Math.max(cmax, cap)
+      if (!(tot[h] > 0)) continue
+      on++; if (c.outside[h]) outside++
+      kmin = Math.min(kmin, c.cop[h]); kmax = Math.max(kmax, c.cop[h])
+    }
+    curves.push({
+      id: g.id, kind: c.kind, method: c.method, assumes: [...c.assumes, ...(lossW ? ['its pipework losses are part of each hour\'s output and made at that hour\'s COP'] : []), ...(lh ? ['the latent heat it gives (drying or humidifying) is part of each hour\'s output and made at that hour\'s COP (EER)'] : [])], cop_h: run.cop_h, stated_metric: doc.system_groups[g.i].efficiency_metric,
+      hours_running: on, hours_cycling: run.hours_cycling, hours_outside_table: outside, hours_above_capacity: run.hours_above_capacity,
+      cap_min_w: H ? cmin : 0, cap_max_w: H ? cmax : 0, cop_min: on ? kmin : null, cop_max: on ? kmax : null,
+      cd: c.cd, cd_from: c.cd_from, min_modulation_ratio: c.min_modulation_ratio,
+    })
   }
   if (dhwDemand.length && pumpW > 0) ungrouped.push({ end_use: 'dhw_circulation', zone_id: null, entry_id: null, kwh: (pumpW * H) / 1000, w: new Float64Array(H).fill(pumpW) })
 
@@ -747,6 +781,8 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
       const other = doc.surfaces.filter((s) => s.kind === 'glazing' && s.zone_a === zone.id && s.zone_b === 'outside' && s.area_m2 > 0 && !listed.has(s.id))
       if (other.length) not_modelled.push({ path: `zones[${zi}].daylight.window_surface_ids`, what: `daylight through ${other.map((s) => s.id).join(', ')} (not on the room's window wall, so not counted: the dimming is conservative)` })
     }
+    // Integration (Briefs 136 × 137): the daylight's obstruction is its stated angle; the stated neighbours are not read.
+    if (zone.daylight && doc.obstructions && (doc.obstructions.blocks.length || doc.obstructions.trees.length || doc.obstructions.self_shading)) not_modelled.push({ path: `zones[${zi}].daylight.obstruction_deg`, what: `the neighbours, trees and wings in obstructions for daylight (the daylight takes its stated obstruction angle, ${zone.daylight.obstruction_deg}°; the obstructions shade only the sun and sky on the surfaces)` })
   })
 
   // Lighting, small power, auxiliary: the gains' electricity, split by share × control factor.
@@ -779,12 +815,22 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
   for (const e of dist) {
     const g = groups.find((x) => x.id === e.group_id)
     if (!g) continue
-    const eff = doc.system_groups[g.i].efficiency_metric!
+    const cl = curveLossFuel.get(g.id)
     const fw = new Float64Array(H)
-    for (let h = 0; h < H; h++) fw[h] = e.heat_w[h] / eff
+    let eff: number
+    if (cl) {
+      // Integration (Briefs 130 × 132): its share of the curve's fuel for the losses each hour; efficiency = heat ÷ fuel.
+      for (let h = 0; h < H; h++) if (cl.heat_w[h] > 0) fw[h] = (cl.fuel_w[h] * e.heat_w[h]) / cl.heat_w[h]
+      const f = sum(fw)
+      eff = f > 0 ? sum(e.heat_w) / f : 0
+    } else {
+      eff = doc.system_groups[g.i].efficiency_metric!
+      for (let h = 0; h < H; h++) fw[h] = e.heat_w[h] / eff
+    }
     losses.push({
       group_id: e.group_id, kind: e.kind, id: e.id, label: e.label, end_use: e.end_use, zone_id: e.zone_id, fuel: g.fuel, efficiency: eff,
-      heat_kwh: e.kwh, into_room_kwh: e.into_room_kwh, useful_kwh: e.useful_kwh, fuel_kwh: sum(fw) / 1000, fuel_w: fw, method: e.method, default_from: e.default_from,
+      heat_kwh: e.kwh, into_room_kwh: e.into_room_kwh, useful_kwh: e.useful_kwh, fuel_kwh: sum(fw) / 1000, fuel_w: fw,
+      method: cl ? `${e.method}; made at its heat pump's hourly COP from its performance curve (Brief 130, BS EN 14825 part load), as part of that hour's output` : e.method, default_from: e.default_from,
     })
   }
 
