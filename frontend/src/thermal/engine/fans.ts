@@ -97,7 +97,7 @@ export function demandShare(v: Vent, path: string, occ: { people: number; presen
 }
 
 export interface FanResult {
-  /** The ventilation entry's id; its kWh is the 'fans' end-use line of this id (readEntryKwh), its hourly power that line's. */
+  /** The ventilation entry's id; its kWh is the 'fans' end-use line of this id in this zone (readEntryKwh with the zone), its hourly power that line's. */
   id: string
   zone_id: string
   sfp_w_per_l_s: number

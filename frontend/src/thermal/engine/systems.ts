@@ -180,7 +180,8 @@ export const readSystemsTotalKwh = (s: SystemsResults) => FUELS.reduce((a, f) =>
 export const readSystemsEui = (s: SystemsResults) => readSystemsTotalKwh(s) / s.floor_m2  // runSystems refuses a zero floor
 export const readEndUseKwh = (s: SystemsResults, u: EndUse) => s.end_uses.filter((l) => l.end_use === u).reduce((a, l) => a + l.kwh, 0)
 /** One entry's energy (a system's pumps, an other load, a fan), kWh: its end-use line (Brief 114 review F8, Rule 11). */
-export const readEntryKwh = (s: SystemsResults, u: EndUse, entryId: string) => s.ungrouped.filter((l) => l.end_use === u && l.entry_id === entryId).reduce((a, l) => a + l.kwh, 0)
+/** Brief 134: `zoneId` for a fan, whose entry id (one per system) repeats in each zone the system serves. */
+export const readEntryKwh = (s: SystemsResults, u: EndUse, entryId: string, zoneId?: string) => s.ungrouped.filter((l) => l.end_use === u && l.entry_id === entryId && (zoneId == null || l.zone_id === zoneId)).reduce((a, l) => a + l.kwh, 0)
 
 const sum = (a: Float64Array) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i]; return s }
 
