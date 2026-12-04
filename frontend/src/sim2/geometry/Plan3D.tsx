@@ -493,8 +493,8 @@ function Obstructions({ o }: { o: NonNullable<Plan['obstructions']> }) {
   }
   return (
     <group>
-      {o.blocks.map((k) => <mesh key={`ob${k.id}`} geometry={solid(k.footprint, k.bottom_m, k.top_m)}><meshStandardMaterial color="#A7AEB1" /></mesh>)}
-      {o.trees.map((k) => <mesh key={`ot${k.id}`} geometry={solid(k.footprint, k.bottom_m, k.top_m)}><meshStandardMaterial color="#6E9E62" transparent opacity={0.55} /></mesh>)}
+      {o.blocks.filter((k) => k.footprint.length >= 3 && k.top_m > k.bottom_m).map((k) => <mesh key={`ob${k.id}`} geometry={solid(k.footprint, k.bottom_m, k.top_m)}><meshStandardMaterial color="#A7AEB1" /></mesh>)}
+      {o.trees.filter((k) => k.footprint.length >= 3 && k.top_m > k.bottom_m).map((k) => <mesh key={`ot${k.id}`} geometry={solid(k.footprint, k.bottom_m, k.top_m)}><meshStandardMaterial color="#6E9E62" transparent opacity={0.55} /></mesh>)}
     </group>
   )
 }

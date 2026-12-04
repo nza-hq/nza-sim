@@ -61,6 +61,7 @@ import { type Side, assignZone, boxRoom, divideRoom, halveRoom, innerSideAt, joi
 import FacadeView from './FacadeView'
 import ResultsPanel from '../run/ResultsPanel'
 import EnergyInputsPanel from './EnergyInputsPanel'
+import { BetweenRooms, ObstructionsEditor, SpaceCapabilityInputs, SystemCapabilityInputs } from './CapabilityInputs'
 import EmbeddedResults from '../run/EmbeddedResults'
 import { TODAY } from '../../thermal/schema/upgrade'
 import { lightingWm2 } from '../../thermal/engine/lighting'
@@ -1720,6 +1721,10 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
             <small>What lies around the site. It sets how the wind grows with height.</small>
           </label>
         </section>
+        {has && <section id="st-shade" className="st-card">
+          <h2>What shades the building</h2>
+          <ObstructionsEditor plan={plan} onChange={(obstructions) => commit({ ...plan, obstructions })} />
+        </section>}
       </div>
     )
   }
@@ -2365,6 +2370,8 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
             <h4>Comfort</h4>
             {onControlsLine('Heating to', sp.heat_c != null ? `${sp.heat_c} °C${sp.heat_hours && sp.heat_hours !== 'always_on' ? `, in ${short(profile(sp.heat_hours)?.name ?? sp.heat_hours)}${sp.setback_c != null ? `, ${sp.setback_c} °C outside` : ''}` : ', every hour'}` : 'Not set', null)}
             {onControlsLine('Cooling to', sp.cool_c != null ? `${sp.cool_c} °C` : 'Not set', null)}
+            {/* Briefs 135 and 137: the rooms' moisture and daylight (demand); the coil and the dimming are on Systems. */}
+            <SpaceCapabilityInputs sp={sp} set={(q) => setSpace(sp.id, q)} schedules={profilesFor('ventilation').map((q) => ({ key: q.key, name: short(q.name) }))} />
             <details className="gl-more">
               <summary>How the gains enter the room</summary>
               {typed('Radiant share', 'radiant_fraction', 0.05, undefined, 1)}
@@ -3112,7 +3119,8 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
                   const lit = plan.spaces.filter((sp2) => sp2.lux != null && plan.rooms.some((r) => r.space === sp2.id && r.systems?.lighting === x.id))
                   return x.efficacy != null && lit.map((sp2) => <div key={sp2.id} className="gl-row"><span>{sp2.name}</span><span className="ap-setc">{lightingWm2(sp2.lux!, x.efficacy!).toFixed(1)} W/m², from {sp2.lux} lux × {x.efficacy}</span></div>)
                 })()}
-                <p className="gl-hint">How many watts the luminaires draw per m² for each 100 lux they deliver (LED about 2 to 3). The lux each space needs is on its space type (Spaces). Lighting controls come with the Controls step. Empty stays unset.</p>
+                <p className="gl-hint">How many watts the luminaires draw per m² for each 100 lux they deliver (LED about 2 to 3). The lux each space needs is on its space type (Spaces). Dimming to daylight and occupancy sensors are below; switching is on Controls. Empty stays unset.</p>
+                <SystemCapabilityInputs plan={plan} x={x} service="lighting" set={(q) => setSys(x.id, q)} schedules={[]} energy={figs.now?.energy && figs.now.energy.ok ? figs.now.energy : null} />
               </>
             ) : <>
             <div className="gl-row gl-librow"><span>From the library</span>
@@ -3245,6 +3253,10 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
                 </>
               )
             })()}
+            {/* Briefs 130, 132, 135: the performance curve, losses and cooling coil, on the system's own panel. */}
+            {(service === 'heating' || service === 'cooling' || service === 'dhw') && x.template && system(x.template)?.fuel && (
+              <SystemCapabilityInputs plan={plan} x={x} service={service} set={(q) => setSys(x.id, q)} schedules={profilesFor('ventilation').map((q) => ({ key: q.key, name: short(q.name) }))} energy={figs.now?.energy && figs.now.energy.ok ? figs.now.energy : null} />
+            )}
             {service === 'heating' && x && (() => {
               // Brief 118 P4 (a view): the emitters this system feeds are the emitters in the rooms it heats.
               const rs = plan.rooms.filter((r) => r.systems?.heating === x.id)
@@ -3555,7 +3567,7 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
         <aside className="gl-panel gl-left"><div className="gl-body"><div className="gl-sec">
           <h3>Site</h3>
           <nav className="st-nav" aria-label="Site">
-            {[['st-project', 'Project'], ['st-weather', 'Weather'], ['st-wind', 'Wind and terrain']].map(([id, name]) => (
+            {[['st-project', 'Project'], ['st-weather', 'Weather'], ['st-wind', 'Wind and terrain'], ...(has ? [['st-shade', 'What shades it']] : [])].map(([id, name]) => (
               <button key={id} type="button" onClick={() => document.getElementById(id!)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{name}</button>
             ))}
           </nav>
@@ -3724,6 +3736,8 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
                       </div>
                     ))}
                   </div>
+                  {/* Brief 138: doors, grilles and open links between rooms of different zones. */}
+                  <BetweenRooms plan={plan} onChange={(v) => commit({ ...plan, between_rooms: v.length ? v : undefined })} schedules={profilesFor('ventilation').map((q) => ({ key: q.key, name: short(q.name) }))} />
                   <button type="button" className="gl-btn" onClick={() => toMode('fabric')}>Next: fabric →</button>
                 </div>
               )}

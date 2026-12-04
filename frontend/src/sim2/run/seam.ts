@@ -21,6 +21,7 @@
  * cooling, per zone and for the building, the building's breakdown (Rule 9: every term, summed over the zones;
  * heat between zones cancels and is left out) and each zone's own breakdown, heat from the other zones included (Brief 106).
  */
+import { capabilityWords } from './capabilityWords'
 import { siteTerrain } from '../../thermal/engine/airflow'
 import { rainInputs, skyInfrared } from '../../thermal/engine/outsideConvection'
 import { REFEREE_OPTIONS, runModel, UNMET_K, zoneSetpointHours, type RunOptions, type ZoneSetpointHours } from '../../thermal/engine/model'
@@ -480,6 +481,9 @@ const profileLabel = (d: ModelDocument | null, i: string) => d?.profiles[Number(
 
 /** One missing input in plain words; the engine's own message when there is no wording for its path. */
 export function explain(path: string, message: string, doc: ModelDocument | null): Missing {
+  // Briefs 130–138: their refusals name the thing and where it is typed (capabilityWords.ts).
+  const cw = capabilityWords(path, message, doc)
+  if (cw) return { path, what: cw }
   // Brief 109: heating hours and setbacks, in words (the engine's refusals in zoneSetpointHours).
   const hz = path.match(/^zones\[(\d+)\]\.setpoints(\.hours_ref|\.setback_c)?$/)
   if (hz && message !== 'required') {
@@ -960,6 +964,8 @@ const SERVICE_WORDS: Record<string, string> = { heating: 'heating', cooling: 'co
 
 /** A systems gap in plain words, naming the system or zone. */
 function explainSystems(path: string, message: string, doc: ModelDocument): Missing {
+  const cw = capabilityWords(path, message, doc)
+  if (cw) return { path, what: cw }
   const g = path.match(/^system_groups\[(\d+)\]\.(\w+)$/)
   if (g) {
     const sg = doc.system_groups[Number(g[1])]
