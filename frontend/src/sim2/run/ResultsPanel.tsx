@@ -85,12 +85,6 @@ type State =
   | { kind: 'error'; message: string }
   | { kind: 'done'; summary: Summary; ms: number }
 
-/**
- * The run for one document: a worker, rerun about a quarter of a second after each change, plus the weather it runs
- * on. One per editor; the floating panel, the workspace's strip, Heat flow tab and Site weather all read the same one.
- */
-/** Engine refusals the run's own wording does not cover yet, said in the workspace's words (Brief 118 test on Bridgewater:
- * a hotel space type's lighting follows occupancy, and its people per m² is still unset, so the zone has no occupancy). */
 /** Brief 130: each heat pump's or chiller's curve: the seasonal figure it gave against the stated one, and its method. */
 function PlantCurves({ curves }: { curves: CurveSummary[] }) {
   const f2 = (v: number | null) => (v == null ? '—' : v.toFixed(2))
@@ -117,6 +111,12 @@ function PlantCurves({ curves }: { curves: CurveSummary[] }) {
   )
 }
 
+/**
+ * The run for one document: a worker, rerun about a quarter of a second after each change, plus the weather it runs
+ * on. One per editor; the floating panel, the workspace's strip, Heat flow tab and Site weather all read the same one.
+ */
+/** Engine refusals the run's own wording does not cover yet, said in the workspace's words (Brief 118 test on Bridgewater:
+ * a hotel space type's lighting follows occupancy, and its people per m² is still unset, so the zone has no occupancy). */
 function plainMissing(items: { path: string; what: string }[], doc: unknown) {
   return items.map((m) => {
     const zl = m.path.match(/^zones\[(\d+)\]\.profile_refs\.lighting$/)

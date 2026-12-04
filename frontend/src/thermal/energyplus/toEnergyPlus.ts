@@ -744,7 +744,13 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
   if (doc.system_groups.some((g) => g.enabled && (g.service === 'heating' || g.service === 'cooling') && g.capacity_kw != null)) {
     note('System capacity (kW) is not given to EnergyPlus yet: its rooms are limited only by their own emitters and units.')
   }
-  note('Energy: EnergyPlus gives each room\'s heating and cooling; the fuel and electricity come from those through the systems\' stated efficiencies, the same conversion the hourly run uses. Lighting, equipment, hot water, pumps and fans are the same inputs in both.')
+  // Brief 130 (review M1): a performance curve's hour-by-hour output is not carried either; said by name, never silent.
+  for (const g of doc.system_groups) {
+    if (!g.enabled || g.performance == null || (g.service !== 'heating' && g.service !== 'cooling')) continue
+    const what = g.performance.kind === 'heat_pump' ? 'heat pump' : 'chiller'
+    note(`"${g.label || g.id}" follows a ${what} performance curve: its hour-by-hour output (capacity) is not given to EnergyPlus, so its rooms are not held short when it cannot keep up. Its electricity is still worked out from the curve's COP (EER) each hour on EnergyPlus's room loads, at its stated flow temperature; hours whose load is above the curve's output are counted at full output.`)
+  }
+  note('Energy: EnergyPlus gives each room\'s heating and cooling; the fuel and electricity come from those through the systems\' stated efficiencies or performance curves, the same conversion the hourly run uses. Lighting, equipment, hot water, pumps and fans are the same inputs in both.')
 
   // ── Outputs ───────────────────────────────────────────────────────────────────────────────────────────────────
   put('OutputControl:Files', 'OutputControl:Files 1', {

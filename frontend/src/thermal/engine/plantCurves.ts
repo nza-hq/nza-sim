@@ -12,8 +12,10 @@
  * - Library: Ruhnau, Hirth & Praktiknjo (2019), "Time series of heat demand and heat pump efficiency for energy system
  *   modeling", Scientific Data 6:189, quadratic fits of COP on ΔT = flow − source to manufacturer data (Stiebel Eltron
  *   planning manual, EN 14511 points): ASHP 6.08 − 0.09ΔT + 0.0005ΔT², GSHP 10.29 − 0.21ΔT + 0.0012ΔT², WSHP 9.97 −
- *   0.20ΔT + 0.0012ΔT², with the paper's minimum ΔT of 15 K. The paper's 0.85 field correction is not applied: it covers
- *   cycling and pumping, counted here by BS EN 14825's Cd and Brief 114's pumps. COP only: the output is capacity_kw.
+ *   0.20ΔT + 0.0012ΔT², with the paper's minimum ΔT of 15 K. The paper also multiplies by a constant 0.85 to match field
+ *   measurements (Günther et al., Fraunhofer ISE), attributed to real-world losses; it is not applied here, because only
+ *   cycling (BS EN 14825 Cd) and pumps (Brief 114) are counted, and other field losses are not: so the library curve's
+ *   seasonal COP can be above a stated or measured SCOP, and the result says so. COP only: the output is capacity_kw.
  * - Defrost: BS EN 14511 rated points at A2 and below are integrated over the defrost cycle, so a table of such points
  *   (and a fit to them) includes defrost. Nothing is added.
  * - Part load: BS EN 14825 (bin method; Regulation (EU) 813/2013 for water, 206/2012 for air conditioners). PLR = the
@@ -26,9 +28,9 @@
  * - Source temperature: the weather's dry bulb (air), or the stated brine / water temperature (ground).
  * - Chiller (cooling): EER and cooling output by outdoor dry bulb, linear, held outside the table; same part load.
  *
- * Out of scope (stated in the brief): part-load gains of inverter units inside their range, a lower flow temperature
- * when the plant is short (the curve is read at the stated flow), and the hot water a heat pump heats first (converted at
- * the hot water system's own efficiency).
+ * Out of scope (stated in the brief): part-load gains of inverter units inside their range, and the hot water a heat pump
+ * heats first (converted at the hot water system's own efficiency). A short wet heat pump's COP is read at the run's
+ * lowered flow (Brief 120 P2b; curveFuel's flow_h); its output stays at the stated flow.
  */
 import type { ModelDocument } from '../schema/model'
 import type { Weather } from './types'
@@ -228,7 +230,7 @@ export function resolveCurve(doc: ModelDocument, gi: number, hours: Weather['hou
     const lib = RUHNAU_2019[pf.library!]
     method = `generic ${lib.name} heat pump COP, Ruhnau et al. (2019) Sci Data 6:189 (COP = ${lib.a} ${lib.b < 0 ? '−' : '+'} ${Math.abs(lib.b)}·ΔT + ${lib.c}·ΔT², ΔT = flow − source ≥ ${RUHNAU_MIN_DT_K} K), ${srcText}, ${flowText}`
     assumes.push(`output held at the stated ${g.capacity_kw} kW: the library curve gives COP only`)
-    assumes.push('the paper\'s 0.85 field correction is not applied: cycling and pumps are counted separately (BS EN 14825 Cd; Brief 114)')
+    assumes.push('the paper\'s 0.85 factor for losses measured in the field (Günther et al., Fraunhofer ISE) is not applied: only cycling (BS EN 14825 Cd) and pumps (Brief 114, if stated) are counted, so this seasonal COP can be above a real installation\'s or a stated SCOP; with the factor it would be 15 % lower')
     assumes.push('defrost: in the manufacturer data the curve is fitted to (BS EN 14511 integrated values); nothing added')
   }
   assumes.push('output read at the stated flow temperature; when the heat pump is short and its water falls (Brief 120 P2b), its COP is read at the lower flow, as EnergyPlus\'s EIR heat pump does (Engineering Reference eq 16.498)')
