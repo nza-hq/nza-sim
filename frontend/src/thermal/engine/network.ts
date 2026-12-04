@@ -189,8 +189,10 @@ export interface NetworkInputs {
    * writes each link's conductance g (W/K, ρ·c_p × volume flow) into `g` from the air temperatures at the step before
    * (`theta_air`, indexed by zone); the heat into `to` is g·(θ_from − θ_to) at this step's temperatures, solved inside
    * the zone-air system with the ventilation (implicit), and is a term of `to`'s closure. `record_w` as air_at's.
+   * A link marked `as_ventilation` (review M2: a transfer drawn by an extract fan, its make-up air in the rooms'
+   * ventilation) has its g scaled as the ventilation's is under `outdoor_air`, so the two carry one ρ·c_p.
    */
-  interzone_air?: { links: { from: number; to: number }[]; at: (h: number, frac: number, theta_air: ArrayLike<number>, g: Float64Array, record_w: number) => void } | null
+  interzone_air?: { links: { from: number; to: number; as_ventilation?: boolean }[]; at: (h: number, frac: number, theta_air: ArrayLike<number>, g: Float64Array, record_w: number) => void } | null
 }
 
 export interface NetworkPlant {
@@ -1238,6 +1240,7 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
       // Brief 138: each link's conductance from the air temperatures at the step before (xF holds them still).
       for (let z = 0; z < Z; z++) izPrev[z] = xF[z]
       izl!.at(h, frac, izPrev, izG, record ? w : 0)
+      if (rc !== 1) for (let l = 0; l < LN; l++) if (izl!.links[l].as_ventilation) izG[l] *= rc
       for (let l = 0; l < LN; l++) if (!(izG[l] >= 0) || !Number.isFinite(izG[l])) throw new NetworkError(`hour ${h}: a link's conductance must be ≥ 0`, `interzone_air.links[${l}]`)
       couple()
     }

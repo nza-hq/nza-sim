@@ -28,7 +28,9 @@ EnergyPlus from the translator. 0 severe errors in every case.
 **Case 0, no opening (baseline agreement, no gate).** A heating 1,368 vs 1,381 kWh, cooling 658 vs 653; B mean 20.50 vs
 20.48 °C, hourly RMS 0.12 K.
 
-**Case 1, 100 l/s each way** (ours: two stated transfers; EnergyPlus: the translator's two ZoneMixing).
+**Case 1, 100 l/s each way** (ours: one stated transfer that returns, `balance: 'returns'`; EnergyPlus: the
+translator's ZoneCrossMixing. Re-run after the review fix M2; every number is the same as the first run with two
+opposing transfers and two ZoneMixing).
 
 | gate | ours | EnergyPlus | difference | limit | |
 |---|---|---|---|---|---|
@@ -37,7 +39,8 @@ EnergyPlus from the translator. 0 severe errors in every case.
 | b1 B hourly RMS difference | | | 0.071 K | ≤ 1.0 K | **pass** |
 | b1 change in A's heating + cooling caused by the opening, kWh | +706.0 | +699.3 | +0.97 % | ±10 % | **pass** |
 
-One ZoneCrossMixing at 0.1 m³/s in place of the two ZoneMixing: identical to the last digit (409.18 kWh into B).
+Case 1x, two opposing ZoneMixing at 0.1 m³/s in place of the ZoneCrossMixing: identical to the last digit (409.18 kWh
+into B).
 
 **Case 2, door 0.9 × 2.1 m, Cd 0.6, always open** (ours: Brown and Solvason; EnergyPlus: ZoneRefrigerationDoorMixing).
 
@@ -58,6 +61,26 @@ exactly what its source says. The gate as written is recorded as failed, not mov
 **EnergyPlus moves about 20 % more air than NZA Sim's door at Cd 0.6 and the same ΔT** (10 % from 0.221 vs Cd/3 = 0.2, 10 %
 from F_Flow). In heat the difference is smaller (−2.7 %), because more air narrows the rooms' difference. NZA Sim keeps
 Brown and Solvason with a stated Cd (CIBSE AM10); nothing was tuned toward EnergyPlus.
+
+## Review fix M2: a transfer drawn by an extract fan (case 3, gates b3 written before running)
+
+B has an extract fan of 100 l/s, always on. Case 3₀: the fan alone. Case 3: plus a transfer of 60 l/s A→B drawn by
+the fan (`balance: 'receiver_extract'`): ours moves 60 l/s of the fan's make-up air from B to A (its own breakdown
+lines); EnergyPlus from the translator: ZoneMixing A→B, B's exhaust ZoneVentilation reduced to 40 l/s, A given
+ZoneInfiltration "transfer make-up" 60 l/s. 0 severe errors.
+
+| gate | ours | EnergyPlus | difference | limit | |
+|---|---|---|---|---|---|
+| b3 heat into B by the transfer, kWh/yr | 1,686.3 | 1,647.4 | +2.4 % | ±5 % | **pass** |
+| b3 B annual mean air, °C | | | +0.039 K | ±0.5 K | **pass** |
+| b3 B hourly RMS difference | | | 0.074 K | ≤ 1.0 K | **pass** |
+| b3 change in A's heating + cooling caused by the transfer, kWh | +4,106.7 | +4,125.4 | −0.45 % | ±10 % | **pass** |
+
+Ours, the building's air lines: A's make-up air −5,530.5 kWh, B's +3,844.3 (its fan draws 60 l/s less from outdoors),
+the transfer into B +1,686.3; sum 2 × 10⁻¹¹ kWh. Before the fix the transfer's +1,686 kWh had no line paying for it.
+The +2.4 % on the transfer's heat: ours carries it at the fans' ρ·c_p (ENGINE_CONSTANTS, scaled to outdoor air as the
+ventilation is) so it balances the make-up air exactly; EnergyPlus's ZoneMixing takes the air at the two rooms' mean
+density.
 
 ## Example: the extended school (London St James's Park, app options)
 

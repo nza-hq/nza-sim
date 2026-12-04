@@ -973,8 +973,11 @@ const WINDOW_FIELDS = ['rule', 'open_fraction', 'open_above_ref', 'open_above_c'
 
 /**
  * Brief 138 (optional, no version bump): an opening between two rooms that carries air. 'door', 'grille' and
- * 'open_link' carry two-way buoyancy flow (thermal/engine/interzone.ts); any may carry a stated one-way `transfer`;
- * 'transfer' is a stated flow only. The engine checks each kind's fields and refuses what is missing, by path.
+ * 'open_link' carry two-way buoyancy flow (thermal/engine/interzone.ts); any may carry a stated `transfer`;
+ * 'transfer' is a stated flow only. A transfer states where its air goes back to or comes from (`balance`, PR #92
+ * review M2): 'returns' (the same flow comes back the other way) or 'receiver_extract' (the receiving room's extract
+ * fan draws it; its make-up air then enters the source room from outdoors). The engine checks each kind's fields and
+ * refuses what is missing, by path.
  */
 export const INTERZONE_OPENING_KINDS = ['door', 'grille', 'open_link', 'transfer'] as const
 export const InterzoneOpening = z
@@ -991,7 +994,7 @@ export const InterzoneOpening = z
     open_fraction: fraction.nullable().optional(),
     /** The share of each hour it is open: a schedule profile, or 'always_on'. */
     hours_ref: id.nullable().optional(),
-    transfer: z.object({ from_zone: id, flow_ls: nonNeg, hours_ref: id }).strict().nullable().optional(),
+    transfer: z.object({ from_zone: id, flow_ls: nonNeg, hours_ref: id, balance: z.enum(['returns', 'receiver_extract']).nullable().optional() }).strict().nullable().optional(),
   })
   .strict()
 export type InterzoneOpening = z.infer<typeof InterzoneOpening>

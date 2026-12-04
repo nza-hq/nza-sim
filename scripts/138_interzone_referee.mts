@@ -6,8 +6,9 @@
  *   room A  4 × 6 m, 2.7 m high, heated to 20 °C and cooled to 24 °C (ideal loads)
  *   room B  the same, free (no setpoints)
  *   both    the Brief 104 cooled-room constructions and window (validation/energyplus/104_cooled_room_spec.json)
- *   cases   0 no opening; 1 100 l/s each way (two stated transfers; EnergyPlus: the translator's two ZoneMixing, and
- *           1x one ZoneCrossMixing written here); 2 a door 0.9 × 2.1 m, Cd 0.6, always open
+ *   cases   0 no opening; 1 100 l/s each way (one stated transfer that returns; EnergyPlus: the translator's
+ *           ZoneCrossMixing, and 1x two ZoneMixing written here); 2 a door 0.9 × 2.1 m, Cd 0.6, always open;
+ *           3₀ an extract fan of 100 l/s in B, always on; 3 plus 60 l/s A→B drawn by it (review M2: make-up air)
  *
  * The run takes the app's options (quarter hours, EnergyPlus's films: sim2/run/seam.ts QUARTER_HOUR_OPTIONS); EnergyPlus
  * is given the translator's input (energyplus/toEnergyPlus.ts) plus output variables for the mixing.
@@ -35,7 +36,7 @@ const epwBytes = new Uint8Array(readFileSync(epwPath))
 const weather = await parseEpw(epwBytes)
 const SPEC = JSON.parse(readFileSync(path.join(root, 'validation/energyplus/104_cooled_room_spec.json'), 'utf8'))
 
-function document(interzone: unknown[] | null) {
+function document(interzone: unknown[] | null, fanB = false) {
   const layers = (c: number[][]) => c.map(([d, k, cp, rho]) => (rho > 0 ? { kind: 'Material', thickness: d, conductivity: k, density: rho, specific_heat: cp } : { kind: 'Material:NoMass', thermal_resistance: d / k }))
   const lib: Record<string, any> = {
     wall: { layers: layers(SPEC.constructions.wall) }, roof: { layers: layers(SPEC.constructions.roof) },
@@ -68,7 +69,7 @@ function document(interzone: unknown[] | null) {
       id: r.id, name: r.id, floor: 0, storeys: 1, polygon: [[r.x0, 0], [r.x1, 0], [r.x1, D], [r.x0, D]], area_m2: w * D, height_m: Hh, use_type: 'test', rooms: null,
       profile_refs: { occupancy: null, lighting: [], equipment: [], auxiliary: [] },
       setpoints: { heat_c: r.heat_c, cool_c: r.cool_c, setback_c: null, hours_ref: null, control_strategy: 'active_setpoint' },
-      ventilation: [], infiltration_q50: null, infiltration_ach: 0.3, internal_heat_capacity_j_per_k_m2: 10000, emitters: [],
+      ventilation: fanB && r.id === 'B' ? [{ id: 'fan', kind: 'mev', enabled: true, flow_rate: 100, flow_rate_basis: 'constant', recovery_sensible_pct: null, control_schedule_ref: 'always_on', legacy_v25: null }] : [], infiltration_q50: null, infiltration_ach: 0.3, internal_heat_capacity_j_per_k_m2: 10000, emitters: [],
       surfaces: own.map((s) => s.id),
     }
   })
@@ -92,11 +93,10 @@ function document(interzone: unknown[] | null) {
 
 const CASES: Record<string, unknown[] | null> = {
   c0: null,
-  c1: [
-    { id: 'x_ab', kind: 'transfer', zone_a: 'A', zone_b: 'B', transfer: { from_zone: 'A', flow_ls: 100, hours_ref: 'always_on' } },
-    { id: 'x_ba', kind: 'transfer', zone_a: 'A', zone_b: 'B', transfer: { from_zone: 'B', flow_ls: 100, hours_ref: 'always_on' } },
-  ],
+  c1: [{ id: 'x', kind: 'transfer', zone_a: 'A', zone_b: 'B', transfer: { from_zone: 'A', flow_ls: 100, hours_ref: 'always_on', balance: 'returns' } }],
   c2: [{ id: 'door', kind: 'door', zone_a: 'A', zone_b: 'B', width_m: 0.9, height_m: 2.1, cd: 0.6, open_fraction: 1, hours_ref: 'always_on', transfer: null }],
+  c3_0: null,
+  c3: [{ id: 'x', kind: 'transfer', zone_a: 'A', zone_b: 'B', transfer: { from_zone: 'A', flow_ls: 60, hours_ref: 'always_on', balance: 'receiver_extract' } }],
 }
 
 const EXTRA = ['Zone Mixing Sensible Heat Gain Energy', 'Zone Mixing Sensible Heat Loss Energy', 'Zone Mixing Mass Flow Rate', 'Zone Air Humidity Ratio', 'Zone Mean Air Temperature', 'Zone Ideal Loads Supply Air Sensible Heating Energy', 'Zone Ideal Loads Supply Air Sensible Cooling Energy']
@@ -133,7 +133,7 @@ const kwhJ = (a: number[]) => sum(a) / 3.6e6
 
 const results: Record<string, any> = {}
 for (const [label, iz] of Object.entries(CASES)) {
-  const { doc, lib } = document(iz)
+  const { doc, lib } = document(iz, label.startsWith('c3'))
   const ours = runModel(doc, weather, lib, QUARTER_HOUR_OPTIONS)
   const input = toEnergyPlus(doc, weather, lib, ours)
   const izLine = (zi: number) => sum(ours.zones[zi].breakdown.filter((l) => l.term === 'interzone_air').map((l) => l.kwh))
@@ -146,18 +146,21 @@ for (const [label, iz] of Object.entries(CASES)) {
       A: { heating_kwh: [ours.zones[0].annual.heating_kwh, kwhJ(A['Zone Ideal Loads Supply Air Sensible Heating Energy'])], cooling_kwh: [ours.zones[0].annual.cooling_kwh, kwhJ(A['Zone Ideal Loads Supply Air Sensible Cooling Energy'])], air_into_kwh: [izLine(0), epMixA] },
       B: { mean_c: [ours.zones[1].annual.theta_air_c.mean, mean(B['Zone Mean Air Temperature'])], rms_k: rms(ours.zones[1].hourly.theta_air_c, B['Zone Mean Air Temperature']), air_into_kwh: [izLine(1), epMixB], min_c: [ours.zones[1].annual.theta_air_c.min, Math.min(...B['Zone Mean Air Temperature'])], max_c: [ours.zones[1].annual.theta_air_c.max, Math.max(...B['Zone Mean Air Temperature'])] },
       notes: input.notes.filter((n) => /between rooms/.test(n)),
+      make_up_kwh: ours.zones.map((z) => sum(z.breakdown.filter((l) => l.term === 'transfer_make_up').map((l) => l.kwh))),
+      building_air_sum_kwh: ours.zones.reduce((s, z) => s + sum(z.breakdown.filter((l) => l.term === 'interzone_air' || l.term === 'transfer_make_up').map((l) => l.kwh)), 0),
     }
     return { A, B }
   }
   const ep = runEp(label, input)
   const { A, B } = record(label, ep)
   if (label === 'c1') {
-    // 1x: one ZoneCrossMixing in place of the two ZoneMixing.
+    // 1x: two opposing ZoneMixing in place of the ZoneCrossMixing.
     const epx = runEp('c1x', input, (e) => {
-      const mixNames = Object.keys(e.ZoneMixing ?? {})
-      const sched = e.ZoneMixing[mixNames[0]].schedule_name
-      delete e.ZoneMixing
-      e.ZoneCrossMixing = { cross: { zone_or_space_name: 'Z2', schedule_name: sched, design_flow_rate_calculation_method: 'Flow/Zone', design_flow_rate: 0.1, source_zone_or_space_name: 'Z1' } }
+      const [name] = Object.keys(e.ZoneCrossMixing ?? {})
+      const sched = e.ZoneCrossMixing[name].schedule_name
+      delete e.ZoneCrossMixing
+      const m = (to: string, from: string) => ({ zone_or_space_name: to, schedule_name: sched, design_flow_rate_calculation_method: 'Flow/Zone', design_flow_rate: 0.1, source_zone_or_space_name: from })
+      e.ZoneMixing = { ab: m('Z2', 'Z1'), ba: m('Z1', 'Z2') }
     })
     record('c1x', epx)
   }
@@ -191,6 +194,13 @@ g.b2_heat_into_B_pct = pct(results.c2.B.air_into_kwh[0], results.c2.B.air_into_k
 g.b2_B_mean_dk = results.c2.B.mean_c[0] - results.c2.B.mean_c[1]; g.b2_mean_pass = Math.abs(g.b2_B_mean_dk) <= 0.5
 g.b2_change_A_kwh_recorded = [AHC(results.c2, 0) - AHC(results.c0, 0), AHC(results.c2, 1) - AHC(results.c0, 1)]
 g.c1x_vs_c1_ep_heat_into_B = [results.c1.B.air_into_kwh[1], results.c1x.B.air_into_kwh[1]]
+// Review M2 (gates written before results, brief 138 "Review fix M2 and L12").
+g.b3_heat_into_B_pct = pct(results.c3.B.air_into_kwh[0], results.c3.B.air_into_kwh[1]); g.b3_heat_pass = Math.abs(g.b3_heat_into_B_pct) <= 5
+g.b3_B_mean_dk = results.c3.B.mean_c[0] - results.c3.B.mean_c[1]; g.b3_mean_pass = Math.abs(g.b3_B_mean_dk) <= 0.5
+g.b3_B_rms_k = results.c3.B.rms_k; g.b3_rms_pass = g.b3_B_rms_k <= 1.0
+const d3Ours = AHC(results.c3, 0) - AHC(results.c3_0, 0), d3Ep = AHC(results.c3, 1) - AHC(results.c3_0, 1)
+g.b3_change_A_kwh = [d3Ours, d3Ep]; g.b3_change_pct = pct(d3Ours, d3Ep); g.b3_change_pass = Math.abs(g.b3_change_pct) <= 10
+g.b3_building_air_sum_kwh = results.c3.building_air_sum_kwh
 const report = { weather: { file: path.basename(epwPath), sha256: weather.sha256 }, options: 'QUARTER_HOUR_OPTIONS', results, gates: g }
 mkdirSync(path.join(root, 'docs/audit/138'), { recursive: true })
 writeFileSync(path.join(root, 'docs/audit/138/referee.json'), JSON.stringify(report, (_k, v) => (typeof v === 'number' ? +v.toFixed(4) : v), 1))

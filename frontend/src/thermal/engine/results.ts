@@ -64,6 +64,8 @@ export interface BreakdownLine {
     | 'interzone_air'
     /** Brief 132: a hot water store's standing loss and a pipe run's loss into the room it is in, one line each. */
     | 'store_loss_gains' | 'pipework_gains'
+    /** Review M2: a transfer drawn by an extract fan moves its outdoor make-up air from the receiving room to the source. */
+    | 'transfer_make_up'
   surface_id: string | null
   /** The profile a gains line comes from. */
   profile_id?: string
@@ -108,7 +110,7 @@ export interface ZoneResults {
    * interzone_air lines (one exposure, Rule 11). Absent when the zone has none.
    */
   interzone_air?: {
-    method: { buoyancy: string; transfer: string; air: string }
+    method: { buoyancy: string; transfer: string; air: string; make_up: string }
     openings: { id: string; kind: 'door' | 'grille' | 'open_link' | 'transfer'; other_zone_id: string; mean_flow_m3_per_h: number; hours_open: number }[]
   }
   hourly: {

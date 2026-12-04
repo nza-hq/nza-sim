@@ -32,6 +32,7 @@ export const TERMS: Record<string, string> = {
   mechanical_ventilation: 'Ventilation', interzone: 'From other zones',
   // Brief 138: the method in the label, where the number is shown (doors, grilles, open plan; stated transfers).
   interzone_air: 'Air from other rooms (door flow by CIBSE AM10 / Brown & Solvason; stated transfers)',
+  transfer_make_up: 'Make-up air for a transfer (outdoor air into the source room; the extract room takes that much less)',
   window_ventilation: 'Open windows', single_sided_turbulence: 'Open windows (gusts, one side)',
   gains_not_used: 'Gains not used (room above setpoint)',
   intermittent_heating: 'Heat not lost while heating is off or set back',
