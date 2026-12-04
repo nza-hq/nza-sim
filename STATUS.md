@@ -2,6 +2,14 @@
 
 > **Reconciled 2026-05-28** as part of Brief 72 Part 1. Source: `git log --oneline 9fde212..286f57c` (Brief 64 close → tip-of-main at brief landing). Sections below for Briefs 65–71 are git-grounded — every claim is anchored to one or more commit SHAs from that range. The Brief-64-and-earlier sections that follow stay as a historical snapshot (Brief 23-tagged in CLAUDE.md is now technically out of date for that tag; the canonical sources remain `git log`, `docs/briefs/active/`, `docs/briefs/archive/`).
 
+## 🔧 Integration of Briefs 130–139 — IN REVIEW 4 Dec 2026 on `sim2/capabilities-all`
+
+The ten overnight capability branches (#90–#99) merged together in one branch, conflicts resolved keeping both sides, plus glue the separate branches could not see. Report: `docs/audit/capabilities_integration/` (regression, everything-on example).
+- **Glue:** one hourly end-use read path (`accounts.ts hourlyEndUseLines`) for carbon, cost, peaks and load profiles, checked against the end-use lines (Rule 9; store/pipe losses and latent lines reach carbon and cost); curve heat pumps and chillers make their pipe losses and latent heat at the hour's COP, once (was Infinity/NaN or double-counted); labels where capabilities do not meet (PV not shaded by obstructions; daylight's stated obstruction angle; moisture not carried by air between rooms or a transfer's make-up air).
+- **Checks:** `vitest src/thermal src/sim2` 792 passed / 7 skipped; seam.test alone passes on main and here (~73 s each), its earlier failures only under load; `vite build` clean. Example plans with none of the new fields give main's numbers value for value (one wording change, #91's "store standing loss (none stated)").
+- **Everything on (extended school, London TMYx):** 121,437 kWh (EUI 89.3) against 123,403 (90.7) as drawn; 19.5 tCO2e and £14,529 (illustrative tariff, with 20 kWp PV) against 24.3 t and £21,449; EnergyPlus runs it with 0 severe errors (118,981 kWh against 121,147).
+- **Follow-ups:** moisture through air between rooms; PV arrays placed on the site for overshading; daylight obstruction angle from the obstructions; pipe losses against a plant's capacity; no TypeScript typecheck step in the repo.
+
 ## 🔧 Brief 131: carbon, running cost, peak demand and solar PV — IN REVIEW 4 Dec 2026 on `sim2/131-carbon-cost-pv`
 
 Linzie, 4 Dec 2026 (overnight capability round). Brief: `docs/briefs/active/131_carbon-cost-peak-pv.md`; referee: `docs/audit/131/referee.md`.

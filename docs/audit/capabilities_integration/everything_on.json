@@ -1,0 +1,413 @@
+{
+ "source": "scripts/capabilities_everything_on.mts",
+ "weather": {
+  "file": "london_sjp.epw",
+  "sha256": "0f082af32d57132475c5ed2f05245aa6608d3420ddad098ada73dddb7760776f"
+ },
+ "skipped_daylight": [
+  "Store and plant: no windows",
+  "Link corridor: no windows",
+  "Server room: no windows",
+  "lighting system LED (extension): serves rooms without daylight geometry, so not dimmed"
+ ],
+ "as_drawn": {
+  "run_s": 10.762,
+  "heating_demand_kwh": 32148,
+  "cooling_demand_kwh": 17960,
+  "end_uses_kwh": {
+   "heating|electricity": 420,
+   "heating|gas": 33346,
+   "cooling|electricity": 5612,
+   "dhw|gas": 16473,
+   "dhw_circulation|electricity": 526,
+   "pumps|electricity": 1446,
+   "fans|electricity": 6296,
+   "lighting|electricity": 10269,
+   "small_power|electricity": 43786,
+   "auxiliary|electricity": 5227
+  },
+  "total_kwh": 123403,
+  "eui_kwh_m2": 90.7,
+  "by_fuel_kwh": {
+   "electricity": 73584,
+   "gas": 49819
+  },
+  "curves": [],
+  "losses": [],
+  "fans": [
+   {
+    "id": "y6_vent",
+    "zone": "z14",
+    "kwh": 1069,
+    "mean_flow_share": 1,
+    "method": "SFP 1.8 W per l/s, stated (both fans, supply and extract); constant volume; Constant volume: design power while it runs. Fan heat into the air not counted."
+   },
+   {
+    "id": "y6_vent",
+    "zone": "z16",
+    "kwh": 740,
+    "mean_flow_share": 1,
+    "method": "SFP 1.8 W per l/s, stated (both fans, supply and extract); constant volume; Constant volume: design power while it runs. Fan heat into the air not counted."
+   },
+   {
+    "id": "y5_vent",
+    "zone": "z17",
+    "kwh": 2706,
+    "mean_flow_share": 1,
+    "method": "SFP 1.8 W per l/s, stated (both fans, supply and extract); constant volume; Constant volume: design power while it runs. Fan heat into the air not counted."
+   }
+  ],
+  "lighting_controls": [],
+  "moisture": [],
+  "interzone": 0,
+  "ground": null,
+  "obstructions": null,
+  "peaks": {
+   "electricity_kw": 17.9,
+   "gas_kw": 103.1,
+   "grid_import_kw": null
+  },
+  "pv": null,
+  "carbon_t": 24.35,
+  "cost_gbp": 21449,
+  "carbon_check": {
+   "over_end_uses_kg": 24348.735,
+   "pv_kg": 0,
+   "end_uses_plus_pv_kg": 24348.735,
+   "over_fuels_kg": 24348.735,
+   "total_kg": 24348.735,
+   "closes": true,
+   "end_use_lines_matching": "all"
+  },
+  "not_modelled": [
+   "\"Gas boiler 1 (original wing, 1998)\": controller (recorded, not yet used in the calculation)",
+   "\"Gas boiler 2 (extension, 2012)\": controller (recorded, not yet used in the calculation)",
+   "\"VRF heating (ICT suite and classroom 6)\": controller (recorded, not yet used in the calculation)",
+   "\"VRF cooling (ICT suite, classroom 6, server room)\": controller (recorded, not yet used in the calculation)",
+   "\"MVHR (hall)\": controller (recorded, not yet used in the calculation)",
+   "\"MVHR (ICT suite and classroom 6)\": controller (recorded, not yet used in the calculation)",
+   "\"Kitchen extract\": controller (recorded, not yet used in the calculation)",
+   "\"WC extract\": controller (recorded, not yet used in the calculation)",
+   "\"T8 fluorescent (original wing)\": controller (recorded, not yet used in the calculation)",
+   "\"LED (extension)\": controller (recorded, not yet used in the calculation)",
+   "the windows in \"Entrance and reception\": controller (recorded, not yet used in the calculation)",
+   "the windows in \"School office and head\": controller (recorded, not yet used in the calculation)",
+   "the windows in \"Classroom 1\": controller (recorded, not yet used in the calculation)",
+   "the windows in \"Classroom 2\": controller (recorded, not yet used in the calculation)",
+   "the windows in \"Classroom 3\": controller (recorded, not yet used in the calculation)",
+   "the windows in \"Classroom 4\": controller (recorded, not yet used in the calculation)",
+   "the windows in \"Classroom 5\": controller (recorded, not yet used in the calculation)",
+   "the windows in \"Staff room\": controller (recorded, not yet used in the calculation)",
+   "the windows in \"Pupil WCs\": controller (recorded, not yet used in the calculation)",
+   "the windows in \"Kitchen\": controller (recorded, not yet used in the calculation)",
+   "the windows in \"Hall\": controller (recorded, not yet used in the calculation)",
+   "system_groups[].pumps: pump heat into the water (not counted)"
+  ],
+  "method_notes": [
+   "Outside surfaces lose heat to the air as EnergyPlus works it out (its DOE-2 method): from the wind at each surface's height, for suburbs, and whether the wind is on that face. Surfaces are wet while it rains, from the weather file.",
+   "Outside surfaces see the sky, the ground and the air as EnergyPlus works it out, with the sky's temperature from the weather file's own sky radiation.",
+   "Inside surfaces give heat to the room's air as EnergyPlus works it out (its TARP method, and ISO 15099 for windows), from each surface's temperature.",
+   "Windows are modelled as EnergyPlus's simple glazing: the glass's own resistance from the stated U, and a glass emissivity of 0.84.",
+   "Outdoor air coming in carries heat by its own density and humidity each quarter hour, as EnergyPlus does."
+  ]
+ },
+ "everything_on": {
+  "run_s": 13.1,
+  "heating_demand_kwh": 30214,
+  "cooling_demand_kwh": 19642,
+  "end_uses_kwh": {
+   "heating|electricity": 289,
+   "heating|gas": 31951,
+   "cooling|electricity": 4693,
+   "cooling_latent|electricity": 70,
+   "humidification|electricity": 25,
+   "dhw|gas": 16473,
+   "dhw_circulation|electricity": 526,
+   "pumps|electricity": 1408,
+   "fans|electricity": 2808,
+   "lighting|electricity": 9020,
+   "small_power|electricity": 43786,
+   "auxiliary|electricity": 5227,
+   "dhw_storage_loss|gas": 879,
+   "heating_distribution_loss|gas": 4281
+  },
+  "total_kwh": 121437,
+  "eui_kwh_m2": 89.3,
+  "by_fuel_kwh": {
+   "electricity": 67852,
+   "gas": 53585
+  },
+  "curves": [
+   {
+    "id": "heating_y3",
+    "seasonal": 2.83,
+    "stated": 3.5,
+    "hours_running": 908,
+    "method": "heat pump COP and output from 4 rated points (manufacturer / BS EN 14511), bilinear in outdoor dry bulb and indoor 20 °C as rated, held at the table's edges"
+   },
+   {
+    "id": "cooling_y4",
+    "seasonal": 4.19,
+    "stated": 3.2,
+    "hours_running": 8760,
+    "method": "chiller EER and output from 4 rated points by outdoor dry bulb (linear, held at the table's ends)"
+   }
+  ],
+  "losses": [
+   {
+    "label": "Gas boiler 1 (original wing, 1998): Corridor flow and return",
+    "heat_kwh": 3939,
+    "fuel_kwh": 4281,
+    "method": "Heating pipework: 60 m, linear heat loss 0.25 W/(m·K), stated; water 70 °C, hot continuously in months 1, 2, 3, 4, 10, 11, 12"
+   },
+   {
+    "label": "Hot water cylinder (boiler 1): store",
+    "heat_kwh": 809,
+    "fuel_kwh": 879,
+    "method": "Hot water store: declared standing loss 2.5 kWh/24h (BS EN 12897:2016, measured at 65 °C in 20 °C air); store at 60 °C all year"
+   }
+  ],
+  "fans": [
+   {
+    "id": "y6_vent",
+    "zone": "z14",
+    "kwh": 160,
+    "mean_flow_share": 0.504,
+    "method": "SFP = Δp/η of both fans: supply 300 Pa ÷ 0.6 + extract 300 Pa ÷ 0.6 = 1.00 W per l/s (CIBSE Guide B2 / BS EN 16798-3); flow on demand from one steady-state CO₂ balance per room of the people present (EN 16798-1 Annex B), less its other ventilation; its air leakage is not counted (weather-driven air works it out within each step), so the flow is on the high side; Fan affinity laws with the duct static-pressure setpoint held at 25 % of the design pressure: P/P_d = f·(s + (1 − s)·f²). Fan heat into the air not counted."
+   },
+   {
+    "id": "y6_vent",
+    "zone": "z16",
+    "kwh": 204,
+    "mean_flow_share": 0.654,
+    "method": "SFP = Δp/η of both fans: supply 300 Pa ÷ 0.6 + extract 300 Pa ÷ 0.6 = 1.00 W per l/s (CIBSE Guide B2 / BS EN 16798-3); flow on demand from one steady-state CO₂ balance per room of the people present (EN 16798-1 Annex B), less its other ventilation; its air leakage is not counted (weather-driven air works it out within each step), so the flow is on the high side; Fan affinity laws with the duct static-pressure setpoint held at 25 % of the design pressure: P/P_d = f·(s + (1 − s)·f²). Fan heat into the air not counted."
+   },
+   {
+    "id": "y5_vent",
+    "zone": "z17",
+    "kwh": 663,
+    "mean_flow_share": 0.621,
+    "method": "SFP = Δp/η of both fans: supply 300 Pa ÷ 0.6 + extract 300 Pa ÷ 0.6 = 1.00 W per l/s (CIBSE Guide B2 / BS EN 16798-3); flow on demand from one steady-state CO₂ balance per room of the people present (EN 16798-1 Annex B), less its other ventilation; its air leakage is not counted (weather-driven air works it out within each step), so the flow is on the high side; Fan affinity laws with the duct static-pressure setpoint held at 25 % of the design pressure: P/P_d = f·(s + (1 − s)·f²). Fan heat into the air not counted."
+   }
+  ],
+  "lighting_controls": [
+   {
+    "zone": "Entrance and reception",
+    "saved_kwh": 142,
+    "kwh": 116
+   },
+   {
+    "zone": "School office and head",
+    "saved_kwh": 379,
+    "kwh": 396
+   },
+   {
+    "zone": "Classroom 1",
+    "saved_kwh": 446,
+    "kwh": 328
+   },
+   {
+    "zone": "Classroom 2",
+    "saved_kwh": 446,
+    "kwh": 328
+   },
+   {
+    "zone": "Classroom 3",
+    "saved_kwh": 446,
+    "kwh": 328
+   },
+   {
+    "zone": "Classroom 4",
+    "saved_kwh": 446,
+    "kwh": 328
+   },
+   {
+    "zone": "Classroom 5",
+    "saved_kwh": 446,
+    "kwh": 328
+   },
+   {
+    "zone": "Staff room",
+    "saved_kwh": 313,
+    "kwh": 267
+   },
+   {
+    "zone": "Pupil WCs",
+    "saved_kwh": 85,
+    "kwh": 303
+   },
+   {
+    "zone": "Corridor (original)",
+    "saved_kwh": 216,
+    "kwh": 343
+   }
+  ],
+  "moisture": [
+   {
+    "zone": "ICT suite",
+    "rh_mean": 42.3,
+    "rh_max": 60,
+    "hours_above_70": 0,
+    "latent_cooling_kwh": 178,
+    "humidification_kwh": 44
+   },
+   {
+    "zone": "Classroom 6",
+    "rh_mean": 43.8,
+    "rh_max": 60,
+    "hours_above_70": 0,
+    "latent_cooling_kwh": 145,
+    "humidification_kwh": 25
+   }
+  ],
+  "interzone": 4,
+  "ground": {
+   "method": "ISO 13370, B' = 13.1 m, clay or silt (Table 7)",
+   "b_prime_m": 13.08
+  },
+  "obstructions": {
+   "method": "Overshading: NZA Sim ray trace of the neighbouring blocks, trees and (when stated) the building's own zones, sunlit fraction by sun position on a 3° sky grid; sky diffuse and sky long-wave by sky view (EnergyPlus's Perez split). The document does not give where a window sits along its wall, so each window is taken as spread along its whole wall edge and gets the wall's shading: this was the largest difference from EnergyPlus in the referee (an L-shaped building shading itself: the main room's cooling fell 639 kWh here against 328 kWh in EnergyPlus, with the window drawn as a centred strip) (Brief 136)"
+  },
+  "peaks": {
+   "electricity_kw": 17.3,
+   "gas_kw": 107.1,
+   "grid_import_kw": 16.2
+  },
+  "pv": {
+   "ac_kwh": 24931,
+   "self_kwh": 21152,
+   "export_kwh": 3780,
+   "not_included": [
+    "overshading of the arrays",
+    "snow",
+    "degradation over the years",
+    "batteries",
+    "the stated obstructions (Brief 136) on the arrays: an array has no position on the site, so its sun is not shaded by them"
+   ]
+  },
+  "carbon_t": 19.47,
+  "cost_gbp": 14529,
+  "carbon_check": {
+   "over_end_uses_kg": 23851.43,
+   "pv_kg": -4378.385,
+   "end_uses_plus_pv_kg": 19473.045,
+   "over_fuels_kg": 19473.045,
+   "total_kg": 19473.045,
+   "closes": true,
+   "end_use_lines_matching": "all"
+  },
+  "not_modelled": [
+   "\"VRF heating (ICT suite and classroom 6)\": stated SCOP 3.5 (the performance curve is used)",
+   "\"VRF cooling (ICT suite, classroom 6, server room)\": stated SEER 3.2 (the performance curve is used)",
+   "\"Gas boiler 1 (original wing, 1998)\": controller (recorded, not yet used in the calculation)",
+   "\"Gas boiler 2 (extension, 2012)\": controller (recorded, not yet used in the calculation)",
+   "\"VRF heating (ICT suite and classroom 6)\": controller (recorded, not yet used in the calculation)",
+   "\"VRF cooling (ICT suite, classroom 6, server room)\": controller (recorded, not yet used in the calculation)",
+   "\"MVHR (hall)\": controller (recorded, not yet used in the calculation)",
+   "\"MVHR (ICT suite and classroom 6)\": controller (recorded, not yet used in the calculation)",
+   "\"Kitchen extract\": controller (recorded, not yet used in the calculation)",
+   "\"WC extract\": controller (recorded, not yet used in the calculation)",
+   "\"T8 fluorescent (original wing)\": controller (recorded, not yet used in the calculation)",
+   "\"LED (extension)\": controller (recorded, not yet used in the calculation)",
+   "the windows in \"Entrance and reception\": controller (recorded, not yet used in the calculation)",
+   "the windows in \"School office and head\": controller (recorded, not yet used in the calculation)",
+   "the windows in \"Classroom 1\": controller (recorded, not yet used in the calculation)",
+   "the windows in \"Classroom 2\": controller (recorded, not yet used in the calculation)",
+   "the windows in \"Classroom 3\": controller (recorded, not yet used in the calculation)",
+   "the windows in \"Classroom 4\": controller (recorded, not yet used in the calculation)",
+   "the windows in \"Classroom 5\": controller (recorded, not yet used in the calculation)",
+   "the windows in \"Staff room\": controller (recorded, not yet used in the calculation)",
+   "the windows in \"Pupil WCs\": controller (recorded, not yet used in the calculation)",
+   "the windows in \"Kitchen\": controller (recorded, not yet used in the calculation)",
+   "the windows in \"Hall\": controller (recorded, not yet used in the calculation)",
+   "system_groups[].pumps: pump heat into the water (not counted)",
+   "system_groups[].pipework: store and pipework losses are not taken from a heating plant's capacity or its hot-water-first reservation (they are added to its fuel)",
+   "zones[0].daylight.window_surface_ids: daylight through z1_glazing_5, z1_glazing_6 (not on the room's window wall, so not counted: the dimming is conservative)",
+   "zones[0].daylight.obstruction_deg: the neighbours, trees and wings in obstructions for daylight (the daylight takes its stated obstruction angle, 0°; the obstructions shade only the sun and sky on the surfaces)",
+   "zones[1].daylight.window_surface_ids: daylight through z2_glazing_5 (not on the room's window wall, so not counted: the dimming is conservative)",
+   "zones[1].daylight.obstruction_deg: the neighbours, trees and wings in obstructions for daylight (the daylight takes its stated obstruction angle, 0°; the obstructions shade only the sun and sky on the surfaces)",
+   "zones[2].daylight.obstruction_deg: the neighbours, trees and wings in obstructions for daylight (the daylight takes its stated obstruction angle, 0°; the obstructions shade only the sun and sky on the surfaces)",
+   "zones[3].daylight.obstruction_deg: the neighbours, trees and wings in obstructions for daylight (the daylight takes its stated obstruction angle, 0°; the obstructions shade only the sun and sky on the surfaces)",
+   "zones[4].daylight.obstruction_deg: the neighbours, trees and wings in obstructions for daylight (the daylight takes its stated obstruction angle, 0°; the obstructions shade only the sun and sky on the surfaces)",
+   "zones[5].daylight.obstruction_deg: the neighbours, trees and wings in obstructions for daylight (the daylight takes its stated obstruction angle, 0°; the obstructions shade only the sun and sky on the surfaces)",
+   "zones[6].daylight.obstruction_deg: the neighbours, trees and wings in obstructions for daylight (the daylight takes its stated obstruction angle, 0°; the obstructions shade only the sun and sky on the surfaces)",
+   "zones[7].daylight.obstruction_deg: the neighbours, trees and wings in obstructions for daylight (the daylight takes its stated obstruction angle, 0°; the obstructions shade only the sun and sky on the surfaces)",
+   "zones[8].daylight.obstruction_deg: the neighbours, trees and wings in obstructions for daylight (the daylight takes its stated obstruction angle, 0°; the obstructions shade only the sun and sky on the surfaces)",
+   "zones[9].daylight.obstruction_deg: the neighbours, trees and wings in obstructions for daylight (the daylight takes its stated obstruction angle, 0°; the obstructions shade only the sun and sky on the surfaces)"
+  ],
+  "method_notes": [
+   "Outside surfaces lose heat to the air as EnergyPlus works it out (its DOE-2 method): from the wind at each surface's height, for suburbs, and whether the wind is on that face. Surfaces are wet while it rains, from the weather file.",
+   "Outside surfaces see the sky, the ground and the air as EnergyPlus works it out, with the sky's temperature from the weather file's own sky radiation.",
+   "Inside surfaces give heat to the room's air as EnergyPlus works it out (its TARP method, and ISO 15099 for windows), from each surface's temperature.",
+   "Windows are modelled as EnergyPlus's simple glazing: the glass's own resistance from the stated U, and a glass emissivity of 0.84.",
+   "Outdoor air coming in carries heat by its own density and humidity each quarter hour, as EnergyPlus does.",
+   "Ground floor: ISO 13370, B' = 13.1 m, clay or silt (Table 7); exposed perimeter 208.0 m (from the drawing), walls 260 mm. Effective U 0.140 W/m²K (its layers alone 0.300), against a ground that runs 10.8 to 13.6 °C over the year, a little behind the seasons (ISO 13370 Annex F). Not modelled: ISO 13370 Annex E (edge and central regions per room): every ground floor carries the building's U per m²; the internal temperature's annual swing (H_pi): the room is taken at a constant temperature, so H_pi is shown, not used; ground water (ISO 13370 6.6.4)."
+  ]
+ },
+ "as_drawn_energyplus": {
+  "heating_demand_kwh": 30101,
+  "cooling_demand_kwh": 17805,
+  "total_kwh": 121147,
+  "eui_kwh_m2": 89.1,
+  "severe_errors": 0,
+  "fatal": 0,
+  "warnings": 5,
+  "completed": true,
+  "notes": [
+   "Overhangs and fins are not carried (EnergyPlus needs each window's real size and position, which the model does not hold yet), so 2 windows have more sun in EnergyPlus than in NZA Sim: z14_glazing_2, z16_glazing_2.",
+   "Thermal bridging: EnergyPlus has no linear bridge, so each room's bridging W/K is carried as outdoor air of exactly that conductance (heat = H × (outdoor − room air), as in the run), shown in EnergyPlus's infiltration.",
+   "Air: the building uses weather-driven air, which EnergyPlus is not given its own way yet (its AirflowNetwork). Each room takes the outdoor air the hourly run worked out for it, hour by hour (leakage, vents, windows opened by their rule, an extract fan's make-up air), so EnergyPlus checks the fabric, sun, mass, gains and setpoints but not the air.",
+   "People: their sensible heat as stated (W per person, radiant share), as the hourly run takes it; their moisture is not modelled in either.",
+   "Radiators and other emitters: EnergyPlus limits each room's heating to its emitters' output at the setpoint, held fixed (LimitCapacity); the hourly run re-rates it each hour at the room's temperature. The heat goes to the air in EnergyPlus.",
+   "MVHR: outdoor air through the room's ideal loads at its flow × (1 − heat recovery), the same heat as the stated recovery all year (the model states no summer bypass); its heat is in the room's heating and cooling. Fan electricity is from the stated SFP, as in the hourly run.",
+   "System capacity (kW) is not given to EnergyPlus yet: its rooms are limited only by their own emitters and units.",
+   "Energy: EnergyPlus gives each room's heating and cooling; the fuel and electricity come from those through the systems' stated efficiencies or performance curves, the same conversion the hourly run uses. Lighting, equipment, hot water, pumps and fans are the same inputs in both."
+  ]
+ },
+ "everything_on_energyplus": {
+  "heating_demand_kwh": 27934,
+  "cooling_demand_kwh": 19585,
+  "total_kwh": 118981,
+  "eui_kwh_m2": 87.5,
+  "severe_errors": 0,
+  "fatal": 0,
+  "warnings": 4,
+  "completed": true,
+  "notes": [
+   "Overhangs and fins are not carried (EnergyPlus needs each window's real size and position, which the model does not hold yet), so 2 windows have more sun in EnergyPlus than in NZA Sim: z14_glazing_2, z16_glazing_2.",
+   "Ground floors: EnergyPlus warms up for 147 days (the ISO 13370 soil layer's settling time), not its usual 25 at most.",
+   "Ground floors: ISO 13370, B' = 13.1 m, clay or silt (Table 7). Each is the hourly run's equivalent construction (ISO 13370 Annex F: its layers, the soil and a virtual layer) with its outer face held at the run's virtual ground temperature for each month, so EnergyPlus conducts and stores the heat through it with its own method.",
+   "Overshading: \"z11_gable_2\": no outside edge of its zone's outline faces 90°; it keeps the open sky (surfaces[99]).",
+   "Overshading: \"z11_gable_3\": no outside edge of its zone's outline faces 0°; it keeps the open sky (surfaces[100]).",
+   "Overshading: \"z11_gable_4\": no outside edge of its zone's outline faces 180°; it keeps the open sky (surfaces[101]).",
+   "Overshading: \"z12_gable_2\": no outside edge of its zone's outline faces 90°; it keeps the open sky (surfaces[104]).",
+   "Overshading: \"z12_gable_3\": no outside edge of its zone's outline faces 0°; it keeps the open sky (surfaces[105]).",
+   "Overshading: \"z12_gable_4\": no outside edge of its zone's outline faces 180°; it keeps the open sky (surfaces[106]).",
+   "Overshading: \"z13_gable_2\": no outside edge of its zone's outline faces 90°; it keeps the open sky (surfaces[109]).",
+   "Overshading: \"z13_gable_3\": no outside edge of its zone's outline faces 0°; it keeps the open sky (surfaces[110]).",
+   "Overshading: \"z13_gable_4\": no outside edge of its zone's outline faces 180°; it keeps the open sky (surfaces[111]).",
+   "Overshading: \"z14_gable_3\": no outside edge of its zone's outline faces 0°; it keeps the open sky (surfaces[115]).",
+   "Overshading: \"z14_gable_4\": no outside edge of its zone's outline faces 180°; it keeps the open sky (surfaces[116]).",
+   "Overshading: \"z15_gable_2\": no outside edge of its zone's outline faces 90°; it keeps the open sky (surfaces[119]).",
+   "Overshading: \"z15_gable_3\": no outside edge of its zone's outline faces 0°; it keeps the open sky (surfaces[120]).",
+   "Overshading: \"z15_gable_4\": no outside edge of its zone's outline faces 180°; it keeps the open sky (surfaces[121]).",
+   "Overshading: \"z16_gable_3\": no outside edge of its zone's outline faces 0°; it keeps the open sky (surfaces[125]).",
+   "Overshading: \"z16_gable_4\": no outside edge of its zone's outline faces 180°; it keeps the open sky (surfaces[126]).",
+   "Overshading: \"z17_gable_4\": no outside edge of its zone's outline faces 180°; it keeps the open sky (surfaces[131]).",
+   "Overshading (Brief 136): the neighbouring blocks are copied round each outside surface where it sits on its zone's outline, and EnergyPlus works out the shadows (polygon clipping). A wall on more than one edge of its zone is placed on its longest.",
+   "Thermal bridging: EnergyPlus has no linear bridge, so each room's bridging W/K is carried as outdoor air of exactly that conductance (heat = H × (outdoor − room air), as in the run), shown in EnergyPlus's infiltration.",
+   "Air: the building uses weather-driven air, which EnergyPlus is not given its own way yet (its AirflowNetwork). Each room takes the outdoor air the hourly run worked out for it, hour by hour (leakage, vents, windows opened by their rule, an extract fan's make-up air), so EnergyPlus checks the fabric, sun, mass, gains and setpoints but not the air.",
+   "People: their sensible heat as stated (W per person, radiant share), as the hourly run takes it; their moisture is not modelled in either.",
+   "Radiators and other emitters: EnergyPlus limits each room's heating to its emitters' output at the setpoint, held fixed (LimitCapacity); the hourly run re-rates it each hour at the room's temperature. The heat goes to the air in EnergyPlus.",
+   "MVHR: outdoor air through the room's ideal loads at its flow × (1 − heat recovery), the same heat as the stated recovery all year (the model states no summer bypass); its heat is in the room's heating and cooling. Fan electricity is from the stated SFP, as in the hourly run.",
+   "Air between rooms: doors, grilles and open-plan links use EnergyPlus's own two-way flow by air density (ZoneRefrigerationDoorMixing, Gosney and Olama), not the stated discharge coefficient; at Cd 0.6 it moves about 20 % more air than NZA Sim's formula (Brown and Solvason, CIBSE AM10) at the same temperature difference: its 0.221 coefficient with the density factor is about 10 % more, and its doorway flow factor F_Flow (1.1; 0.8 above 11 K) about 10 % more again (measured 1.20).",
+   "\"corridor_fr\": off its hours EnergyPlus lets its small tank fall to the room, so a little heat is still exchanged then.",
+   "Hot water stores and pipework: each in its room as EnergyPlus's own water heater (WaterHeater:Mixed, stand-alone) held at the water's temperature, with its loss coefficient to the room and all of the loss to the room's air, as the hourly run has it. Its heating energy is the loss.",
+   "System capacity (kW) is not given to EnergyPlus yet: its rooms are limited only by their own emitters and units.",
+   "\"VRF heating (ICT suite and classroom 6)\" follows a heat pump performance curve: its hour-by-hour output (capacity) is not given to EnergyPlus, so its rooms are not held short when it cannot keep up. Its electricity is still worked out from the curve's COP (EER) each hour on EnergyPlus's room loads, at its stated flow temperature; hours whose load is above the curve's output are counted at full output.",
+   "\"VRF cooling (ICT suite, classroom 6, server room)\" follows a chiller performance curve: its hour-by-hour output (capacity) is not given to EnergyPlus, so its rooms are not held short when it cannot keep up. Its electricity is still worked out from the curve's COP (EER) each hour on EnergyPlus's room loads, at its stated flow temperature; hours whose load is above the curve's output are counted at full output.",
+   "Energy: EnergyPlus gives each room's heating and cooling; the fuel and electricity come from those through the systems' stated efficiencies or performance curves, the same conversion the hourly run uses. Lighting, equipment, hot water, pumps and fans are the same inputs in both.",
+   "Lighting controls are carried as NZA Sim's hourly lighting (daylight dimming, split-flux, CIE overcast sky (BRE / CIBSE LG10; EnergyPlus split-flux balance), continuous to 300 lux), not worked out by EnergyPlus's Daylighting:Controls, because the model does not hold each window's real position."
+  ]
+ }
+}
