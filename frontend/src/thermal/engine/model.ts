@@ -26,6 +26,7 @@ import { calendar, GainsError, zoneGains, type ZoneGains } from './gains'
 import { VentilationError, zoneVentilation, type ZoneVentilation } from './ventilation'
 import { EmitterError, zoneCooling, zoneEmitters, type ZoneCooling, type ZoneEmitters } from './emitters'
 import { zoneHotWater } from './hotWater'
+import { resolveCurve } from './plantCurves'
 import type { NetworkPlant } from './network'
 
 export class ModelError extends Error {
@@ -387,8 +388,17 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
   // Brief 120: each enabled heating or cooling system with a stated capacity limits its zones (decision 3: only where
   // stated). 'none' lifts it with the emitters' limits. A stated capacity of 0 or less is refused by name.
   const plantGroups = options.emitter_limit === 'none' ? [] : doc.system_groups.map((g, i) => ({ g, i }))
-    .filter(({ g }) => g.enabled && (g.service === 'heating' || g.service === 'cooling') && g.capacity_kw != null)
-  for (const { g, i } of plantGroups) if (!(g.capacity_kw! > 0)) throw new ModelError('must be above 0 (kW), or left empty for no limit', `system_groups[${i}].capacity_kw`)
+    .filter(({ g }) => g.enabled && (g.service === 'heating' || g.service === 'cooling') && (g.capacity_kw != null || g.performance != null))
+  for (const { g, i } of plantGroups) if (g.capacity_kw != null && !(g.capacity_kw > 0)) throw new ModelError('must be above 0 (kW), or left empty for no limit', `system_groups[${i}].capacity_kw`)
+  // Brief 130: a heat pump's or chiller's curve gives its output each hour (plantCurves.ts); one with a library curve
+  // keeps its capacity_kw. A curve that does not read is refused by its first issue's path.
+  const curveCap = new Map<number, Float64Array | null>()
+  for (const { g, i } of plantGroups) {
+    if (g.performance == null) continue
+    const a = resolveCurve(doc, i, weather.hours)
+    if (!a.ok) throw new ModelError(a.issues[0].message, a.issues[0].path)
+    curveCap.set(i, a.curve.cap_w)
+  }
   // Sub-hourly steps and TARP convection run on the network solver (one zone is a network of one: multizone.test (c)).
   // Underfloor heating in a floor (Brief 109) is Engine 2's: its heat enters a node inside the element. So are
   // system capacities (Brief 120): their limits are shared among zones within the step.
@@ -517,11 +527,14 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
     // Review F6: hot water heated first takes at most the plant's capacity; above it, the taps get that hour's share
     // `hw_frac` (Systems serves only that, and the rest is shown short). The rooms then get nothing that hour.
     let hwFrac: Float64Array | null = null
+    const capH = curveCap.get(i) ?? null  // Brief 130: the curve's output each hour, else capacity_kw
+    const capW = capH ? capH.reduce((a, b) => Math.max(a, b), 0) : g.capacity_kw! * 1000
     if (reserved) {
-      const cap = g.capacity_kw! * 1000
-      for (let h = 0; h < H; h++) if (reserved[h] > cap) { hwFrac ??= new Float64Array(H).fill(1); hwFrac[h] = cap / reserved[h]; reserved[h] = cap }
+      for (let h = 0; h < H; h++) if (reserved[h] > (capH ? capH[h] : capW)) {
+        const cap = capH ? capH[h] : capW
+        hwFrac ??= new Float64Array(H).fill(1); hwFrac[h] = cap / reserved[h]; reserved[h] = cap }
     }
-    return { id: g.id, service: g.service as 'heating' | 'cooling', cap_w: g.capacity_kw! * 1000, zones: g.zones.map((z) => ({ zone: zIdx.get(z)!, share: g.share_pct / 100 })), reserved_w: reserved, flow: null, hw_group: g.dhw_priority_group_id ?? null, hw_frac: hwFrac }
+    return { id: g.id, service: g.service as 'heating' | 'cooling', cap_w: capW, cap_w_h: capH, zones: g.zones.map((z) => ({ zone: zIdx.get(z)!, share: g.share_pct / 100 })), reserved_w: reserved, flow: null, hw_group: g.dhw_priority_group_id ?? null, hw_frac: hwFrac }
   })
   // Review F1 (Linzie, 16 Nov 19:48): each zone's share of heating (cooling) on enabled systems with no capacity; they
   // top up a short plant's deficit in the zone.

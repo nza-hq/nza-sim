@@ -22,7 +22,11 @@
  * efficiency of 0 giving 0) are refusals here, each named by its path. A zone with demand that no group serves, or
  * whose groups' shares do not total 100 %, is refused. Proportional split only (no capacity, lead/lag or hand-off).
  *
- * Out of scope: carbon, renewables, plant curves, part load, distribution and standby losses (design note Rev A).
+ * Brief 130: a heating or cooling system that states `performance` (a heat pump's or chiller's curve) draws, each
+ * hour, the heat it gave ÷ that hour's COP (EER) with BS EN 14825 part load (plantCurves.ts), in place of its fixed
+ * efficiency; its `curves` result carries the hourly COP and the seasonal figure. Without it, nothing changes.
+ *
+ * Out of scope: carbon, renewables, distribution and standby losses (design note Rev A).
  */
 import type { ModelDocument } from '../schema/model'
 import { zoneGains, GainsError, type GainKind } from './gains'
@@ -31,6 +35,7 @@ import type { Weather } from './types'
 import { VentilationError, zoneVentilation } from './ventilation'
 import { hotWaterUse, waterHeater, zoneHotWater } from './hotWater'
 import { isDark, runPumps, scheduleFractions, ScheduleError } from './pumps'
+import { curveFuel, resolveCurve, type ResolvedCurve } from './plantCurves'
 
 export const FUELS = ['electricity', 'gas', 'oil', 'biomass', 'district_heating', 'district_cooling'] as const
 export type Fuel = (typeof FUELS)[number]
@@ -93,6 +98,46 @@ export interface SystemsResults {
   pumps: PumpResult[]
   /** Brief 114: the building's other loads (lifts, external lighting); their energy is 'auxiliary' lines by load id. */
   other_loads: OtherLoadResult[]
+  /** Brief 130: each heating or cooling system with a performance curve, in the document's order. Empty: none states one. */
+  curves: CurveResult[]
+}
+
+/**
+ * Brief 130: a heat pump's or chiller's curve over the year. Its heat and electricity are its group's served_kwh and
+ * fuel_kwh (one exposure, Rule 11); the hours it was capacity-limited are its plant's `hours_short` (ModelResults.plants).
+ */
+export interface CurveResult {
+  id: string
+  kind: 'heat_pump' | 'chiller'
+  /** The method and its source, in words: shown beside every number below (Rule 10). */
+  method: string
+  assumes: string[]
+  /** The COP (EER) achieved each hour, part load included; NaN in an hour with no output. */
+  cop_h: Float64Array
+  /** The stated efficiency_metric (SCOP / SEER), not used when the curve is: shown beside the curve's seasonal figure. */
+  stated_metric: number | null
+  hours_running: number
+  /** Hours below the minimum modulation ratio (cycling, BS EN 14825 Cd). */
+  hours_cycling: number
+  /** Hours whose source or flow temperature was outside the table (held at its edge), or ΔT below the library's 15 K. */
+  hours_outside_table: number
+  /** Hours with output above the hour's capacity: only in a run without capacity limits (emitter_limit 'none'). */
+  hours_above_capacity: number
+  /** The hour-by-hour output's lowest and highest, W. */
+  cap_min_w: number
+  cap_max_w: number
+  /** The lowest and highest full-output COP (EER) over the hours it ran. */
+  cop_min: number | null
+  cop_max: number | null
+  cd: number
+  cd_from: 'stated' | 'BS EN 14825 default'
+  min_modulation_ratio: number
+}
+
+/** Brief 130: a curve's seasonal COP (EER): its group's heat ÷ its electricity over the year; null with no output. */
+export const readSeasonalCop = (s: SystemsResults, id: string) => {
+  const g = s.groups.find((x) => x.id === id)
+  return g && g.fuel_kwh > 0 ? g.served_kwh / g.fuel_kwh : null
 }
 
 export interface PumpResult {
@@ -196,9 +241,17 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
   const groups: G[] = []
   const not_modelled: SystemsResults['not_modelled'] = []
   const profileIds = new Set(doc.profiles.map((x) => x.id))
+  const curveOf = new Map<number, ResolvedCurve>()
   doc.system_groups.forEach((g, i) => {
     if (!g.enabled) return
     const p = `system_groups[${i}]`
+    // Brief 130: a curve in place of the fixed efficiency (read once; the run read the same for its capacity).
+    if (g.performance != null) {
+      const a = resolveCurve(doc, i, hours)
+      if (!a.ok) for (const m of a.issues) miss(m.path, m.message)
+      else curveOf.set(i, a.curve)
+      if (g.efficiency_metric != null) not_modelled.push({ path: `${p}.efficiency_metric`, what: `stated ${g.service === 'cooling' ? 'SEER' : 'SCOP'} ${g.efficiency_metric} (the performance curve is used)` })
+    }
     // Brief 120: a heating or cooling system's capacity limits its zones in the run, a hot water system's its water
     // heater (below); on other services it is not used.
     if (g.capacity_kw != null && g.service !== 'heating' && g.service !== 'cooling' && g.service !== 'dhw') not_modelled.push({ path: `${p}.capacity_kw`, what: 'capacity' })
@@ -214,7 +267,7 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
     if (g.source == null) miss(`${p}.source`, 'required: what the system runs on')
     else if (!fuel) miss(`${p}.source`, `unknown source "${g.source}" (${Object.keys(SOURCE_FUEL).join(', ')})`)
     let eff: number | null = null
-    if (!thin && g.share_pct > 0) {
+    if (!thin && g.share_pct > 0 && g.performance == null) {
       eff = g.efficiency_metric
       if (eff == null) miss(`${p}.efficiency_metric`, `required: the system's ${service === 'cooling' ? 'SEER' : 'efficiency or SCOP'}`)
       else if (!(eff > 0)) miss(`${p}.efficiency_metric`, 'must be above 0')
@@ -373,7 +426,8 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
       const f = g.share / 100
       r.served_kwh += kwh * f
       const sv = servedOf(g)
-      for (let h = 0; h < H; h++) { r.fuel_w[h] += (w[h] * f) / g.eff!; sv[h] += w[h] * f }
+      const cv = curveOf.has(g.i)  // Brief 130: its electricity follows its curve, below
+      for (let h = 0; h < H; h++) { if (!cv) r.fuel_w[h] += (w[h] * f) / g.eff!; sv[h] += w[h] * f }
     }
   }
   // Review F1 (Linzie, 16 Nov 19:48, "the boiler tops up"): a zone served by a system with a capacity takes from it what
@@ -392,7 +446,8 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
       const r = groupOut(g)
       const sv = servedOf(g)
       let k = 0
-      for (let h = 0; h < H; h++) { k += w[h]; r.fuel_w[h] += w[h] / g.eff!; sv[h] += w[h] }
+      const cv = curveOf.has(g.i)
+      for (let h = 0; h < H; h++) { k += w[h]; if (!cv) r.fuel_w[h] += w[h] / g.eff!; sv[h] += w[h] }
       r.served_kwh += k / 1000
     }
     for (const g of capped) {
@@ -410,6 +465,30 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
     const g = groups.find((x) => x.id === p.id)
     const served = g ? out.get(g.i)?.served_kwh ?? 0 : 0
     if (Math.abs(served - p.delivered_kwh) > SERVED_TOL(p.delivered_kwh)) throw new ServedError(`"${p.id}" serves ${served} kWh, but the run says it delivered ${p.delivered_kwh} kWh`)
+  }
+  // Brief 130: each curve system's electricity from the heat (cooling) it gave each hour, at that hour's COP (EER).
+  const curves: CurveResult[] = []
+  for (const g of groups) {
+    const c = curveOf.get(g.i)
+    if (!c) continue
+    const sv = servedW.get(g.i) ?? new Float64Array(H)
+    const run = curveFuel(c, sv)
+    const r = groupOut(g)
+    for (let h = 0; h < H; h++) r.fuel_w[h] += run.fuel_w[h]
+    let on = 0, outside = 0, cmin = Infinity, cmax = -Infinity, kmin = Infinity, kmax = -Infinity
+    for (let h = 0; h < H; h++) {
+      const cap = c.cap_w ? c.cap_w[h] : c.cap_const_w!
+      cmin = Math.min(cmin, cap); cmax = Math.max(cmax, cap)
+      if (!(sv[h] > 0)) continue
+      on++; if (c.outside[h]) outside++
+      kmin = Math.min(kmin, c.cop[h]); kmax = Math.max(kmax, c.cop[h])
+    }
+    curves.push({
+      id: g.id, kind: c.kind, method: c.method, assumes: c.assumes, cop_h: run.cop_h, stated_metric: doc.system_groups[g.i].efficiency_metric,
+      hours_running: on, hours_cycling: run.hours_cycling, hours_outside_table: outside, hours_above_capacity: run.hours_above_capacity,
+      cap_min_w: H ? cmin : 0, cap_max_w: H ? cmax : 0, cop_min: on ? kmin : null, cop_max: on ? kmax : null,
+      cd: c.cd, cd_from: c.cd_from, min_modulation_ratio: c.min_modulation_ratio,
+    })
   }
   // Brief 120: a hot water system with its heater's output takes its share of every zone's draw into one store; the
   // others serve each zone's draw as before. What a short heater's taps did not get is not served (Rule 9: it is
@@ -579,7 +658,7 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
   return {
     ok: true,
     systems: {
-      groups: groupsOut, ungrouped, end_uses, by_fuel, electricity_w, dhw: dhwInfo, water_heaters, zone_demand, floor_m2, not_modelled, pumps, other_loads,
+      groups: groupsOut, ungrouped, end_uses, by_fuel, electricity_w, dhw: dhwInfo, water_heaters, zone_demand, floor_m2, not_modelled, pumps, other_loads, curves,
     },
   }
 }
