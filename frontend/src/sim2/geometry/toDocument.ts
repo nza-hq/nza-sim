@@ -22,6 +22,7 @@
  * room count). They stay in the editor's plan; the Engine 1 thread holds window positions for schema 2.2.
  */
 import pc from 'polygon-clipping'
+import { energyToDocument } from './energy'
 import { ModelDocument, SCHEMA_VERSION } from '../../thermal/schema/model'
 import { TODAY } from '../../thermal/schema/upgrade'
 import { ALWAYS, FINISH_KEY, finishesOf, floorsOf, type PlanFloor, WINDOW_STYLES, allWindows, edgesOf, facade4, type FabricElement, hotWaterOnSpaces, isWet, lightingBy, roomLuminaires, coolingKind, profileOf, isTemperature, tempRange, noDhw, type Plan, type PlanSystem, SERVICES, type Service, type SpaceType, ringArea, wallRuns, noBuildingInputs } from './plan'
@@ -953,6 +954,8 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
       }
       return ctl.length ? { controls: ctl } : {}
     })(),
+    // Brief 131: carbon factors, tariffs and PV, written once something complete is typed.
+    ...(() => { const energy = energyToDocument(plan.energy, notes); return energy ? { energy } : {} })(),
     weather_ref: { kind: 'legacy', id: 'unassigned' },
     library_refs: libraryRefs(),
   }
