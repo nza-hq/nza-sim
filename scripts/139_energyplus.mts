@@ -113,6 +113,8 @@ const strip = (r: typeof A) => ({ ...r, site: undefined, weather: undefined })
 const result = {
   source: 'scripts/139_energyplus.mts', base: { file: baseName, sha256: wBase.sha256 }, morphed_sha256: wFut.sha256, factors: TEST,
   month_stats: (await import('../frontend/src/thermal/engine/morph')).morphWeather(wBase.weather, TEST).months,
+  sky_ir_change_pct: (await import('../frontend/src/thermal/engine/morph')).morphWeather(wBase.weather, TEST).sky_ir_change_pct,
+  morph_notes: morphed.future.kind === 'morphed' ? morphed.future.notes : [],
   runs: [strip(A), strip(B)], gates,
 }
 writeFileSync(outPath, JSON.stringify(result, null, 1) + '\n')

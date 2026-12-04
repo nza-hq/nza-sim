@@ -15,7 +15,7 @@ const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 /** The triangle: −6 at 03:00 (EPW hour 3), +6 at 15:00, integer steps; sums to 0 over a day. */
 const tri = (hr: number) => { const d = (hr - 3 + 24) % 24; return d <= 12 ? -6 + d : 6 - (d - 12) }
 
-function makeEpw(): string {
+function makeEpw(edit?: (i: number, f: string[]) => void): string {
   const head = [
     'LOCATION,Testville,ENG,GBR,Test,000000,51.5,-0.1,0.0,5.0',
     'DESIGN CONDITIONS,0', 'TYPICAL/EXTREME PERIODS,0', 'GROUND TEMPERATURES,0',
@@ -28,6 +28,7 @@ function makeEpw(): string {
       String(10 + m + tri(hr)), '5.0', '70', '101000', '0', '0', '300',
       day ? '400' : '0', day ? '500' : '0', day ? '150' : '0', day ? '40000' : '0', day ? '45000' : '0', day ? '16000' : '0', day ? '5000' : '9999',
       '180', '4.00', '6', '4', '9999', '99999', '9', '999999999', '0', '0.1', '0', '88', '0.16', '0', '1']
+    edit?.(rows.length, f)
     rows.push(f.join(','))
   }
   return [...head, ...rows].join('\r\n') + '\r\n'
@@ -91,9 +92,12 @@ describe('Brief 139 (a): morphing by hand', () => {
     const text = makeEpw()
     const out = await morphEpw(bytes(text), TEST_FACTORS)
     const m2 = await parseEpw(bytes(out.text))
+    const w = await parseEpw(bytes(text))
     for (let i = 0; i < m2.hours.count; i += 97) {
+      // The RH field: the file's 70 % − 3 points. The humidity carried (dew point): the file's own dry bulb and dew point
+      // (review M4), shifted by the same −3 points, at the new dry bulb.
       expect(m2.hours.relative_humidity[i]).toBeCloseTo(67, 9)
-      expect(Math.abs(rhOf(m2.hours.dry_bulb[i], m2.hours.dew_point[i]) - 67)).toBeLessThan(0.5)
+      expect(Math.abs(rhOf(m2.hours.dry_bulb[i], m2.hours.dew_point[i]) - (rhOf(w.hours.dry_bulb[i], w.hours.dew_point[i]) - 3))).toBeLessThan(0.5)
     }
     // Held to 100: +40 points on 70 %.
     const wet = { ...TEST_FACTORS, months: TEST_FACTORS.months.map((m) => ({ ...m, rh_points: 40 })) }
@@ -132,6 +136,57 @@ describe('Brief 139 (a): morphing by hand', () => {
   })
 })
 
+describe('Brief 139 review fixes (M3 missing codes, M4 zero change)', () => {
+  it('M4: all changes zero gives the identical weather year, field for field', async () => {
+    const zero: ChangeFactors = { ...TEST_FACTORS, months: Array.from({ length: 12 }, () => ({ dt_mean_k: 0, dt_max_k: 0, dt_min_k: 0, rh_points: 0, solar_pct: 0, wind_pct: 0, cloud_points: 0, pressure_hpa: 0 })) }
+    for (const text of [makeEpw(), ...(LONDON && fs.existsSync(LONDON) ? [new TextDecoder('latin1').decode(fs.readFileSync(LONDON))] : [])]) {
+      const w = await parseEpw(bytes(text))
+      const out = await morphEpw(bytes(text), zero)
+      const m = await parseEpw(bytes(out.text))
+      for (const k of ['dry_bulb', 'dew_point', 'relative_humidity', 'pressure', 'global_horizontal', 'direct_normal', 'diffuse_horizontal', 'wind_speed', 'wind_direction', 'total_sky_cover', 'opaque_sky_cover', 'horizontal_infrared'] as const) {
+        const a = w.hours[k] as Float64Array, b = m.hours[k] as Float64Array
+        for (let i = 0; i < w.hours.count; i++) if (!(Number.isNaN(a[i]) && Number.isNaN(b[i]))) expect(b[i], `${k} hour ${i}`).toBe(a[i])
+      }
+      expect(out.morph.sky_ir_change_pct).toBeCloseTo(0, 9)
+    }
+  })
+
+  it('M3: missing codes (wind 999, pressure 999999, cloud 99, RH 999) are written back unmorphed', async () => {
+    const text = makeEpw((i, f) => {
+      if (i === 100) f[21] = '999'
+      if (i === 101) f[9] = '999999'
+      if (i === 102) { f[22] = '99'; f[23] = '99' }
+      if (i === 103) f[8] = '999'
+      if (i === 104) f[7] = '99.9'  // dew point missing: worked from the RH field
+    })
+    const f = { ...TEST_FACTORS, months: TEST_FACTORS.months.map((m) => ({ ...m, cloud_points: 10, pressure_hpa: 2 })) }
+    const out = await morphEpw(bytes(text), f)
+    const rows = out.text.split('\r\n')
+    const field = (i: number, k: number) => rows[i + 8].split(',')[k]
+    expect(field(100, 21)).toBe('999')
+    expect(field(101, 9)).toBe('999999')
+    expect([field(102, 22), field(102, 23)]).toEqual(['99', '99'])
+    expect(field(103, 8)).toBe('999')
+    // Their neighbours are morphed: wind ×0.98, pressure +200 Pa, cloud +1 tenth.
+    expect(field(99, 21)).toBe('3.92')
+    expect(field(99, 9)).toBe('101200')
+    expect([field(99, 22), field(99, 23)]).toEqual(['7.0', '5.0'])
+    // Dew point missing, RH 70 − 3 = 67 at the new dry bulb.
+    const m2 = await parseEpw(bytes(out.text))
+    expect(m2.hours.dew_point[104]).toBeCloseTo(dewPointOf(m2.hours.dry_bulb[104], 67), 2)
+    // Both missing: refused by line.
+    const both = makeEpw((i, f) => { if (i === 5) { f[7] = '99.9'; f[8] = '999' } })
+    await expect(morphEpw(bytes(both), f)).rejects.toThrow(/EPW line 14: both the dew point and the relative humidity are missing/)
+  })
+
+  it('the sky infrared note states its computed size', async () => {
+    const r = morphWeather(await parseEpw(bytes(makeEpw())), TEST_FACTORS)
+    expect(r.sky_ir_change_pct).toBeGreaterThan(0)
+    const pct = `+${r.sky_ir_change_pct!.toFixed(1)} % mean on these change factors`
+    expect(r.notes.find((n) => n.startsWith('Sky infrared'))).toContain(pct)
+  })
+})
+
 const LONDON = process.env.NZA_LONDON_EPW ?? ''
 describe.skipIf(!LONDON || !fs.existsSync(LONDON))('Brief 139 (a) on London TMYx (local file, not committed)', () => {
   it('A2, A4, A5 on the real file', async () => {
@@ -144,7 +199,10 @@ describe.skipIf(!LONDON || !fs.existsSync(LONDON))('Brief 139 (a) on London TMYx
     for (let i = 0; i < w.hours.count; i++) {
       const m = w.hours.month[i] - 1
       s0[m] += w.hours.dry_bulb[i]; s1[m] += m2.hours.dry_bulb[i]; n[m]++
-      worstRh = Math.max(worstRh, Math.abs(rhOf(m2.hours.dry_bulb[i], m2.hours.dew_point[i]) - m2.hours.relative_humidity[i]))
+      // Review M4: the humidity carried is the file's own (its dry bulb and dew point) − 3 points; the file's RH field
+      // itself differs from its own dry bulb and dew point by up to ~4 points (integer RH), so it is not the reference.
+      const base = Math.min(100, Math.max(0, rhOf(w.hours.dry_bulb[i], w.hours.dew_point[i]) - 3))
+      worstRh = Math.max(worstRh, Math.abs(rhOf(m2.hours.dry_bulb[i], m2.hours.dew_point[i]) - base))
       g0 += w.hours.global_horizontal[i]; g1 += m2.hours.global_horizontal[i]; d0 += w.hours.diffuse_horizontal[i]; d1 += m2.hours.diffuse_horizontal[i]
     }
     for (let m = 0; m < 12; m++) expect(Math.abs(s1[m] / n[m] - s0[m] / n[m] - season(m))).toBeLessThan(0.005)

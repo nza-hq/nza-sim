@@ -4,7 +4,7 @@
   "file": "london_sjp.epw",
   "sha256": "0f082af32d57132475c5ed2f05245aa6608d3420ddad098ada73dddb7760776f"
  },
- "morphed_sha256": "ac9755f86bf56f0cfa9a5c11a0efa359080a9ddb92c989356aa0e66c8b571402",
+ "morphed_sha256": "7ddb2192cd14d4e608fbfb1424d41a0e7c3ebcfc63a808202d9e67c751ce298d",
  "factors": {
   "source": "Brief 139 test deltas, not a climate projection",
   "scenario": "test",
@@ -206,6 +206,19 @@
    "solar_factor": 1.04
   }
  ],
+ "sky_ir_change_pct": 3.3393681938530095,
+ "morph_notes": [
+  "Method: Belcher, Hacker & Powell (2005) shift and stretch. Change factors: Brief 139 test deltas, not a climate projection; test; test (as stated).",
+  "Dry bulb: shifted by the mean change and stretched by the change in daily range.",
+  "Relative humidity: shifted by the stated change (held to 0–100 %); the dew point is worked out at the new dry bulb from the file's own humidity (its dry bulb and dew point) shifted by the same change.",
+  "Sun: global, diffuse and direct stretched by one factor a month, keeping the file's split.",
+  "Wind speed: stretched by the stated change; direction as in the file.",
+  "Cloud cover: no change stated, as in the file.",
+  "Pressure: no change stated, as in the file.",
+  "Sky infrared: +3.3 % mean on these change factors: the file's value scaled by the change in Clark and Allen's sky (EnergyPlus's own) between the file's hour and the morphed hour. This step is NZA Sim's, not part of the morphing method.",
+  "Missing hours in the file (EPW missing codes) are kept as missing, for EnergyPlus and the run to fill as they always do.",
+  "Kept as in the file: rain, wind direction, present weather, ground temperatures in the header (the run and EnergyPlus take the ground from the morphed year's mean dry bulb)."
+ ],
  "runs": [
   {
    "label": "base",
@@ -236,12 +249,12 @@
    "severe": 0,
    "warnings": 3,
    "heating_kwh": {
-    "nza": 11177.733109547637,
-    "ep": 10311.936146000004
+    "nza": 11175.643327009948,
+    "ep": 10310.069044
    },
    "cooling_kwh": {
-    "nza": 18980.42654328963,
-    "ep": 19468.935057000002
+    "nza": 18980.744644930848,
+    "ep": 19469.28221400004
    },
    "warmest_zone": {
     "name": "Main hall",
@@ -287,16 +300,16 @@
   "B3": {
    "pass": true,
    "delta_heating_kwh": {
-    "nza": -5102.91633454974,
-    "ep": -4826.262000999992
+    "nza": -5105.006117087429,
+    "ep": -4828.129102999996
    },
    "gap_pct_of_ep": -5.7
   },
   "B4": {
    "pass": true,
    "delta_cooling_kwh": {
-    "nza": 2618.4981524610557,
-    "ep": 2741.2003639999202
+    "nza": 2618.816254102272,
+    "ep": 2741.5475209999568
    },
    "gap_pct_of_ep": -4.5
   }

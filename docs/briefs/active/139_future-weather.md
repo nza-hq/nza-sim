@@ -94,8 +94,8 @@ All gates pass. Full numbers: `docs/audit/139/referee.md` and `referee.json`.
 | B0 | 0 severe errors on the morphed EPW |
 | B1 | EnergyPlus's own outdoor dry bulb, dew point and wind at every hour end equal ours: max difference 0.000 |
 | B2 | annual diffuse and direct ×1.0400 in both |
-| B3 | Δ heating NZA Sim −5,103 kWh, EnergyPlus −4,826 kWh (gap −5.7 % of EP's Δ; gate ±20 %) |
-| B4 | Δ cooling NZA Sim +2,618 kWh, EnergyPlus +2,741 kWh (gap −4.5 %; gate ±30 %) |
+| B3 | Δ heating NZA Sim −5,105 kWh, EnergyPlus −4,828 kWh (gap −5.7 % of EP's Δ; gate ±20 %) |
+| B4 | Δ cooling NZA Sim +2,619 kWh, EnergyPlus +2,742 kWh (gap −4.5 %; gate ±30 %) |
 
 **Files.** New: `thermal/engine/morph.ts`, `sim2/run/futureWeather.ts`, `sim2/run/FutureWeatherPick.tsx`,
 `scripts/139_energyplus.mts`, tests `139_morph.test.ts` and `139_futureWeather.test.ts`. Small edits: `sim2/run/weather.ts`
@@ -104,3 +104,9 @@ All gates pass. Full numbers: `docs/audit/139/referee.md` and `referee.json`.
 `method_notes`), `ResultsPanel.tsx` (weather panel, strip), `EnergyPlusCompare.tsx` (weather label under the table), `run.css`.
 `epw.ts` needed no change: a CIBSE TM49 DSY/TRY is an EPW and loads as one (the loader takes 8,760 or 8,784 rows;
 not tried on a real CIBSE file, which is licensed and not available here).
+
+**Review (PR #95).**
+- M3: missing-value codes are now kept, not morphed.
+- M4: humidity is carried from the file's own dry bulb and dew point, so zero changes give the identical year. A4's reference was restated to match.
+- The sky infrared note now states its computed change (+3.3 % on London with the test deltas).
+- Re-run: all gates pass. Details are in `docs/audit/139/referee.md`.
