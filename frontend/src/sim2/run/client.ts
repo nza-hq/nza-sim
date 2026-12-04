@@ -4,6 +4,7 @@
  */
 import type { Level, WhatIf } from './seam'
 import type { WorkerIn, WorkerOut } from './worker'
+import type { FutureWeather } from './weather'
 
 export type RunAnswer = Extract<WorkerOut, { type: 'result' }>
 export type WeatherAnswer = Extract<WorkerOut, { type: 'weather' }>
@@ -23,8 +24,8 @@ export class RunClient {
       if (m.type === 'result') { if (m.id === this.seq) this.onResult(m) } else if (m.type === 'instant') { if (m.id === this.iseq) this.onInstant?.(m) } else this.onWeather(m)
     }
   }
-  setWeather(bytes: Uint8Array, file_name: string, source: 'local' | 'organisation') {
-    this.send({ type: 'weather', bytes, file_name, source })
+  setWeather(bytes: Uint8Array, file_name: string, source: 'local' | 'organisation', future: FutureWeather | null = null) {
+    this.send({ type: 'weather', bytes, file_name, source, future })
   }
   clearWeather() { this.send({ type: 'clear_weather' }) }
   /**

@@ -36,7 +36,7 @@ import { COOLING_KINDS, ModelDocument, type Surface } from '../../thermal/schema
 type SurfaceKind = Surface['kind']
 import { upgradeDocument } from '../../thermal/schema/upgrade'
 import { CONSTRUCTIONS, resolveConstructions, type LibraryItem, type Missing } from './library'
-import type { WeatherChoice } from './weather'
+import { weatherLabel, type WeatherChoice } from './weather'
 import type { Weather } from '../../thermal/engine/types'
 import { seriesCatalogue, type SeriesSet } from './series'
 import type { SystemsResults } from '../../thermal/engine/systems'
@@ -158,7 +158,8 @@ export interface Summary {
   run_ms: number
   /** Steps the year was run in per hour: 4 from the product (runOptionsFor, Linzie 17 Nov 10:27); a caller's own options may differ. */
   steps_per_hour: number
-  weather: { file_name: string; station: string; sha256: string }
+  /** Brief 139: `label` "weather: <file>" or "weather: <file> morphed by <source, scenario, period>" (weatherLabel). */
+  weather: { file_name: string; station: string; sha256: string; label: string }
   /** Brief 125: how the run treated what is not in the model's inputs, in words (shown under its balance). */
   method_notes: string[]
   building: { floor_m2: number; heating_kwh: number; cooling_kwh: number; peak_heating_w: number; peak_cooling_w: number; monthly: Monthly }
@@ -625,8 +626,9 @@ export function simulate(
   const kept: { systems?: SystemsResults } = {}
   const summary: Summary = {
     engine: results.engine, run_ms: results.run_ms, steps_per_hour: options.time_step?.steps_per_hour ?? 1,
-    weather: { file_name: weather.file_name, station: weather.station, sha256: weather.sha256 },
-    method_notes: methodNotes(doc, weather.weather, options),
+    weather: { file_name: weather.file_name, station: weather.station, sha256: weather.sha256, label: weatherLabel(weather) },
+    // Brief 139: a morphed year says how it was made, with the rest of the method.
+    method_notes: [...methodNotes(doc, weather.weather, options), ...(weather.future?.kind === 'morphed' ? weather.future.notes.map((n) => `Future weather. ${n}`) : weather.future?.kind === 'stated' ? [`Future weather: a file stated to be ${weather.future.stated}; read as any EPW.`] : [])],
     building: {
       floor_m2: readDocFloorM2(doc),
       heating_kwh: readBuildingHeatingKwh(results), cooling_kwh: readBuildingCoolingKwh(results),
@@ -982,6 +984,8 @@ function hourlyLines(s: Extract<ReturnType<typeof runSystems>, { ok: true }>['sy
  */
 export interface InstantEstimate {
   label: 'Monthly estimate (static)'
+  /** Brief 139: the weather it was worked out on (weatherLabel). */
+  weather_label: string
   engine: 'monthly-static'
   run_ms: number
   building: { floor_m2: number; heating_kwh: number; cooling_kwh: number }
@@ -1014,7 +1018,7 @@ export function instantEstimate(doc: ModelDocument, deps: { weather: WeatherChoi
   return {
     ok: true,
     estimate: {
-      label: 'Monthly estimate (static)', engine: r.engine, run_ms: r.run_ms,
+      label: 'Monthly estimate (static)', weather_label: weatherLabel(deps.weather!), engine: r.engine, run_ms: r.run_ms,
       building: { floor_m2: readDocFloorM2(doc), heating_kwh: r.zones.reduce((s, z) => s + z.heating_kwh, 0), cooling_kwh: r.zones.reduce((s, z) => s + z.cooling_kwh, 0) },
       monthly: { heating_kwh: sum12((z) => z.monthly.heating_kwh), cooling_kwh: sum12((z) => z.monthly.cooling_kwh) },
       breakdown: byTerm(r.zones),

@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Level, Missing, Summary } from './seam'
 import { energyPlusStatus, type EnergyPlusStatus, type EnergyPlusSummary } from './energyplus'
+import type { FutureWeather } from './weather'
 import type { EpWorkerIn, EpWorkerOut } from './energyplusWorker'
 
 export type EnergyPlusState =
@@ -17,7 +18,7 @@ export type EnergyPlusState =
 
 export interface EnergyPlusRequest {
   doc: unknown; level: Level; fabric_heat_c: number | null
-  weather: { bytes: Uint8Array; name: string; source: 'local' | 'organisation' } | null
+  weather: { bytes: Uint8Array; name: string; source: 'local' | 'organisation'; future?: FutureWeather | null } | null
 }
 
 /** Held by useRun, so the strip's button and the results' panel share one run. */
@@ -52,7 +53,7 @@ export function useEnergyPlus(request: () => EnergyPlusRequest) {
     const id = ++seq.current
     ranFor.current = r.doc
     setState({ kind: 'running', stage: 'preparing', elapsed_s: 0 })
-    const msg: EpWorkerIn = { type: 'run', id, doc: r.doc, level: r.level, fabric_heat_c: r.fabric_heat_c, weather: { bytes: r.weather.bytes.slice(), file_name: r.weather.name, source: r.weather.source } }
+    const msg: EpWorkerIn = { type: 'run', id, doc: r.doc, level: r.level, fabric_heat_c: r.fabric_heat_c, weather: { bytes: r.weather.bytes.slice(), file_name: r.weather.name, source: r.weather.source, future: r.weather.future ?? null } }
     worker.current.postMessage(msg)
   }
   return { state, status, run }
@@ -109,6 +110,8 @@ export function EnergyPlusCompare({ ep, current, disabled }: { ep: EnergyPlusRun
         }
         return (
           <div className={stale ? 'rp-stale' : undefined}>
+            {/* Brief 139: both columns ran on this weather (the same bytes). */}
+            <p className="rp-foot">Both columns: {e.weather_label}.</p>
             {stale && <p className="rp-note">The model has changed since this EnergyPlus run. Run it again to compare the model as it is now.</p>}
             <table className="rp-table">
               <thead><tr><th></th><th>{oursLabel}</th><th>{epLabel}</th><th>NZA Sim vs EnergyPlus</th></tr></thead>

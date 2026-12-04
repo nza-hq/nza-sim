@@ -10,7 +10,9 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { useAuth } from '../../auth/AuthGate'
 import { RunClient, type InstantAnswer, type RunAnswer, type WeatherAnswer } from './client'
-import { BUCKET, listOrganisationWeather, saveToOrganisation } from './weather'
+import { BUCKET, listOrganisationWeather, morphedWeatherBytes, saveToOrganisation, type FutureWeather } from './weather'
+import type { ChangeFactors } from '../../thermal/engine/morph'
+import { FutureWeatherPick } from './FutureWeatherPick'
 import type { InstantEstimate, Level, Missing, Summary, WhatIf } from './seam'
 import { EmitterSizing } from './EmitterSizing'
 import { EnergyPlusButton, EnergyPlusCompare, useEnergyPlus } from './EnergyPlusCompare'
@@ -113,7 +115,7 @@ export type InstantState =
 export function useRun(doc: unknown, previewDoc: unknown = null, hold = false) {
   const auth = useAuth()
   const [state, setState] = useState<State>({ kind: 'idle' })
-  const [weather, setWeather] = useState<{ file_name: string; station: string } | null>(null)
+  const [weather, setWeather] = useState<{ file_name: string; station: string; label: string; future: FutureWeather | null } | null>(null)
   const [weatherError, setWeatherError] = useState<string | null>(null)
   const [orgFiles, setOrgFiles] = useState<string[] | null>(null)
   const localFile = useRef<{ bytes: Uint8Array; name: string } | null>(null)
@@ -164,7 +166,7 @@ export function useRun(doc: unknown, previewDoc: unknown = null, hold = false) {
         setRanFor(ranDoc.current)
       },
       (w: WeatherAnswer) => {
-        if (w.ok) { setWeather({ file_name: w.file_name, station: w.station }); setWeatherError(null) }
+        if (w.ok) { setWeather({ file_name: w.file_name, station: w.station, label: w.label, future: w.future }); setWeatherError(null) }
         else { setWeather(null); setWeatherError(w.error) }
         if (latestHold.current) { askInstant(); return }
         setState({ kind: 'running' })
@@ -196,7 +198,10 @@ export function useRun(doc: unknown, previewDoc: unknown = null, hold = false) {
   const [previewState, setPreviewState] = useState<State>({ kind: 'idle' })
   const latestPreview = useRef(previewDoc)
   latestPreview.current = previewDoc
-  const weatherBytes = useRef<{ bytes: Uint8Array; name: string; source: 'local' | 'organisation' } | null>(null)
+  const weatherBytes = useRef<{ bytes: Uint8Array; name: string; source: 'local' | 'organisation'; future: FutureWeather | null } | null>(null)
+  /** Brief 139: the file as chosen; a morphed year is made from it and sent in its place (weatherBytes). */
+  const baseWeather = useRef<{ bytes: Uint8Array; name: string; source: 'local' | 'organisation' } | null>(null)
+  const [futureError, setFutureError] = useState<string | null>(null)
   const previewClient = () => {
     if (preview.current) return preview.current
     try {
@@ -212,18 +217,47 @@ export function useRun(doc: unknown, previewDoc: unknown = null, hold = false) {
       )
       preview.current = p
       const wb = weatherBytes.current
-      if (wb) p.setWeather(wb.bytes.slice(), wb.name, wb.source)
+      if (wb) p.setWeather(wb.bytes.slice(), wb.name, wb.source, wb.future)
       return p
     } catch (e) {
       setPreviewState({ kind: 'error', message: (e as Error).message || 'the browser blocked the background worker' })
       return null
     }
   }
-  const sendWeather = (bytes: Uint8Array, name: string, source: 'local' | 'organisation') => {
-    weatherBytes.current = { bytes, name, source }
-    client.current?.setWeather(bytes.slice(), name, source)
-    preview.current?.setWeather(bytes.slice(), name, source)
-    instClient.current?.setWeather(bytes.slice(), name, source)
+  const sendWeather = (bytes: Uint8Array, name: string, source: 'local' | 'organisation', future: FutureWeather | null = null) => {
+    if (!future) baseWeather.current = { bytes, name, source }
+    setFutureError(null)
+    weatherBytes.current = { bytes, name, source, future }
+    client.current?.setWeather(bytes.slice(), name, source, future)
+    preview.current?.setWeather(bytes.slice(), name, source, future)
+    instClient.current?.setWeather(bytes.slice(), name, source, future)
+  }
+  /**
+   * Brief 139: future weather for the chosen file. 'morph': the file morphed by stated change factors (the morphed EPW
+   * is what the run, the estimate and EnergyPlus all read); 'stated': the file is already future weather, as the
+   * person says; null: the file as it is.
+   */
+  const setFuture = async (f: { kind: 'morph'; factors: ChangeFactors } | { kind: 'stated'; stated: string } | null) => {
+    const b = baseWeather.current
+    if (!b) { setFutureError('Choose a weather file first.'); return }
+    try {
+      if (!f) { sendWeather(b.bytes, b.name, b.source); return }
+      if (f.kind === 'stated') {
+        if (!f.stated.trim()) throw new Error('say what this future weather file is (for example its CIBSE TM49 name)')
+        const future: FutureWeather = { kind: 'stated', stated: f.stated.trim() }
+        sendFuture(b.bytes, b.name, b.source, future)
+        return
+      }
+      const m = await morphedWeatherBytes(b.bytes, b.name, f.factors)
+      sendFuture(m.bytes, b.name, b.source, m.future)
+    } catch (e) { setFutureError((e as Error).message) }
+  }
+  const sendFuture = (bytes: Uint8Array, name: string, source: 'local' | 'organisation', future: FutureWeather) => {
+    setFutureError(null)
+    weatherBytes.current = { bytes, name, source, future }
+    client.current?.setWeather(bytes.slice(), name, source, future)
+    preview.current?.setWeather(bytes.slice(), name, source, future)
+    instClient.current?.setWeather(bytes.slice(), name, source, future)
   }
   useEffect(() => {
     if (!previewDoc) { setPreviewState({ kind: 'idle' }); return }
@@ -292,7 +326,7 @@ export function useRun(doc: unknown, previewDoc: unknown = null, hold = false) {
     const l = latestLevel.current
     return { doc: latestDoc.current, level: l.level, fabric_heat_c: l.level === 'fabric' ? l.c : null, weather: weatherBytes.current }
   })
-  return { auth, doc, energyPlus, state, busy, previewState, instant, hold, hourlyStale, runHourly, level, setLevel, fabricC, setFabricC, whatIf, setWhatIf, weather, weatherError, orgFiles, saveNote, onLocal, onOrg, canSave, onSave, hasLocalFile: () => !!localFile.current }
+  return { auth, doc, energyPlus, state, busy, previewState, instant, hold, hourlyStale, runHourly, level, setLevel, fabricC, setFabricC, whatIf, setWhatIf, weather, weatherError, orgFiles, saveNote, onLocal, onOrg, canSave, onSave, hasLocalFile: () => !!localFile.current, setFuture, futureError }
 }
 export type Run = ReturnType<typeof useRun>
 
@@ -302,7 +336,7 @@ export function WeatherPick({ run }: { run: Run }) {
   return (
     <div className="rp-weather">
       <span className="rp-label">Weather</span>
-      {weather ? <span><b>{weather.file_name}</b> · {weather.station}</span> : <span className="rp-none">No weather file</span>}
+      {weather ? <span><b>{weather.file_name}</b> · {weather.station}{weather.future && <><br /><i>{weather.label}</i></>}</span> : <span className="rp-none">No weather file</span>}
       <div className="rp-weather-pick">
         <label className="rp-btn">
           Choose a file…
@@ -320,6 +354,7 @@ export function WeatherPick({ run }: { run: Run }) {
       )}
       {saveNote && <p className="rp-note">{saveNote}</p>}
       {weatherError && <p className="rp-error">That file could not be read: {weatherError}</p>}
+      {weather && <FutureWeatherPick key={weather.file_name} run={run} />}
     </div>
   )
 }
@@ -433,6 +468,8 @@ function HeldStrip({ run, onOpen, unit }: { run: Run; onOpen?: () => void; unit:
         <button type="button" className="rp-btn rp-run" disabled={!weather || state.kind === 'running'} onClick={runHourly}>{s ? 'Run again' : 'Run'}</button>
         <EnergyPlusButton ep={run.energyPlus} disabled={!weather} onRan={onOpen} />
       </div>
+      {/* Brief 139: future weather is named with every figure worked out on it. */}
+      {weather?.future && <span className="rp-strip-wx" title={weather.station}>{weather.label}</span>}
     </div>
   )
 }
@@ -473,7 +510,7 @@ export function ResultsStrip({ run, onOpen }: { run: Run; onOpen?: () => void })
       ) : (
         <span className="rp-strip-msg">Working it out…</span>
       )}
-      {weather && <span className="rp-strip-wx" title={weather.station}>{shown ? <><i>Estimates</i>, weather </> : null}{weather.file_name}</span>}
+      {weather && <span className="rp-strip-wx" title={`${weather.station}. ${weather.label}`}>{shown ? <><i>Estimates</i>, </> : null}{weather.future ? weather.label : `weather ${weather.file_name}`}</span>}
     </div>
   )
 }
