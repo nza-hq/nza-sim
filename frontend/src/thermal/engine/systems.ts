@@ -390,6 +390,18 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
     if (sg.efficiency_metric == null) miss(`system_groups[${g.i}].efficiency_metric`, `required: the system's efficiency, to make its ${e.kind === 'store' ? 'store\'s standing loss' : 'pipework loss'}`)
     else if (!(sg.efficiency_metric > 0)) miss(`system_groups[${g.i}].efficiency_metric`, 'must be above 0')
   }
+  // Review M2 (Low): an old equipment or auxiliary load named for pipes (or circulation) in a zone that now has a store
+  // or pipework loss may count the same heat twice. Names are all it goes on; noted, not refused.
+  {
+    const lossZones = new Set(dist.map((e) => e.zone_id).filter((z): z is string => z != null))
+    const named = /pipe|circulat|distribution/i
+    doc.profiles.forEach((pf, i) => {
+      if (pf.kind !== 'equipment' && pf.kind !== 'auxiliary') return
+      if (!named.test(`${pf.id} ${pf.label ?? ''}`)) return
+      const zs = doc.zones.filter((z) => lossZones.has(z.id) && (z.profile_refs.equipment.includes(pf.id) || z.profile_refs.auxiliary.includes(pf.id)))
+      if (zs.length) not_modelled.push({ path: `profiles[${i}]`, what: `the ${pf.kind} gain "${pf.label ?? pf.id}" is named for pipes, in ${zs.map((z) => `"${z.id}"`).join(', ')} beside the stated store or pipework loss: if it is the same heat it is counted twice` })
+    })
+  }
   if (dist.length && results.plants?.length) not_modelled.push({ path: 'system_groups[].pipework', what: 'store and pipework losses are not taken from a heating plant\'s capacity or its hot-water-first reservation (they are added to its fuel)' })
 
   if (missing.length) return { ok: false, missing }

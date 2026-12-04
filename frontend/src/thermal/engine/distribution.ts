@@ -161,6 +161,12 @@ export function distributionEntries(doc: ModelDocument, hours: Weather['hours'])
           throw e
         }
       }
+      // Review M2: a heating system's pumps run in its season (Brief 114: the months stated, else the months with
+      // load); its pipework follows the same season, but only as stated. The months with load are not known before
+      // the run, and the pipe heat itself changes them, so a heating run hot continuously must state its months.
+      if (g.service === 'heating' && r.runs === 'continuous' && r.season_months == null) {
+        throw new DistributionError('required: the months of the heating season the pipework is hot (it follows its system\'s season, as the pumps do; the months with load are not known before the run)', `${p}.season_months`)
+      }
       const season = r.season_months ? new Set(r.season_months) : null
       const coef = w_per_m_k * length
       const gw = new Float64Array(H)

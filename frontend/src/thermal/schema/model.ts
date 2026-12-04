@@ -540,7 +540,8 @@ export type StoreLoss = z.infer<typeof StoreLoss>
  * loss coefficient stated, W per metre per kelvin; or the pipe and its insulation, worked out by BS EN ISO 12241
  * (cylindrical conduction and the outer surface film, the method BS 5422 is calculated with). Hot while `runs` says:
  * 'continuous' every hour of its season, or 'schedule' the fraction of each hour in `schedule_ref`; `season_months`
- * (1–12), null for all year.
+ * (1–12), null for all year. A heating system's run hot continuously must state its months (review M2: it follows the
+ * heating season, as the system's pumps do; the engine refuses it without them).
  */
 export const PipeRun = z
   .object({
