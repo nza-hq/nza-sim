@@ -116,6 +116,18 @@ describe('EnergyPlus input (Brief 123)', () => {
     expect(prep.input.notes.some((t: string) => /Thermal bridging: EnergyPlus has no linear bridge/.test(t))).toBe(true)
   })
 
+  it('a performance curve\'s hourly output is not carried, and the notes say so by name (Brief 130, review M1)', () => {
+    const d = structuredClone(prep.doc) as any
+    const g = d.system_groups.find((x: any) => x.enabled && x.service === 'heating')
+    expect(g).toBeTruthy()
+    Object.assign(g, { label: 'Test heat pump', source: 'ambient_air', efficiency_metric: null, capacity_kw: 6, design_flow_c: g.design_flow_c ?? 45,
+      performance: { kind: 'heat_pump', points: null, library: 'ruhnau2019_ashp', flow_curve: null, source_c: null, delivers_to: 'water', min_modulation_ratio: 0.3, cd: null } })
+    const ours = simulate(d, { weather: WEATHER })
+    if (!ours.ok) throw new Error('run: ' + JSON.stringify(ours.missing))
+    const r = toEnergyPlus(d, W, preflight(d, WEATHER, CONSTRUCTIONS).library, ours.results)
+    expect(r.notes.some((n: string) => n.includes('"Test heat pump" follows a heat pump performance curve') && /not given to EnergyPlus/.test(n))).toBe(true)
+  })
+
   it('weather-driven air: each room takes the run\'s own hourly air (17 Nov 2026), labelled; no vents or fixed ach of its own', () => {
     const d = structuredClone(prep.doc) as any
     d.building.air = { ...d.building.air, method: 'weather_driven', exponent: 0.67, single_sided_turbulence: false }
