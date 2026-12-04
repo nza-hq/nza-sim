@@ -11,7 +11,7 @@ import { runCarbon, runCost, type AccountMissing, type CarbonResults, type CostR
 import { runPeaks, type EndUseHourly, type PeakResults } from './peak'
 import { runPv, type PvResults } from './pv'
 import type { SolarOptions } from './solar'
-import type { SystemsResults } from './systems'
+import { groupDrawsByEndUse, type SystemsResults } from './systems'
 import type { Weather } from './types'
 
 /**
@@ -22,7 +22,8 @@ export function hourlyEndUseLines(s: SystemsResults): EndUseHourly[] {
   const H = s.electricity_w.length
   const m = new Map<string, EndUseHourly>()
   const at = (end_use: EndUseHourly['end_use'], fuel: EndUseHourly['fuel']) => { const k = `${end_use}|${fuel}`; let l = m.get(k); if (!l) { l = { end_use, fuel, w: new Float64Array(H) }; m.set(k, l) } return l.w }
-  for (const g of s.groups) { const w = at(g.service, g.fuel); for (let h = 0; h < H; h++) w[h] += g.fuel_w[h] }
+  // Brief 135 (#99 M6, carried here at integration): a group's latent draw on its own line, through the engine's one split.
+  for (const g of s.groups) for (const d of groupDrawsByEndUse(g)) { const w = at(d.end_use, g.fuel); for (let h = 0; h < H; h++) w[h] += d.w[h] }
   for (const u of s.ungrouped) { const w = at(u.end_use, 'electricity'); for (let h = 0; h < H; h++) w[h] += u.w[h] }
   // Brief 132 (#91, carried here at integration): each store and pipe run's fuel, in its system's fuel, as its own line.
   for (const l of s.losses) { const w = at(l.end_use, l.fuel); for (let h = 0; h < H; h++) w[h] += l.fuel_w[h] }

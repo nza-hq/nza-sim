@@ -154,3 +154,8 @@ The first run, as specified, failed B1–B5 in places. Two causes were found, an
    EnergyPlus's method, and RH and saturation use the same p_sat. The sensible run keeps its own, unchanged (open item).
 
 With the coil stated at EnergyPlus's 13 °C, all gates pass. The `adp` refusal now points to `cooling_coil_supply_c`.
+
+## After the independent review (PR #99)
+
+- **M6 (Rule 9), fixed:** latent fuel had gone into the 'cooling' / 'heating' end-use lines. It now has its own lines, 'cooling_latent' and 'humidification' (systems.ts `latent_fuel_kwh`, `groupDrawsByEndUse`). They carry through to the totals, the hourly lines, the explorer and the Sankey. A test checks that the lines sum to the totals.
+- **M7 (Rule 11), queued as its own brief:** unify the outdoor humidity ratio. moisture.ts uses Hyland–Wexler from RH; the sensible run uses Magnus from the dew point. Moving the sensible run changes existing numbers, so it is not done here (STATUS Suggestions).

@@ -39,7 +39,7 @@ export const TERMS: Record<string, string> = {
 }
 const FUEL_WORDS: Record<string, string> = { electricity: 'Electricity', gas: 'Gas', oil: 'Oil', biomass: 'Biomass', district_heating: 'District heat', district_cooling: 'District cooling' }
 const END_USE_WORDS: Record<string, string> = {
-  heating: 'Heating', cooling: 'Cooling', dhw: 'Hot water', dhw_circulation: 'Hot water pump', pumps: 'Pumps', fans: 'Fans', lighting: 'Lighting',
+  heating: 'Heating', cooling: 'Cooling', cooling_latent: 'Cooling: drying the air', humidification: 'Humidifying', dhw: 'Hot water', dhw_circulation: 'Hot water pump', pumps: 'Pumps', fans: 'Fans', lighting: 'Lighting',
   small_power: 'Small power', auxiliary: 'Other electrical',
   dhw_storage_loss: 'Hot water store loss', dhw_distribution_loss: 'Hot water circulation loss', heating_distribution_loss: 'Heating pipework loss',
 }

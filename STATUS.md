@@ -132,6 +132,13 @@ Brief: `docs/briefs/active/135_moisture-and-latent-loads.md`. Referee record: `d
   - ADP coils are refused.
   - Capacity does not limit latent.
   - A humidifier's own efficiency is not modelled.
+- **Review fix M6 (Rule 9):** the fuel for latent cooling and humidification now has its own end-use lines, `cooling_latent` and `humidification`. Those lines are no longer folded into `cooling` / `heating`. They carry through the systems totals, the hourly lines, the explorer, the load profiles and the Sankey (drying and humidifying nodes). A test checks that the lines sum to the fuel totals and the meters.
+- **Suggestion (queued brief, review M7, Rule 11): unify the outdoor humidity ratio.**
+  - Today there are two:
+    - `moisture.ts` takes EnergyPlus's: from RH, with Hyland–Wexler, read between hours.
+    - The sensible run (`airflow.ts humidityRatio`) uses Magnus from the dew point, for air density, the wet bulb and the window films. The two differ by about 1e-4 kg/kg (mean absolute; bias +6e-5).
+  - The moisture paths' air densities also use the Magnus value.
+  - A brief of its own should move the sensible run to the one Hyland–Wexler read, with a regression note, because it moves existing numbers slightly.
 
 ## 🔧 Brief 127: the results explorer (Explore tab): IN REVIEW 19 Nov 2026 on `sim2/127-results-explorer`
 
