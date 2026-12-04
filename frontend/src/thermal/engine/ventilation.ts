@@ -35,6 +35,7 @@ import { ENGINE_CONSTANTS as K } from './constants'
 import { calendar, zoneGains, GainsError } from './gains'
 import type { ModelDocument } from '../schema/model'
 import type { Weather } from './types'
+import { demandShare } from './fans'
 
 /**
  * Today's built-in "runs all the time" schedule name (systemsEngine.js `schedule_ref: 'always_on'`; the v40 entries'
@@ -64,7 +65,7 @@ export function zoneVentilation(doc: ModelDocument, hours: Weather['hours']): Zo
   const H = hours.count
   const c = calendar(hours)
   const sched = new Map(doc.profiles.flatMap((p, i) => (p.kind === 'schedule' ? [[p.id, { p, i }] as const] : [])))
-  let presenceOf: (Float64Array | null)[] | undefined
+  let presenceOf: ({ people: number; presence: Float64Array } | null)[] | undefined
   return doc.zones.map((zone, zi) => {
     const out: ZoneVentilation[] = []
     zone.ventilation.forEach((v, j) => {
@@ -110,10 +111,11 @@ export function zoneVentilation(doc: ModelDocument, hours: Weather['hours']): Zo
         if (!sp && ref !== ALWAYS_ON) throw new VentilationError(`schedule profile "${ref}" does not exist`, `${p}.control_schedule_ref`)
         const presence = (presenceOf ??= zonePresence(doc, hours))[zi]
         if (!presence) throw new VentilationError('fans on demand follow the people: the zone needs an occupancy profile', `zones[${zi}].profile_refs.occupancy`)
+        const share = demandShare(v, p, presence, q, H)  // Brief 134: the people's share, or a CO₂ balance of them
         for (let h = 0; h < H; h++) {
           const on = sp ? sp.p.day_types[c.day[h]][c.hourOfDay[h]] : 1
           if (!(on >= 0 && on <= 1)) throw new VentilationError(`hour ${c.hourOfDay[h]} of ${c.day[h]} must be 0 to 1`, `profiles[${sp!.i}].day_types`)
-          const f = on * Math.min(1, Math.max(m, presence[h]))
+          const f = on * share[h]
           hw[h] = h0 * f; run[h] = f
         }
         out.push({ id: v.id, kind: v.kind, flow_m3s: q, recovery: eta, h_w_per_k: hw, running: run })
@@ -180,9 +182,9 @@ function designOccupants(doc: ModelDocument, zi: number, path: string): number {
  * Brief 114: each zone's share of its people present each hour (its occupancy profile's schedule, 0 to 1), from the
  * same gains calculation the run uses; null for a zone with no occupancy profile. A gains refusal is passed on by name.
  */
-function zonePresence(doc: ModelDocument, hours: Weather['hours']): (Float64Array | null)[] {
+function zonePresence(doc: ModelDocument, hours: Weather['hours']): ({ people: number; presence: Float64Array } | null)[] {
   try {
-    return zoneGains(doc, hours).map((g) => g?.occupancy?.presence ?? null)
+    return zoneGains(doc, hours).map((g) => g?.occupancy ?? null)
   } catch (e) {
     if (e instanceof GainsError) throw new VentilationError(e.message.slice(e.path.length + 2), e.path)
     throw e
