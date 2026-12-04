@@ -28,7 +28,7 @@ import { runMonthly, type MonthlyOptions, type MonthlyResults } from '../../ther
 import { zoneEmitters, zoneSizing, type ZoneSizing as EngineZoneSizing } from '../../thermal/engine/emitters'
 import { CATALOGUES, checkCatalogueRefs, suggestItem } from '../../thermal/catalogue'
 import { DesignError, designHeatLoss, systemRoomsDesignW, type DesignTerm } from '../../thermal/engine/designHeatLoss'
-import { FUELS, readDocFloorM2, readEntryKwh, readSystemsEui, readSystemsTotalKwh, runSystems, ServedError, type EndUse, type Fuel, type OtherLoadResult, type PumpResult, type WaterHeaterResult } from '../../thermal/engine/systems'
+import { FUELS, readDocFloorM2, readEntryKwh, readSystemsEui, readSystemsTotalKwh, runSystems, ServedError, type EndUse, type Fuel, type LightingControlResult, type OtherLoadResult, type PumpResult, type WaterHeaterResult } from '../../thermal/engine/systems'
 import {
   readBuildingCoolingKwh, readBuildingHeatingKwh, readBuildingHourlyW, readBuildingPeakW, readZoneMinControlC, type BreakdownLine, type ModelResults,
 } from '../../thermal/engine/results'
@@ -225,6 +225,8 @@ export interface Summary {
         pumps: (PumpResult & { label: string; kwh: number })[]
         /** Brief 114: lifts, external lighting and other loads outside the rooms. */
         other_loads: (OtherLoadResult & { kwh: number })[]
+        /** Brief 137: lighting dimmed to daylight or by occupancy sensing, per zone and profile, with its method label and saving lines. */
+        lighting_controls: (LightingControlResult & { zone_name: string })[]
         /**
          * 17 Nov 2026 (load profiles, Linzie's end goal): each end use's energy by fuel hour by hour, W (8,760 values),
          * regrouped from the systems engine's own hourly draws in the same way as `end_uses` (each line sums to its
@@ -934,7 +936,7 @@ export function energyOf(doc: ModelDocument, results: ModelResults, weather: Wea
       design = new Map(doc.system_groups.filter((g) => g.service === 'heating').map((g) => [g.id, systemRoomsDesignW(doc, r, g.id)]))
     } catch (e) { if (!(e instanceof DesignError)) throw e }
   }
-  try { a = runSystems(doc, results, weather.weather.hours, design) } catch (e) {
+  try { a = runSystems(doc, results, weather.weather.hours, design, weather.weather.header) } catch (e) {
     // The served-equals-demand check (Rule 9) failing is a fault in the tool, never a number to show.
     if (e instanceof ServedError) return { ok: false, missing: [{ path: 'systems', what: `The energy check failed (${e.message}). This is a fault in the tool; please report it.` }] }
     throw e
@@ -959,6 +961,7 @@ export function energyOf(doc: ModelDocument, results: ModelResults, weather: Wea
     // Review F8: the kWh is the end-use line's (Rule 11), read through readEntryKwh.
     pumps: s.pumps.map((p) => { const g = doc.system_groups.find((x) => x.id === p.id)!; return { ...p, kwh: readEntryKwh(s, 'pumps', p.id), label: g.label || `${SERVICE_WORDS[g.service] ?? g.service} system` } }),
     other_loads: s.other_loads.map((o) => ({ ...o, kwh: readEntryKwh(s, 'auxiliary', o.id) })),
+    lighting_controls: s.lighting_controls.map((l) => { const z = doc.zones.find((x) => x.id === l.zone_id); return { ...l, zone_name: z?.name || l.zone_id } }),
     hourly: hourlyLines(s),
   }
 }
