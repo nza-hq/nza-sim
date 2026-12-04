@@ -12,6 +12,7 @@
  * string is accepted and the engine stays the judge, so a valid project is never refused by the schema.
  */
 import { z } from 'zod'
+import { EnergyInputs } from './energy'
 
 const finite = z.number().finite()
 const nonNeg = finite.nonnegative()
@@ -750,6 +751,8 @@ export const ModelDocument = z
     other_loads: z.array(OtherLoad).default([]),
     /** Schema 2.10 (Brief 114): the control map, one entry per controlled thing. */
     controls: z.array(ControlEntry).default([]),
+    /** Brief 131: carbon factors, tariffs and solar PV (schema/energy.ts). Optional, no default: absent is today's document. */
+    energy: EnergyInputs.optional(),
   })
   .strict()
   .superRefine((doc, ctx) => {
