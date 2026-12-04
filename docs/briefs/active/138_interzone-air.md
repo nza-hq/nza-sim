@@ -141,3 +141,43 @@ door (b2) heat −2.7 % and mean −0.016 K pass; **the formula gate fails** (En
 Reference eq. 8.28 and the v25.2.0 source). With it the prediction is 1.21. Recorded, not tuned. Existing documents run
 hash-identical to main (community centre, extended school). Extended school with 31 doors open in school hours: heating
 −9.8 % (EnergyPlus −10.4 %), cooling −14.0 % (EnergyPlus −14.1 %).
+
+## Review fix M2 and L12 (4 Dec 2026, written before any result of it)
+
+Independent review of PR #92 (M2): a one-way transfer heats the receiving room while the source room's balance does
+not change, so the building gains heat no room pays for, and nothing checked that a fan moves the stated flow.
+
+**Chosen: both a check and a labelled line, so the building's balance closes.** A check alone is not enough: the
+receiving room's extract fan already takes its outdoor air at its full flow, so the transfer would still be heat from
+nowhere. Each transfer now states where its air goes back to (`transfer.balance`, required, refused by path when
+missing):
+- `'returns'`: the same flow comes back the other way (cross mixing; EnergyPlus `ZoneCrossMixing`). The two rooms'
+  lines cancel.
+- `'receiver_extract'`: the receiving room's extract fans (MEV) draw it. **Refused** unless the room's extract,
+  Σ flow × share running, is at least the transfers it draws in every hour (path `interzone_air[i].transfer.balance`,
+  the message names the hour), unless the run takes the ventilation entries (`options.ventilation 'document'`), and
+  with weather-driven air (the fan is in the room's pressure balance there; not yet). Of the fan's flow, q now comes
+  from the source room instead of outdoors, so the source room takes q of outdoor make-up air: the source's conductance
+  to outdoor air rises by ρc·q, the receiver's falls by ρc·q (ρc = ENGINE_CONSTANTS.rho_c_air, as the fans'). Each is
+  its own breakdown line, `term: 'transfer_make_up'`, `opening_id` (Rule 9). The source's and receiver's make-up lines
+  and the transfer line sum to ρc·q·[(θ_e − θ_A) − (θ_e − θ_B) + (θ_A − θ_B)] = 0.
+  EnergyPlus: `ZoneMixing` into the receiver; the receiver's fan `ZoneVentilation` schedule reduced by q; the source
+  takes `ZoneInfiltration:DesignFlowRate` "transfer make-up" at q.
+- A source room with a supply (and no extract in the receiver) has no form here: the schema's supply-only kind does not
+  exist (MVHR is balanced). Not done.
+
+L12: the translator's door note says EnergyPlus moves about 20 % more air (0.221 with its density factor, and F_Flow 1.1).
+
+**Gates, written before running:**
+- a7 (hand, network level): A held at 20 °C, B free losing 30 W/K to 0 °C, B's extract 100 l/s, transfer 50 l/s A→B
+  drawn by it: A's ventilation conductance ρc·q, B's ρc·(0.1 − q). By hand
+  θ_B = (UA + ρc·q)·20 / (UA + ρc·q + H_out + ρc·(0.1 − q)); A's heating UA·(20 − θ_B) + ρc·q·20. Gate 1e-6.
+- a8 (model): the cooled room with an extract fan in the receiving room and a `'receiver_extract'` transfer: every zone
+  closes; the building's Σ of `interzone_air` + `transfer_make_up` lines is 0 (1e-6 of the make-up line); a `'returns'`
+  transfer's two lines cancel; refusals by path (balance missing; no extract; extract smaller than the transfer in some
+  hour; weather-driven air; run without ventilation entries).
+- b1 re-run with case 1 as one `'returns'` transfer of 100 l/s (EnergyPlus: the translator's ZoneCrossMixing; case 1x
+  now the two ZoneMixing written by the referee script). Same gates as b1.
+- b3 (case 3, new): B has an extract fan of 100 l/s, always on; case 3: plus a transfer of 60 l/s A→B drawn by it;
+  case 3₀: the fan alone. Annual heat into B by the transfer, ours within 5 % of EnergyPlus's; B's annual mean within
+  0.5 K; B's hourly RMS ≤ 1.0 K; the change in A's heating + cooling (case 3 − case 3₀) within 10 % of EnergyPlus's.
