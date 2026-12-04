@@ -82,3 +82,25 @@ morphed file written out.
   both; |Δ_NZA − Δ_EP| ≤ 30 % of |Δ_EP|.
 
 A gate that fails is diagnosed (Rule 13) and recorded with its size; nothing is tuned.
+
+## Results (after the build; gates unchanged)
+
+All gates pass. Full numbers: `docs/audit/139/referee.md` and `referee.json`.
+
+| Gate | Result |
+|---|---|
+| A1–A6 hand calculation | pass (1e-9 K unrounded; 0.005 K written) |
+| A7 regression | no future weather: identical choice, figures and notes |
+| B0 | 0 severe errors on the morphed EPW |
+| B1 | EnergyPlus's own outdoor dry bulb, dew point and wind at every hour end equal ours: max difference 0.000 |
+| B2 | annual diffuse and direct ×1.0400 in both |
+| B3 | Δ heating NZA Sim −5,103 kWh, EnergyPlus −4,826 kWh (gap −5.7 % of EP's Δ; gate ±20 %) |
+| B4 | Δ cooling NZA Sim +2,618 kWh, EnergyPlus +2,741 kWh (gap −4.5 %; gate ±30 %) |
+
+**Files.** New: `thermal/engine/morph.ts`, `sim2/run/futureWeather.ts`, `sim2/run/FutureWeatherPick.tsx`,
+`scripts/139_energyplus.mts`, tests `139_morph.test.ts` and `139_futureWeather.test.ts`. Small edits: `sim2/run/weather.ts`
+(`future`, `weatherLabel`, `morphedWeatherBytes`), `worker.ts`, `client.ts`, `energyplusWorker.ts`, `energyplus.ts`
+(`weather_label`), `seam.ts` (`Summary.weather.label`, `InstantEstimate.weather_label`, the morph's notes in
+`method_notes`), `ResultsPanel.tsx` (weather panel, strip), `EnergyPlusCompare.tsx` (weather label under the table), `run.css`.
+`epw.ts` needed no change: a CIBSE TM49 DSY/TRY is an EPW and loads as one (the loader takes 8,760 or 8,784 rows;
+not tried on a real CIBSE file, which is licensed and not available here).
