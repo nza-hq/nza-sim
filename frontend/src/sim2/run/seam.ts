@@ -597,7 +597,7 @@ export function groundNotes(results: ModelResults): string[] {
   const A = g.floors.reduce((t, f) => t + f.area_m2, 0)
   const u = g.floors.reduce((t, f) => t + f.u_iso_w_per_m2k * f.area_m2, 0) / A, uL = g.floors.reduce((t, f) => t + f.u_layers_w_per_m2k * f.area_m2, 0) / A
   const tv = g.floors[0].theta_virtual_c
-  return [`Ground floor: ${g.label}; exposed perimeter ${g.exposed_perimeter_m.toFixed(1)} m (${g.perimeter_source === 'stated' ? 'stated' : 'from the drawing'}), walls ${(g.wall_thickness_m * 1000).toFixed(0)} mm. Effective U ${u.toFixed(3)} W/m²K (its layers alone ${uL.toFixed(3)}), against a ground that runs ${Math.min(...tv).toFixed(1)} to ${Math.max(...tv).toFixed(1)} °C over the year, a little behind the seasons (ISO 13370 Annex F). Not modelled: ${g.not_modelled.join('; ')}.`]
+  return [`Ground floor: ${g.label}; exposed perimeter ${g.exposed_perimeter_m.toFixed(1)} m (${g.perimeter_source === 'stated' ? 'stated' : 'from the drawing'}), walls ${(g.wall_thickness_m * 1000).toFixed(0)} mm. Effective U ${u.toFixed(3)} W/m²K (its layers alone ${uL.toFixed(3)}), ${Math.max(...tv) - Math.min(...tv) < 1e-9 ? `against a ground held at the annual mean outdoor temperature, ${tv[0].toFixed(1)} °C, all year (suspended floor: steady part only)` : `against a ground that runs ${Math.min(...tv).toFixed(1)} to ${Math.max(...tv).toFixed(1)} °C over the year, a little behind the seasons (ISO 13370 Annex F)`}. Not modelled: ${g.not_modelled.join('; ')}.`]
 }
 
 /** Brief 125: the run's outside film in words: how it was worked out, the terrain it took, and whether rain was known. */

@@ -65,7 +65,7 @@ describe('Brief 133 (a): ISO 13370 hand calculation, exact', () => {
     exact(penetrationDepth(lam, rc), 2.2390579955406924)
     const dt = 0.7649999999999999
     const per = slabPeriodic({ lambda: lam, rho_c: rc, area_m2: 200, perimeter_m: 60, d_t: dt, edge: null })
-    exact(per.H_pi, 113.23679680741074)
+    exact(per.H_pi, 136.86230055785364) // review M3: A·λ/d_t·√(2/((1+δ/d_t)²+1)); was A·λ/δ·√(2/((1+d_t/δ)²+1))
     exact(per.H_pe, 45.549188049719206)
     exact(per.alpha_months, 1.023766033243024)
     exact(per.beta_months, 1.4000800892831384)
@@ -77,6 +77,23 @@ describe('Brief 133 (a): ISO 13370 hand calculation, exact', () => {
     // Annex F: the virtual temperature carries the monthly flow, H_g (θ_i − θ_vi,m) = Φ_m, every month.
     const tv = virtualTemperatures(Hg, per.H_pe, per.beta_months, ext)
     for (let m = 1; m <= 12; m++) exact(Hg * (20 - tv[m - 1]), monthlyHeatFlow(Hg, per.H_pe, per.beta_months, 20, ext, m))
+  })
+  it('H2: case 1 and case 4 equal an independent implementation (EURAC pybuildingenergy 2.4.0, docs/audit/133/pbe_crosscheck.py)', () => {
+    // Values printed by pbe_crosscheck.py from pybuildingenergy's own expressions (ISO d_t, ISO δ and β passed in).
+    const B = characteristicDimension(200, 60), dt = equivalentThickness(0.3, lam, 0.1)
+    exact(slabU(lam, B, dt).u, 0.4623352054015181)
+    exact(slabU(lam, B, equivalentThickness(0.3, lam, 5.0)).u, 0.13438853217858743)
+    const per = slabPeriodic({ lambda: lam, rho_c: rc, area_m2: 200, perimeter_m: 60, d_t: dt, edge: null })
+    exact(per.H_pi, 136.86230055785362)
+    exact(per.H_pe, 45.549188049719206)
+    const Hg = slabU(lam, B, dt).u * 200, ext = { mean_c: 10, amplitude_k: 6, coldest_month: 1 }
+    const phi = [1127.760602, 1191.991002, 1184.593065, 1107.549062, 981.502873, 840.228471, 721.580219, 657.34982, 664.747757, 741.791759, 867.837949, 1009.11235]
+    const tvi = [7.803648, 7.109018, 7.189024, 8.022229, 9.385376, 10.913211, 12.196352, 12.890982, 12.810976, 11.977771, 10.614624, 9.086789]
+    const tv = virtualTemperatures(Hg, per.H_pe, per.beta_months, ext)
+    for (let m = 1; m <= 12; m++) {
+      expect(Math.abs(monthlyHeatFlow(Hg, per.H_pe, per.beta_months, 20, ext, m) - phi[m - 1])).toBeLessThan(1e-6)
+      expect(Math.abs(tv[m - 1] - tvi[m - 1])).toBeLessThan(1e-6)
+    }
   })
   it('case 5: suspended floor (7.2): h 0.3, U_w 1.5, ε 0.003, v 4, f_w 0.05, U_f 1.0', () => {
     const s = suspendedU({ lambda: lam, b_prime: characteristicDimension(200, 60), w_m: w, r_deck: 0.6599999999999999, v_m_s: 4,
@@ -168,6 +185,7 @@ describe('Brief 133: the run and the monthly estimate', () => {
     expect(susp.ground!.label).toContain('suspended')
     expect(susp.ground!.floors[0].soil_layer_m).toBe(0)
     expect(susp.ground!.not_modelled.some((s) => s.includes('suspended'))).toBe(true)
+    expect(groundNotes(susp)[0]).toMatch(/held at the annual mean outdoor temperature, [0-9.]+ °C, all year \(suspended floor: steady part only\)/)
     expect(() => run(ISO({ floor_type: 'heated_basement' }))).toThrow(/building\.site\.ground\.floor_type: basements/)
     const { doc, lib } = groundBox({ W: 20, D: 10, insulation_m: 0.1, walls: 'ordinary', ground: ISO() })
     doc.surfaces.find((s) => s.id === 'slab')!.tilt_deg = 90

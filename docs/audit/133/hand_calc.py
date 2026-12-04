@@ -21,7 +21,7 @@ u3 = u30 + 2*psi/B3
 print("case3 B", repr(B3), "dt", repr(dt3), "U0", repr(u30), "dprime", repr(dp), "psi", repr(psi), "U", repr(u3))
 # case 4 periodic on case 1
 delta = sqrt(3.15e7*lam/(pi*rc))
-Hpi = A*(lam/delta)*sqrt(2/((1+dt/delta)**2+1))
+Hpi = A*(lam/dt)*sqrt(2/((1+delta/dt)**2+1))
 Hpe = 0.37*P*lam*log(delta/dt+1)
 alpha = 1.5 - 12/(2*pi)*atan(dt/(dt+delta))
 beta = 1.5 - 0.42*log(delta/(dt+1))

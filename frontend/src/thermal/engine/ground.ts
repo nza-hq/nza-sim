@@ -88,7 +88,7 @@ export function penetrationDepth(lambda: number, rho_c: number): number {
 export function slabPeriodic(args: { lambda: number; rho_c: number; area_m2: number; perimeter_m: number; d_t: number; edge: { d_prime: number; D: number } | null }) {
   const { lambda, area_m2: A, perimeter_m: P, d_t, edge } = args
   const delta = penetrationDepth(lambda, args.rho_c)
-  const H_pi = A * (lambda / delta) * Math.sqrt(2 / ((1 + d_t / delta) ** 2 + 1))
+  const H_pi = A * (lambda / d_t) * Math.sqrt(2 / ((1 + delta / d_t) ** 2 + 1))
   const bare = Math.log(delta / d_t + 1)
   const H_pe = edge
     ? 0.37 * P * lambda * ((1 - Math.exp(-edge.D / delta)) * Math.log(delta / (d_t + edge.d_prime) + 1) + Math.exp(-edge.D / delta) * bare)

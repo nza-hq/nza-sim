@@ -16,6 +16,11 @@ amplitude 6.45 K, coldest month February). The EPW is not committed.
 | (b) Gate 2: month of largest loss within one month of Kiva's | **FAIL**: ISO March, Kiva January (December with its default deep ground) |
 | (b) Gate 3: one zone's heating closer to Kiva with ISO 13370 than with today's | **PASS** (16,566 vs Kiva 14,514 kWh; today's 37,449) |
 
+Review of PR #94 (below, "Review follow-up"): H_pi corrected (reported only, no energy number moves); ISO 13370's
+steady U, H_pe and monthly flows now also equal an independent implementation (EURAC pybuildingenergy); and the large
+Kiva gaps are mostly Kiva's first year not being settled: its floor loss rises every year for 12 years (L1 9,460 →
+14,626 kWh), leaving L1 +15 % from ISO's hand value at year 12, still closing. The gates above stand as first run.
+
 Nothing was tuned. The ISO 13370 method is implemented as the standard writes it and checked exactly by hand; the gap to
 Kiva is a gap between ISO 13370's assumptions and Kiva's ground model, quantified below, not closed.
 
@@ -28,7 +33,7 @@ ISO 13370:2017 formulas, worked in Python separately from ground.ts; the test co
 | 1 slab 20 × 10 m, R_f 0.1 | A 200, P 60, w 0.3, λ 1.5 | B' 6.6667, d_t 0.765, U 0.462335 (d_t < B') |
 | 2 same, R_f 5.0 | | d_t 8.115, U 0.134389 (d_t ≥ B') |
 | 3 60 × 40 m, R_f 1.0, 1 m horizontal edge R_n 1.0, 50 mm | | B' 24, d_t 2.115, U₀ 0.139385, d' 1.45, ΔΨ −0.066807, U 0.133818, H_pe 70.765 |
-| 4 periodic, case 1 | ρc 3.0 MJ/m³K, θ̄_e 10, θ̂_e 6, τ 1, θ_i 20 | δ 2.2391 m, H_pi 113.237, H_pe 45.549, α 1.024, β 1.400 months, Φ_Jan 1,127.76 W, θ_vi,Jan 7.8036 °C |
+| 4 periodic, case 1 | ρc 3.0 MJ/m³K, θ̄_e 10, θ̂_e 6, τ 1, θ_i 20 | δ 2.2391 m, H_pi 136.862 (was 113.237, review M3), H_pe 45.549, α 1.024, β 1.400 months, Φ_Jan 1,127.76 W, θ_vi,Jan 7.8036 °C |
 | 5 suspended | h 0.3, U_w 1.5, ε 0.003, v 4, f_w 0.05, U_f 1.0 | d_g 0.615, U_g 0.494958, U_x 0.2655, U 0.431966 |
 
 (Case 2 was first written with R_f 3.0; for this slab that still falls in the d_t < B' branch, so the brief was
@@ -108,3 +113,67 @@ EnergyPlus still 10 % low).
 
 With both tiers on the same ground method the school's remaining gap to EnergyPlus barely moves (+6.8 % → +6.3 %): the
 ground was not the source of that gap. What ISO 13370 changes is both tiers' heating, by 9–11 % on these buildings.
+
+## Review follow-up (PR #94 review, items M3, H2, L4, M4)
+
+**M3, H_pi.** ground.ts had H_pi = A·λ/δ·√(2/((1+d_t/δ)²+1)). The independent source, EURAC pybuildingenergy 2.4.0
+(BSD-3-Clause; `pybuildingenergy/source/utils.py` lines 4528–4540 of the wheel), has H_pi = A·λ/d_t·√(2/((1+δ/d_t)²+1)).
+That form has the right limits: for a thin floor (d_t → 0) it tends to A·λ√2/δ, the admittance of semi-infinite ground;
+for a thick one (d_t ≫ δ) to A·λ/d_t, its steady conductance. The old form gave A·λ/δ and A·λ√2/d_t, wrong at both
+ends. Fixed in ground.ts and hand_calc.py; case 4 is now H_pi 136.862 W/K (was 113.237). H_pi is reported, not used
+(the room is held at a constant temperature, θ̂_i = 0), so no energy number in this report or the examples moves:
+the regression literals and all other test literals are unchanged.
+
+**H2a, an independent implementation.** `docs/audit/133/pbe_crosscheck.py` (run `python3 -I`) copies
+pybuildingenergy's own expressions for U (slab, both branches), H_pi, H_pe, the monthly flow and the virtual ground
+temperature, and runs them on the hand cases. With the same inputs they equal ground.ts to the last printed digit (the
+test `H2: … equal an independent implementation` checks U for cases 1 and 2 and H_pi, H_pe and all twelve Φ_m and θ_vi,m
+of case 4, to 1e-6): U 0.4623352054015181 and 0.13438853217858743, H_pe 45.549188049719206, Φ_Jan 1,127.7606 W,
+θ_vi,Jan 7.803648 °C. Its virtual temperature, θ_i − (Φ_m − PΨ(θ̄_i − θ̄_e))/(A U), is ours with Ψ = 0. Where
+pybuildingenergy differs, it is its own simplification, recorded and not adopted:
+- it fixes δ = 3.2 m and the lag at 1 month (ISO Annex H works them out: δ 2.239 m and β 1.400 months for clay);
+- its d_t = w + λ(R_f + R_se) leaves out R_si (ISO 6.7.2 includes it): case 1's U would be 0.5229, not 0.4623;
+- its amplitude is the mean of each month's (max − min)/2, not half the range of the monthly means.
+The ISO 13370 text itself was not available; no Annex worked example was found to check against.
+
+**H2b, one layer deeper into the Kiva gap.** `scripts/133_kiva_probe.mts` changes one thing at a time from the
+"grade at air" Kiva case (ZeroFlux at 40 m, far field 40 m, no sun or long-wave on the grade). Results in
+`kiva_probe.json` and `kiva_probe_long.json`. Annual floor loss, kWh:
+
+| | L1 60 × 40, 100 mm | L0 60 × 40, bare | S0 20 × 10, bare | S1 20 × 10, 100 mm |
+|---|---|---|---|---|
+| ISO 13370 hand | 16,851 | 29,102 | 6,125 | 2,560 |
+| Kiva first year (as refereed) | 9,460 (+78 %) | 15,617 (+86 %) | 4,106 (+49 %) | 2,219 (+15 %) |
+| far field 100 m | 9,500 | | | |
+| deep ground 100 m | 9,477 | | | |
+| far field and deep ground 100 m | 9,558 | 15,790 | 4,112 | 2,221 |
+| insulation under the concrete instead of over it | 11,654 | | | |
+| third year of a 3-year run | 11,812 | 19,674 | 4,842 | 2,626 |
+| twelfth year of a 12-year run | 14,626 (+15.2 %) | 23,028 (+26.4 %) | 5,345 (+14.6 %) | 2,924 (−12.4 %) |
+
+(% = hand against Kiva.) Year by year (L1): 9,460, 10,950, 11,812, 12,427, 12,900, 13,279, 13,593, 13,859, 14,088,
+14,288, 14,466, 14,626; still rising 1.1 % a year at year 12. Findings:
+- Domain size is not it: a far field and deep boundary of 100 m instead of 40 m move L1 by 1 %.
+- Kiva's start is most of it. Kiva's first year, which the referee used, is far from the settled yearly cycle ISO 13370
+  describes: every case's floor loss grows every year, the large slabs most (L1 +55 % from year 1 to 12, L0 +47 %, S0
+  +30 %, S1 +32 %). That fits the time a 12 m half-width takes to settle in clay (B'²/4 over its diffusivity, about 9
+  years). How Kiva sets its starting ground temperatures was not examined.
+- Insulation placement moves L1's first year by +23 %. That is the first year's storage in the 150 mm concrete, not a
+  steady effect; it was not run for 12 years.
+- What remains at year 12 is L1 +15 %, S0 +15 %, L0 +26 %, S1 −12 %, the larger slabs still closing. Whether Kiva's
+  settled value meets ISO 13370 is **open**: it would take a longer run, or Kiva's own initialisation options, which
+  were not tried. The remaining gap is not explained, and nothing was changed to close it.
+- Kiva's peak month (grade at air) is March in every case, in year 1 and in year 12, the same as ISO 13370's.
+- The gates in the summary stand as first run: they were set against Kiva's first year with sun on the grade, and
+  were not re-scored against these runs.
+
+**L4, the peak month in the hourly run.** ISO 13370's monthly loss and Kiva (grade at air) peak in March. EnergyPlus
+with the translated floor peaks in May for the insulated slabs (S1, L1) and for Z0, March for S0. Annex F's 0.5 m of
+soil between the virtual layer and the slab adds its own lag to the month the virtual temperature already lags by β.
+The hourly run carries the same construction (its months were not tabulated here). The annual figure is right (a2/a3 above); the floor's monthly
+shape for an insulated slab is about two months late. Recorded, not changed: the 0.5 m layer is Annex F's.
+
+**M4, suspended floor.** The suspended floor's virtual ground temperature is the annual mean outdoor temperature all
+year (steady part only). It is in `not_modelled`, and the run's ground note now says so in words ("a ground held at the
+annual mean outdoor temperature, … °C, all year (suspended floor: steady part only)"), tested. The suspended floor can
+be set only in the document; the app's Geometry page offers slab on ground only (stated in the brief).

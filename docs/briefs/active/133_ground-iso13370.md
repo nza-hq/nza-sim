@@ -105,3 +105,14 @@ If ISO 13370 and Kiva differ, the difference is quantified and its cause looked 
 - Annex E's edge and central regions per room: every ground floor carries the building's per-m² U.
 - The internal temperature's annual swing (H_pi): taken as constant; H_pi is reported, not used.
 - Ground water (6.6.4) and the wall/floor junction's own Ψ (that stays thermal bridging's, ISO 14683, Brief 107).
+- The suspended floor's periodic part: its virtual ground temperature is the annual mean outdoor temperature all year,
+  labelled in `not_modelled` and in the run's ground note.
+- The suspended floor in the app: the Geometry page offers slab on ground only; a suspended floor can be set only in
+  the document (`building.site.ground.floor_type: 'suspended'`).
+
+## Review follow-up (PR #94)
+
+M3: H_pi corrected to A·λ/d_t·√(2/((1+δ/d_t)²+1)) (reported only, no number moves). H2: checked against EURAC
+pybuildingenergy 2.4.0's own expressions (`docs/audit/133/pbe_crosscheck.py`), and the Kiva gap probed one layer
+deeper (`scripts/133_kiva_probe.mts`). L4 and M4 recorded. Results in `docs/audit/133/referee.md`, "Review follow-up".
+The gates above are unchanged.
