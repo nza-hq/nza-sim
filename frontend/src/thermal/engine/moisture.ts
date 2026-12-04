@@ -33,7 +33,10 @@
  * Not here (Brief 135 scope): moisture stored in surfaces (EMPD/HAMT), moisture between rooms (each room exchanges
  * with outdoor air only), and the room's humidity fed back into the sensible run (which keeps the outdoor humidity).
  */
-import { humidityRatio, rhoAir } from './airflow'
+import { airWeather, humidityRatio, rhoAir } from './airflow'
+import type { ZoneMoistureResults } from './results'
+import type { Weather } from './types'
+import type { ModelDocument } from '../schema/model'
 
 export class MoistureError extends Error {
   constructor(message: string, readonly path: string) { super(`${path}: ${message}`); this.name = 'MoistureError' }
@@ -228,4 +231,136 @@ export function runMoisture(inp: MoistureInputs): MoistureRun {
   lines.push({ term: 'condensed_in_air', kg: -condKg })
   lines.push({ term: 'storage', kg: -storeKg })
   return { w, rh_pct: rh, latent_cooling_w: lat, humidification_w: hum, lines, closure_max_kg: closureMax }
+}
+
+// ── One zone's balance from the document and the run (called by model.ts) ─────────────────────────────────────────
+
+export interface ZoneMoistureArgs {
+  doc: ModelDocument
+  zi: number
+  weather: Weather
+  steps_per_hour: number
+  between: 'hold' | 'linear'
+  warmup_days: number
+  /** The run's room air temperature and sensible cooling, each hour. */
+  theta_air: ArrayLike<number>
+  cooling_w: ArrayLike<number>
+  /** The outdoor air paths the thermal run used (built in model.ts from the same conductances and flows). */
+  paths: MoisturePath[]
+  /** The zone's people (× occupancy rate) and presence, from gains.ts; null: no occupancy in this run. */
+  occupancy: { people: number; presence: ArrayLike<number> } | null
+  /** Whether the run had internal gains (people) at all. */
+  gains_on: boolean
+  /** Each hour's setpoints (NaN: off) and hours in use, from zoneSetpointHours; null: the zone's fixed setpoints, all hours. */
+  setpoint_hours: { hourly: { heat_c: ArrayLike<number>; cool_c: ArrayLike<number> }; in_use: ArrayLike<number> } | null
+  /** A document schedule's hourly fraction (pumps.ts scheduleFractions). */
+  schedule: (ref: string, path: string) => Float64Array
+}
+
+/** Brief 135: the zone's moisture result, or null when it states no `moisture`. Refusals are MoistureErrors, by path. */
+export function zoneMoisture(a: ZoneMoistureArgs): ZoneMoistureResults | null {
+  const zone = a.doc.zones[a.zi]
+  const mo = zone.moisture
+  if (!mo) return null
+  const zp = `zones[${a.zi}].moisture`
+  const H = a.weather.hours.count
+  const assumes: string[] = [
+    'moisture is exchanged with outdoor air only (not between rooms) and not stored in surfaces',
+    'the sensible run keeps the outdoor humidity for air density and window films (no feedback)',
+  ]
+  // People.
+  let people: ZoneMoistureResults['people'] = null
+  let peopleW: Float64Array | null = null
+  const occRef = zone.profile_refs.occupancy
+  const act = mo.people_activity ?? null
+  if (act != null && !(act in PEOPLE_LATENT_ASHRAE)) throw new MoistureError(`unknown activity "${act}" (${Object.keys(PEOPLE_LATENT_ASHRAE).join(', ')})`, `${zp}.people_activity`)
+  if (occRef != null) {
+    const pi = a.doc.profiles.findIndex((p) => p.id === occRef && p.kind === 'occupancy')
+    const prof = pi >= 0 ? (a.doc.profiles[pi] as Extract<ModelDocument['profiles'][number], { kind: 'occupancy' }>) : null
+    const stated = prof?.latent_w_per_person ?? null
+    if (stated != null && act != null) throw new MoistureError(`the occupancy profile states ${stated} W latent per person and the room an activity: keep one`, `${zp}.people_activity`)
+    if (stated == null && act == null) throw new MoistureError('required: the people\'s latent heat, as latent_w_per_person on the occupancy profile or an activity here', pi >= 0 ? `profiles[${pi}].latent_w_per_person` : `${zp}.people_activity`)
+    if (stated != null && !(stated >= 0)) throw new MoistureError('must be ≥ 0', `profiles[${pi}].latent_w_per_person`)
+    const row = act != null ? PEOPLE_LATENT_ASHRAE[act as keyof typeof PEOPLE_LATENT_ASHRAE] : null
+    const L = stated ?? row!.latent_w
+    people = { latent_w_per_person: L, source: stated != null ? `stated on occupancy profile "${occRef}"` : `${PEOPLE_LATENT_SOURCE}: ${row!.label}` }
+    if (a.occupancy) {
+      peopleW = new Float64Array(H)
+      for (let h = 0; h < H; h++) peopleW[h] = a.occupancy.people * a.occupancy.presence[h] * L
+    } else if (!a.gains_on) {
+      assumes.push('this run has no internal gains, so no people moisture')
+      people = null
+    }
+  } else if (act != null) {
+    throw new MoistureError('the room has no occupancy profile, so no people to give off moisture', `${zp}.people_activity`)
+  }
+  // Sources.
+  const sources = mo.sources.map((s, j) => {
+    const kg = new Float64Array(H)
+    const f = s.schedule_ref != null ? a.schedule(s.schedule_ref, `${zp}.sources[${j}].schedule_ref`) : null
+    for (let h = 0; h < H; h++) kg[h] = (s.g_per_h / 1000 / 3600) * (f ? f[h] : 1)
+    return { id: s.id, kg_s: kg }
+  })
+  // Capacitance.
+  const cm = mo.capacitance_multiplier ?? null
+  if (cm != null && !(cm > 0)) throw new MoistureError('must be above 0', `${zp}.capacitance_multiplier`)
+  const capacitance = cm == null ? { value: CAPACITANCE_DEFAULT.value, source: CAPACITANCE_DEFAULT.source } : { value: cm, source: 'stated' }
+  // Dehumidification and humidification, in the cooling (heating) hours.
+  const sh = a.setpoint_hours
+  const hoursOf = (k: 'heat_c' | 'cool_c') => {
+    if (!sh) return null
+    const out = new Float64Array(H)
+    for (let h = 0; h < H; h++) out[h] = Number.isNaN(sh.hourly[k][h]) ? 0 : 1
+    return out
+  }
+  let dehum: Dehumidify | null = null, dehumLabel: string | null = null
+  const d = mo.dehumidify
+  if (d) {
+    if (zone.setpoints.cool_c == null) throw new MoistureError('dehumidification runs in the room\'s cooling hours, and the room has no cooling setpoint', `${zp}.dehumidify`)
+    if (d.control === 'adp') throw new MoistureError('a coil at an apparatus dew point and bypass factor needs the supply air flow, which the ideal run does not have: state a maximum RH, a maximum humidity ratio or a sensible heat ratio', `${zp}.dehumidify.control`)
+    if (d.control === 'max_rh') {
+      if (!(d.max_rh_pct > 0 && d.max_rh_pct <= 100)) throw new MoistureError('must be above 0 and at most 100', `${zp}.dehumidify.max_rh_pct`)
+      dehum = { kind: 'max_rh', rh: d.max_rh_pct / 100 }; dehumLabel = `held at or below ${d.max_rh_pct} % RH in the cooling hours (humidistat, as EnergyPlus's ideal loads)`
+    } else if (d.control === 'max_w') {
+      if (!(d.max_w_kg_per_kg > 0)) throw new MoistureError('must be above 0', `${zp}.dehumidify.max_w_kg_per_kg`)
+      dehum = { kind: 'max_w', w: d.max_w_kg_per_kg }; dehumLabel = `held at or below ${d.max_w_kg_per_kg} kg/kg in the cooling hours`
+    } else {
+      if (!(d.shr > 0 && d.shr <= 1)) throw new MoistureError('must be above 0 and at most 1', `${zp}.dehumidify.shr`)
+      dehum = { kind: 'shr', shr: d.shr, sensible_cooling_w: a.cooling_w }; dehumLabel = `latent = sensible cooling × (1/${d.shr} − 1) while cooling (constant sensible heat ratio, as EnergyPlus's)`
+    }
+  }
+  let humid: { rh: number } | null = null, humidLabel: string | null = null
+  if (mo.humidify) {
+    const r = mo.humidify.min_rh_pct
+    if (zone.setpoints.heat_c == null) throw new MoistureError('humidification runs in the room\'s heating hours, and the room has no heating setpoint', `${zp}.humidify`)
+    if (!(r > 0 && r < 100)) throw new MoistureError('must be above 0 and below 100', `${zp}.humidify.min_rh_pct`)
+    if (d?.control === 'max_rh' && !(r < d.max_rh_pct)) throw new MoistureError('must be below the dehumidification RH', `${zp}.humidify.min_rh_pct`)
+    humid = { rh: r / 100 }; humidLabel = `held at or above ${r} % RH in the heating hours; served by the room's heating systems at their efficiency`
+    assumes.push('humidification is served by the room\'s heating systems at their efficiency (a humidifier\'s own efficiency is not modelled)')
+  }
+  const wx = airWeather(a.weather.hours, a.weather.header.elevation)
+  const run = runMoisture({
+    hours: H, steps_per_hour: a.steps_per_hour, between: a.between, volume_m3: zone.area_m2 * zone.height_m, capacitance_multiplier: capacitance.value,
+    pressure: a.weather.hours.pressure, w_out: wx.w, theta_air: a.theta_air, paths: a.paths, people_latent_w: peopleW, sources,
+    dehumidify: dehum, dehumidify_hours: dehum ? hoursOf('cool_c') : null, humidify: humid, humidify_hours: humid ? hoursOf('heat_c') : null,
+    warmup_days: a.warmup_days,
+  })
+  let lat = 0, hum = 0, hi = 0, lo = 0, hiU = 0, loU = 0, mn = Infinity, mx = -Infinity, mean = 0
+  for (let h = 0; h < H; h++) {
+    lat += run.latent_cooling_w[h]; hum += run.humidification_w[h]
+    const r = run.rh_pct[h], u = sh ? sh.in_use[h] === 1 : true
+    if (r > RH_HIGH_PCT) { hi++; if (u) hiU++ }
+    if (r < RH_LOW_PCT) { lo++; if (u) loU++ }
+    mn = Math.min(mn, r); mx = Math.max(mx, r); mean += r / H
+  }
+  return {
+    method: `${MOISTURE_METHOD}; people latent ${people ? people.source : 'none'}; outdoor air at its own density (EnergyPlus "Outdoor" basis)`,
+    people, capacitance_multiplier: capacitance, dehumidify: dehumLabel, humidify: humidLabel,
+    hourly: { w_kg_per_kg: run.w, rh_pct: run.rh_pct, latent_cooling_w: run.latent_cooling_w, humidification_w: run.humidification_w },
+    annual: {
+      latent_cooling_kwh: lat / 1000, humidification_kwh: hum / 1000, hours_rh_above_70: hi, hours_rh_below_30: lo,
+      hours_rh_above_70_in_use: hiU, hours_rh_below_30_in_use: loU, rh_pct: { min: mn, mean, max: mx },
+    },
+    balance: run.lines, closure_max_kg: run.closure_max_kg, assumes,
+  }
 }
