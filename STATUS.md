@@ -2,6 +2,14 @@
 
 > **Reconciled 2026-05-28** as part of Brief 72 Part 1. Source: `git log --oneline 9fde212..286f57c` (Brief 64 close → tip-of-main at brief landing). Sections below for Briefs 65–71 are git-grounded — every claim is anchored to one or more commit SHAs from that range. The Brief-64-and-earlier sections that follow stay as a historical snapshot (Brief 23-tagged in CLAUDE.md is now technically out of date for that tag; the canonical sources remain `git log`, `docs/briefs/active/`, `docs/briefs/archive/`).
 
+## 🔧 Brief 132: hot water store and pipe losses, and pipe heat into rooms: IN REVIEW 4 Dec 2026 on `sim2/132-distribution-losses`
+
+Overnight capability round (Linzie, 3–4 Dec). Brief: `docs/briefs/active/132_distribution-losses.md`. Referee: `docs/audit/132/referee.md`.
+- **Inputs (optional, no schema bump):** a hot water system's `store_loss` (BS EN 12897 declared kWh/24h, a UA, or its insulation) and a heating or hot water system's `pipework[]` (length or m per m², water temperature, U' stated or by BS EN ISO 12241 from pipe and insulation, hours and season), each in a zone, at a fixed temperature or outdoors.
+- **Run:** a loss in a room is a held-temperature source in its air, solved with it (`engine/distribution.ts`, `network.ts source`), one balance line each. **Systems:** three end-use lines (hot water store loss, hot water circulation loss, heating pipework loss) at the system's efficiency, with method and source; a water heater meets its own losses first. **EnergyPlus:** each loss in a room as a `WaterHeater:Mixed`.
+- **Checked:** A1 store 486.67 against 486.7 kWh; A3 pipe 1,278.96 against 1,279.0 kWh, the room's net demand falls by exactly that. A2 BS 5422 Table 17: every row 0.88–1.007 of its limit. EnergyPlus: losses within 0.05 %, room temperatures within 0.09 K, heated rooms' fall within 3.4 %. Community centre and school bit-identical to main.
+- **Not done:** no editor UI to enter the losses yet (document fields only; the results panel shows them); dead legs; primary pipework; losses not taken from a plant's capacity (listed as not modelled).
+
 ## 🔧 Brief 127: the results explorer (Explore tab): IN REVIEW 19 Nov 2026 on `sim2/127-results-explorer`
 
 Linzie asked on 18 Nov at 12:34 and again on 19 Nov at 00:30 to "layer lots of different data points" at room level, IES-style, and to see load shapes to check the tool is working. Brief: `docs/briefs/active/127_results-explorer.md`. Plan page: https://claude.ai/artifact/39XRDnugLYCShBYXxRfiHF.
