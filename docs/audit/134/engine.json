@@ -1,0 +1,191 @@
+{
+ "runs": {
+  "constant__constant_volume": {
+   "fan": {
+    "engine_kwh": 262.8,
+    "ep_kwh": 262.8,
+    "diff_pct": 0,
+    "engine_design_w": 30,
+    "ep_design_w": 30,
+    "max_hourly_abs_w": 0,
+    "max_hourly_pct_of_design": 0,
+    "method": "SFP = Δp/η = 600 Pa ÷ 0.6 = 1.00 W per l/s (CIBSE Guide B2 / BS EN 16798-3); constant volume; Constant volume: design power while it runs. Fan heat into the air not counted."
+   },
+   "west": {
+    "engine_heating_kwh": 4879.942905451863,
+    "ep_heating_kwh": 4719.502635383147,
+    "engine_air_w_per_k_h": 312206.400000069,
+    "ep_air_w_per_k_h": 312206.400000069,
+    "air_diff_pct": 0
+   }
+  },
+  "dcv_occupancy__proportional": {
+   "fan": {
+    "engine_kwh": 63.423,
+    "ep_kwh": 63.423,
+    "diff_pct": 0,
+    "engine_design_w": 30,
+    "ep_design_w": 30,
+    "max_hourly_abs_w": 0,
+    "max_hourly_pct_of_design": 0,
+    "method": "SFP = Δp/η = 600 Pa ÷ 0.6 = 1.00 W per l/s (CIBSE Guide B2 / BS EN 16798-3); flow on demand following the people present; Power in proportion to flow (constant SFP at every flow), as before Brief 134. Fan heat into the air not counted."
+   },
+   "west": {
+    "engine_heating_kwh": 2343.388733623411,
+    "ep_heating_kwh": 2178.9306283913543,
+    "engine_air_w_per_k_h": 69765.29999999957,
+    "ep_air_w_per_k_h": 69765.29999999957,
+    "air_diff_pct": 0
+   }
+  },
+  "dcv_occupancy__cube": {
+   "fan": {
+    "engine_kwh": 44.466569999999905,
+    "ep_kwh": 44.46657,
+    "diff_pct": -2.1094237467877974e-13,
+    "engine_design_w": 30,
+    "ep_design_w": 30,
+    "max_hourly_abs_w": 1.1102230246251565e-16,
+    "max_hourly_pct_of_design": 3.7007434154171886e-16,
+    "method": "SFP = Δp/η = 600 Pa ÷ 0.6 = 1.00 W per l/s (CIBSE Guide B2 / BS EN 16798-3); flow on demand following the people present; Fan affinity laws, pure cube law: P/P_d = (Q/Q_d)³. Fan heat into the air not counted."
+   },
+   "west": {
+    "engine_heating_kwh": 2343.388733623411,
+    "ep_heating_kwh": 2178.9939943226027,
+    "engine_air_w_per_k_h": 69765.29999999957,
+    "ep_air_w_per_k_h": 69765.29999999957,
+    "air_diff_pct": 0
+   }
+  },
+  "dcv_occupancy__affinity_s25": {
+   "fan": {
+    "engine_kwh": 49.2056774999994,
+    "ep_kwh": 49.2056775,
+    "diff_pct": -1.2101430968414206e-12,
+    "engine_design_w": 30,
+    "ep_design_w": 30,
+    "max_hourly_abs_w": 0,
+    "max_hourly_pct_of_design": 0,
+    "method": "SFP = Δp/η = 600 Pa ÷ 0.6 = 1.00 W per l/s (CIBSE Guide B2 / BS EN 16798-3); flow on demand following the people present; Fan affinity laws with the duct static-pressure setpoint held at 25 % of the design pressure: P/P_d = f·(s + (1 − s)·f²). Fan heat into the air not counted."
+   },
+   "west": {
+    "engine_heating_kwh": 2343.388733623411,
+    "ep_heating_kwh": 2178.9782118698936,
+    "engine_air_w_per_k_h": 69765.29999999957,
+    "ep_air_w_per_k_h": 69765.29999999957,
+    "air_diff_pct": 0
+   }
+  },
+  "dcv_occupancy__energyplus_vav": {
+   "fan": {
+    "engine_kwh": 47.70714460273917,
+    "ep_kwh": 47.70714460273911,
+    "diff_pct": 1.1102230246251565e-13,
+    "engine_design_w": 30,
+    "ep_design_w": 30,
+    "max_hourly_abs_w": 2.8262999984818293e-7,
+    "max_hourly_pct_of_design": 9.420999994939432e-7,
+    "method": "SFP = Δp/η = 600 Pa ÷ 0.6 = 1.00 W per l/s (CIBSE Guide B2 / BS EN 16798-3); flow on demand following the people present; EnergyPlus Fan:SystemModel example VAV fan curve (I/O Reference 25.2 §1.43.1): 0.04076 + 0.08804 f − 0.07293 f² + 0.94374 f³. Fan heat into the air not counted."
+   },
+   "west": {
+    "engine_heating_kwh": 2343.388733623411,
+    "ep_heating_kwh": 2178.983379398567,
+    "engine_air_w_per_k_h": 69765.29999999957,
+    "ep_air_w_per_k_h": 69765.29999999957,
+    "air_diff_pct": 0
+   }
+  },
+  "dcv_occupancy__ashrae_90_1": {
+   "fan": {
+    "engine_kwh": 52.86732845400018,
+    "ep_kwh": 52.867328454,
+    "diff_pct": 3.3306690738754696e-13,
+    "engine_design_w": 30,
+    "ep_design_w": 30,
+    "max_hourly_abs_w": 0,
+    "max_hourly_pct_of_design": 0,
+    "method": "SFP = Δp/η = 600 Pa ÷ 0.6 = 1.00 W per l/s (CIBSE Guide B2 / BS EN 16798-3); flow on demand following the people present; ASHRAE 90.1 Appendix G, Table G3.1.3.15 VAV fan part-load: 0.0013 + 0.1470 f + 0.9506 f² − 0.0998 f³. Fan heat into the air not counted."
+   },
+   "west": {
+    "engine_heating_kwh": 2343.388733623411,
+    "ep_heating_kwh": 2178.9656480696367,
+    "engine_air_w_per_k_h": 69765.29999999957,
+    "ep_air_w_per_k_h": 69765.29999999957,
+    "air_diff_pct": 0
+   }
+  },
+  "dcv_occupancy__fan_variable_volume": {
+   "fan": {
+    "engine_kwh": 47.70714460273917,
+    "ep_kwh": 47.70714460273911,
+    "diff_pct": 1.1102230246251565e-13,
+    "engine_design_w": 30,
+    "ep_design_w": 30,
+    "max_hourly_abs_w": 2.8262999984818293e-7,
+    "max_hourly_pct_of_design": 9.420999994939432e-7,
+    "method": "SFP = Δp/η = 600 Pa ÷ 0.6 = 1.00 W per l/s (CIBSE Guide B2 / BS EN 16798-3); flow on demand following the people present; EnergyPlus Fan:SystemModel example VAV fan curve (I/O Reference 25.2 §1.43.1): 0.04076 + 0.08804 f − 0.07293 f² + 0.94374 f³. Fan heat into the air not counted."
+   },
+   "west": {
+    "engine_heating_kwh": 2343.388733623411,
+    "ep_heating_kwh": 2178.9833793985636,
+    "engine_air_w_per_k_h": 69765.29999999957,
+    "ep_air_w_per_k_h": 69765.29999999957,
+    "air_diff_pct": 0
+   }
+  },
+  "dcv_co2__proportional": {
+   "fan": {
+    "engine_kwh": 63.423,
+    "ep_kwh": 63.423,
+    "diff_pct": 0,
+    "engine_design_w": 30,
+    "ep_design_w": 30,
+    "max_hourly_abs_w": 0,
+    "max_hourly_pct_of_design": 0,
+    "method": "SFP = Δp/η = 600 Pa ÷ 0.6 = 1.00 W per l/s (CIBSE Guide B2 / BS EN 16798-3); flow on demand following the people present; Power in proportion to flow (constant SFP at every flow), as before Brief 134. Fan heat into the air not counted."
+   },
+   "west": {
+    "engine_heating_kwh": 2622.995637521952,
+    "ep_heating_kwh": 2322.2710912601797,
+    "engine_air_w_per_k_h": 88317.78827739118,
+    "ep_air_w_per_k_h": 69454.05569898954,
+    "air_diff_pct": 27.160015910598712
+   }
+  },
+  "dcv_co2_noinf__proportional": {
+   "fan": {
+    "engine_kwh": 63.423,
+    "ep_kwh": 63.423,
+    "diff_pct": 0,
+    "engine_design_w": 30,
+    "ep_design_w": 30,
+    "max_hourly_abs_w": 0,
+    "max_hourly_pct_of_design": 0,
+    "method": "SFP = Δp/η = 600 Pa ÷ 0.6 = 1.00 W per l/s (CIBSE Guide B2 / BS EN 16798-3); flow on demand following the people present; Power in proportion to flow (constant SFP at every flow), as before Brief 134. Fan heat into the air not counted."
+   },
+   "west": {
+    "engine_heating_kwh": 2622.995637521952,
+    "ep_heating_kwh": 1643.9314761233798,
+    "engine_air_w_per_k_h": 88317.78827739118,
+    "ep_air_w_per_k_h": 84855.77943598852,
+    "air_diff_pct": 4.079873951324964
+   }
+  }
+ },
+ "saving": {
+  "dcv_occupancy": {
+   "engine_kwh": 2536.554171828452,
+   "ep_kwh": 2540.572006991793,
+   "diff_pct": -0.15814687213286938
+  },
+  "dcv_co2": {
+   "engine_kwh": 2256.947267929911,
+   "ep_kwh": 2397.2315441229675,
+   "diff_pct": -5.85192851049271
+  }
+ },
+ "constant_air": {
+  "engine": 312206.400000069,
+  "ep": 312206.400000069
+ }
+}

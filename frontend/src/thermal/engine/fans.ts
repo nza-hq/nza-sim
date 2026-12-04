@@ -13,7 +13,9 @@
  *   constant volume     continuous or to a schedule: the design flow for the share of the hour it runs (as before)
  *   demand, occupancy   the share of the zone's people present, never below the least share (Brief 114)
  *   demand, CO₂         the steady-state CO₂ balance of the people present, q = N·G / (C_set − C_out) (EN 16798-1:2019
- *                       Annex B.2; ASHRAE 62.1 Appendix C), between the least share and the design flow
+ *                       Annex B.2; ASHRAE 62.1 Appendix C), between the least share and the design flow. Only the fans'
+ *                       air dilutes: air leakage is not counted (Brief 134 referee: EnergyPlus's CO₂ balance counts it,
+ *                       +27 % outdoor air here at 0.5 ach; with no infiltration in EnergyPlus the two agree within 4 %)
  *
  * Fan power at flow share f while running, P = P_design × c(f), c from `fan.part_load` (PART_LOAD below):
  *   not stated          c(f) = f: power in proportion to flow (constant SFP at every flow), as before Brief 134
@@ -181,7 +183,7 @@ export function runFans(
       kwh /= 1000
       const flow: FanResult['flow'] = !demand ? 'constant' : e.demand_co2 != null ? 'demand_co2' : 'demand_occupancy'
       const power = pa != null ? `SFP = Δp/η = ${pa} Pa ÷ ${eta} = ${sfp.toFixed(2)} W per l/s (CIBSE Guide B2 / BS EN 16798-3)` : `SFP ${sfp} W per l/s, stated`
-      const flowWords = flow === 'constant' ? 'constant volume' : flow === 'demand_co2' ? 'flow on demand from a steady-state CO₂ balance of the people present (EN 16798-1 Annex B)' : 'flow on demand following the people present'
+      const flowWords = flow === 'constant' ? 'constant volume' : flow === 'demand_co2' ? 'flow on demand from a steady-state CO₂ balance of the people present (EN 16798-1 Annex B), counting only the fans\' air (air leakage also dilutes the CO₂ and is not counted, so the flow is on the high side; Brief 134 referee)' : 'flow on demand following the people present'
       const curveWords = flow === 'constant' ? CONSTANT_LABEL : curve ? PART_LOAD[curve].label(sf) : PROPORTIONAL_LABEL
       fans.push({
         id: v.id, zone_id: doc.zones[zi].id, sfp_w_per_l_s: sfp, sfp_from: pa != null ? 'pressure' : 'stated', pressure_pa: pa, total_efficiency: eta,
