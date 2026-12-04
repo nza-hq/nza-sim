@@ -57,6 +57,10 @@ export interface Weather {
     liquid_precipitation_mm?: Float64Array | null
     /** Brief 126: horizontal infrared radiation from the sky, W/m² (field 13; NaN where missing). Optional for weather built elsewhere. */
     horizontal_infrared?: Float64Array | null
+    /** Brief 137: global horizontal, direct normal and diffuse horizontal illuminance, lux (fields 16 to 18; NaN where missing). Optional. */
+    global_horizontal_illuminance?: Float64Array | null
+    direct_normal_illuminance?: Float64Array | null
+    diffuse_horizontal_illuminance?: Float64Array | null
   }
   /** Lower-case hex SHA-256 of the file's bytes, as given to parseEpw. */
   sha256: string

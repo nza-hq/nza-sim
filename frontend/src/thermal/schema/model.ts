@@ -395,6 +395,33 @@ export const Emitter = z
   .strict()
 export type Emitter = z.infer<typeof Emitter>
 
+/**
+ * Brief 137 (optional; no schema bump): the room's daylight geometry, for a lighting system that dims to daylight
+ * (`system_groups[].daylight_control`). Read only by thermal/engine/daylight.ts. A side-lit room: its window wall is the
+ * listed outside glazing (one way facing), its glass spread as one band between `sill_m` and `head_m` above the floor;
+ * the reference points (as EnergyPlus's Daylighting:ReferencePoint) lie on the room's centre line `depth_m` from the
+ * window wall at `working_plane_m`, each controlling `fraction` of the lighting. `obstruction_deg`: a long obstruction
+ * opposite, its top seen at that angle above the horizontal (0: none). `visible_transmittance`: stated, or the glazing's
+ * g × a stated light-to-solar-gain ratio. `maintenance_factor`: the share of light the dirt on the glass lets through
+ * (1: clean). Nothing is filled: absent means no daylight geometry.
+ */
+export const ZoneDaylight = z
+  .object({
+    window_surface_ids: z.array(id).min(1),
+    depth_m: finite.positive(),
+    sill_m: nonNeg,
+    head_m: finite.positive(),
+    working_plane_m: nonNeg,
+    obstruction_deg: finite.min(0).lt(90),
+    reflectance: z.object({ floor: fraction, walls: fraction, ceiling: fraction }).strict(),
+    ground_reflectance: fraction,
+    visible_transmittance: z.union([z.object({ stated: fraction }).strict(), z.object({ light_to_solar_gain: finite.positive() }).strict()]),
+    maintenance_factor: fraction,
+    reference_points: z.array(z.object({ depth_m: finite.positive(), fraction }).strict()).min(1),
+  })
+  .strict()
+export type ZoneDaylight = z.infer<typeof ZoneDaylight>
+
 export const Zone = z
   .object({
     id,
@@ -467,6 +494,8 @@ export const Zone = z
     conditioning: z.enum(['conditioned', 'unconditioned']).default('conditioned'),
     /** Brief 123: what the unconditioned space is ('ventilated_loft'); null for a conditioned zone. */
     unconditioned_kind: z.enum(['ventilated_loft']).nullable().default(null),
+    /** Brief 137: the room's daylight geometry (optional). */
+    daylight: ZoneDaylight.optional(),
   })
   .strict()
 export type Zone = z.infer<typeof Zone>
@@ -502,6 +531,24 @@ export const Pumps = z
   })
   .strict()
 export type Pumps = z.infer<typeof Pumps>
+
+/**
+ * Brief 137 (optional; no schema bump): a lighting system's daylight control, EnergyPlus Daylighting:Controls' fields.
+ * `kind`: 'on_off' (off when the daylight meets the setpoint), 'continuous' (dims to `min_light_fraction` of its light
+ * at `min_power_fraction` of its power, and stays there), 'continuous_off' (as continuous, then off), 'stepped' (`steps`
+ * equal steps, excluding off). `setpoint`: a stated illuminance, or 'space_lux', the lux the space's lighting profile
+ * states. Absent or null: no daylight control.
+ */
+export const DaylightControl = z
+  .object({
+    kind: z.enum(['on_off', 'continuous', 'continuous_off', 'stepped']),
+    setpoint: z.union([z.object({ lux: finite.positive() }).strict(), z.literal('space_lux')]),
+    min_power_fraction: fraction.nullable().optional(),
+    min_light_fraction: fraction.nullable().optional(),
+    steps: z.number().int().positive().nullable().optional(),
+  })
+  .strict()
+export type DaylightControl = z.infer<typeof DaylightControl>
 
 /** One installed system serving a service over a set of zones, with its share of that service's demand. */
 export const SystemGroup = z
@@ -545,6 +592,13 @@ export const SystemGroup = z
     efficacy_w_m2_per_100lux: nonNeg.nullable().default(null),
     /** Schema 2.10 (Brief 114): the system's pumps; heating, cooling and hot water only. Null: none stated. */
     pumps: Pumps.nullable().default(null),
+    /** Brief 137: a lighting system's daylight control (optional; lighting only). */
+    daylight_control: DaylightControl.nullable().optional(),
+    /**
+     * Brief 137: a lighting system's occupancy sensing, EN 15193-1:2017's occupancy dependency factor F_O, stated, 0 to 1
+     * (optional; lighting only). Multiplies every lit hour; not with a profile that already follows the people.
+     */
+    occupancy_factor_fo: fraction.nullable().optional(),
   })
   .strict()
 export type SystemGroup = z.infer<typeof SystemGroup>
@@ -910,6 +964,7 @@ export const ModelDocument = z
         const by = doc.system_groups.find((x) => x.dhw_priority_group_id === g.id)
         if (by) ctx.addIssue({ code: 'custom', path: ['system_groups', i, 'capacity_kw'], message: `"${g.id}" is heated first by "${by.id}", whose capacity is its limit; leave this empty, or give it its own water heater` })
       }
+      if (g.service !== 'lighting' && (g.daylight_control != null || g.occupancy_factor_fo != null)) ctx.addIssue({ code: 'custom', path: ['system_groups', i, g.daylight_control != null ? 'daylight_control' : 'occupancy_factor_fo'], message: `a ${g.service} system has no lighting controls; leave empty` })
       if (g.service !== 'lighting' && g.efficacy_w_m2_per_100lux != null) ctx.addIssue({ code: 'custom', path: ['system_groups', i, 'efficacy_w_m2_per_100lux'], message: `a ${g.service} system has no luminaire efficacy; leave empty` })
     })
     // Brief 114: pumps on heating, cooling and hot water systems; a schedule only when they run to one.

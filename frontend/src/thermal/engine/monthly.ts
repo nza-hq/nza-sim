@@ -387,7 +387,7 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
   const facadeArea = new Map<string, number>()
   for (const T of Z) T.glazingGroups.forEach((g, j) => facadeArea.set(g, (facadeArea.get(g) ?? 0) + T.glazingAreas[j]))
   let gains: ReturnType<typeof zoneGains> = doc.zones.map(() => null)
-  if (options.internal_gains === 'profiles') gains = wrap(() => zoneGains(doc, weather.hours))
+  if (options.internal_gains === 'profiles') gains = wrap(() => zoneGains(doc, weather.hours, weather.header))
 
   const P = MONTHLY_CONSTANTS
   const pre = doc.zones.map((zone, zi) => {
