@@ -84,7 +84,7 @@ describe('Brief 135: the moisture balance in the run', () => {
     const r = (f: (x: any) => void) => { const x: any = structuredClone(m); f(x); return () => runModel(ModelDocument.parse(x), W, lib, OPTS) }
     expect(r((x) => { x.zones[1].moisture.people_activity = null })).toThrow(/latent_w_per_person/)
     expect(r((x) => { x.profiles.find((p: any) => p.id === 'occ').latent_w_per_person = 50 })).toThrow(/keep one/)
-    expect(r((x) => { x.zones[1].moisture.dehumidify = { control: 'adp', apparatus_dew_point_c: 10, bypass_factor: 0.1 } })).toThrow(/supply air flow/)
+    expect(r((x) => { x.zones[1].moisture.dehumidify = { control: 'adp', apparatus_dew_point_c: 10, bypass_factor: 0.1 } })).toThrow(/cooling_coil_supply_c/)
     expect(r((x) => { x.zones[0].moisture = { people_activity: 'seated_very_light_work', dehumidify: { control: 'max_rh', max_rh_pct: 60 } } })).toThrow(/zones\[0\]\.moisture\.dehumidify.*no cooling setpoint/)
     expect(r((x) => { x.zones[1].moisture.people_activity = 'juggling' })).toThrow(/unknown activity/)
   })

@@ -27,13 +27,16 @@
  * Latent cooling (heating) W = R (S) × h_g(θ_air). EnergyPlus's ideal loads report it as supply flow × Δx × h_g at the
  * supply temperature, which is the room's when it only dehumidifies and lower (≤ 0.8 % less h_g at 13 °C) while it cools.
  *
- * RH = p_v / p_sat(θ_air), p_v = p·x / (0.621945 + x), p_sat by the Magnus form of airflow.ts humidityRatio (one
- * saturation pressure in the engine; EnergyPlus's own differs by about 0.2 % at 24 °C, stated).
+ * RH = p_v / p_sat(θ_air), p_v = p·x / (0.621945 + x). p_sat is ASHRAE's (Hyland and Wexler 1983, Fundamentals 2017
+ * Ch. 1 eqs. 5 and 6), as EnergyPlus's PsyPsatFnTemp. The outdoor humidity ratio is EnergyPlus's: from the weather's dry
+ * bulb, relative humidity and pressure, each read between hours as the run's outdoor temperature is (referee, Brief 135:
+ * the engine's other outdoor humidity ratio, airflow.ts humidityRatio from the dew point by Magnus, runs about 6e-5 kg/kg
+ * high at Golden and left humidification 9 % short; the sensible run keeps it, unchanged, stated as an open item).
  *
  * Not here (Brief 135 scope): moisture stored in surfaces (EMPD/HAMT), moisture between rooms (each room exchanges
  * with outdoor air only), and the room's humidity fed back into the sensible run (which keeps the outdoor humidity).
  */
-import { airWeather, humidityRatio, rhoAir } from './airflow'
+import { rhoAir } from './airflow'
 import type { ZoneMoistureResults } from './results'
 import type { Weather } from './types'
 import type { ModelDocument } from '../schema/model'
@@ -72,8 +75,12 @@ export const RH_LOW_PCT = 30
 
 /** EnergyPlus PsyHgAirFnWTdb: the enthalpy of water vapour, J/kg, which latent W are divided by. */
 export const hg = (t: number) => 2500940 + 1858.95 * t
-/** Saturation vapour pressure, Pa (the Magnus form airflow.ts humidityRatio uses). */
-export const pSat = (t: number) => 610.94 * Math.exp((17.625 * t) / (t + 243.04))
+/** Saturation vapour pressure over water (t ≥ 0 °C) or ice, Pa: ASHRAE Fundamentals 2017 Ch. 1 eqs. 5–6 (Hyland–Wexler). */
+export function pSat(t: number): number {
+  const T = t + 273.15
+  if (t >= 0) return Math.exp(-5.8002206e3 / T + 1.3914993 - 4.8640239e-2 * T + 4.1764768e-5 * T * T - 1.4452093e-8 * T * T * T + 6.5459673 * Math.log(T))
+  return Math.exp(-5.6745359e3 / T + 6.3925247 - 9.677843e-3 * T + 6.2215701e-7 * T * T + 2.0747825e-9 * T ** 3 - 9.484024e-13 * T ** 4 + 4.1635019 * Math.log(T))
+}
 /** Humidity ratio at a relative humidity (0 to 1), temperature and pressure. */
 export function wAtRh(t: number, rh: number, p: number): number { const pv = rh * pSat(t); return (0.621945 * pv) / (p - pv) }
 /** Relative humidity, %, from the humidity ratio. */
@@ -100,7 +107,8 @@ export interface MoistureInputs {
   volume_m3: number
   capacitance_multiplier: number
   pressure: ArrayLike<number>
-  w_out: ArrayLike<number>
+  /** The weather's outdoor dry bulb (°C) and relative humidity (%) each hour; the humidity ratio is worked out from them and `pressure`. */
+  outdoor: { dry_bulb: ArrayLike<number>; rh_pct: ArrayLike<number> }
   /** The room air temperature each hour (the run's hourly mean), °C. */
   theta_air: ArrayLike<number>
   paths: MoisturePath[]
@@ -112,6 +120,12 @@ export interface MoistureInputs {
   dehumidify_hours: ArrayLike<number> | null
   humidify: { rh: number } | null
   humidify_hours: ArrayLike<number> | null
+  /**
+   * The cooling coil: in each hour the room is cooled, its sensible cooling is supplied as air leaving the coil at
+   * `supply_c`, at most saturated there (EnergyPlus's ideal loads: the flow for the sensible load at its minimum supply
+   * temperature, and supply humidity never above saturation at it). Null: cooling does not touch the room's moisture.
+   */
+  coil: { supply_c: number; sensible_cooling_w: ArrayLike<number> } | null
   /** Days the first day is run before the year, as the run's warm-up. */
   warmup_days: number
 }
@@ -144,7 +158,8 @@ export function runMoisture(inp: MoistureInputs): MoistureRun {
   const pathKg = new Float64Array(P)
   const srcKg = new Float64Array(inp.sources.length)
   let peopleKg = 0, dehKg = 0, humKg = 0, condKg = 0, storeKg = 0, closureMax = 0
-  let x = inp.w_out[0]
+  const O = inp.outdoor
+  let x = wAtRh(O.dry_bulb[0], O.rh_pct[0] / 100, inp.pressure[0])
   const stepPath = new Float64Array(P)
 
   const runHour = (h: number, record: boolean) => {
@@ -156,7 +171,7 @@ export function runMoisture(inp: MoistureInputs): MoistureRun {
     let gSrc = 0
     for (const s of inp.sources) gSrc += s.kg_s[h]
     const G = gPeople + gSrc
-    const xSat = humidityRatio(t, p)
+    const xSat = wAtRh(t, 1, p)
     const dOn = inp.dehumidify != null && (inp.dehumidify_hours == null || inp.dehumidify_hours[h] > 0)
     const hOn = inp.humidify != null && (inp.humidify_hours == null || inp.humidify_hours[h] > 0)
     const d = inp.dehumidify
@@ -164,12 +179,17 @@ export function runMoisture(inp: MoistureInputs): MoistureRun {
     const xLo = hOn ? wAtRh(t, inp.humidify!.rh, p) : -Infinity
     const shrR = dOn && d && d.kind === 'shr' && d.sensible_cooling_w[h] > 0 ? (d.sensible_cooling_w[h] * (1 / d.shr - 1)) / hgT : 0
     const hp = h > 0 ? h - 1 : h
+    // The coil's supply air: flow for the hour's sensible cooling at the supply temperature, and its saturated humidity.
+    const cq = inp.coil && inp.coil.sensible_cooling_w[h] > 0 && t > inp.coil.supply_c ? inp.coil.sensible_cooling_w[h] : 0
+    const xs = cq > 0 ? wAtRh(inp.coil!.supply_c, 1, p) : 0
     let wSum = 0, hourR = 0, hourS = 0
     stepPath.fill(0)
     let hPeople = 0, hCond = 0, hStore = 0
     for (let s = 1; s <= n; s++) {
       const frac = s / n
-      const xo = inp.between === 'linear' ? inp.w_out[hp] + (inp.w_out[h] - inp.w_out[hp]) * frac : inp.w_out[h]
+      // EnergyPlus: the dry bulb, RH and pressure are read between hours, then the humidity ratio from them.
+      const lin = (a: ArrayLike<number>) => (inp.between === 'linear' ? a[hp] + (a[h] - a[hp]) * frac : a[h])
+      const xo = wAtRh(lin(O.dry_bulb), lin(O.rh_pct) / 100, lin(inp.pressure))
       const C = rhoAir(p, t, x) * V * M
       const Bo = A * xo
       const k = (A * dt) / C, e = Math.exp(-k)
@@ -186,6 +206,14 @@ export function runMoisture(inp: MoistureInputs): MoistureRun {
         if (x1 < 0) { R = G - hold(0); x1 = 0 }
       } else if (x1 > xHi) {
         R = G - hold(xHi); x1 = xHi
+      }
+      if (cq > 0 && x > xs) {
+        // EnergyPlus: supply humidity = min(what the control asks, saturation at the supply temperature); the coil dries
+        // the room whenever that takes more out. Its end point as a path ṁ_s·(x_s − x), held as an equivalent constant R.
+        const ms = cq / ((1004.84 + 1858.95 * x) * (t - inp.coil!.supply_c))
+        const A2 = A + ms, B2 = Bo + ms * xs + G, e2 = Math.exp(-(A2 * dt) / C)
+        const x1c = (x - B2 / A2) * e2 + B2 / A2
+        if (x1c < x1) { R = G - hold(x1c); x1 = x1c }
       }
       if (x1 < xLo) { S = hold(xLo) - (G - R); x1 = xLo }
       const net = G - R + S
@@ -317,7 +345,7 @@ export function zoneMoisture(a: ZoneMoistureArgs): ZoneMoistureResults | null {
   const d = mo.dehumidify
   if (d) {
     if (zone.setpoints.cool_c == null) throw new MoistureError('dehumidification runs in the room\'s cooling hours, and the room has no cooling setpoint', `${zp}.dehumidify`)
-    if (d.control === 'adp') throw new MoistureError('a coil at an apparatus dew point and bypass factor needs the supply air flow, which the ideal run does not have: state a maximum RH, a maximum humidity ratio or a sensible heat ratio', `${zp}.dehumidify.control`)
+    if (d.control === 'adp') throw new MoistureError('a coil at an apparatus dew point and bypass factor is not modelled: state the cooling coil\'s supply air temperature (cooling_coil_supply_c, the air leaving it at most saturated), with a maximum RH, a maximum humidity ratio or a sensible heat ratio if wanted', `${zp}.dehumidify.control`)
     if (d.control === 'max_rh') {
       if (!(d.max_rh_pct > 0 && d.max_rh_pct <= 100)) throw new MoistureError('must be above 0 and at most 100', `${zp}.dehumidify.max_rh_pct`)
       dehum = { kind: 'max_rh', rh: d.max_rh_pct / 100 }; dehumLabel = `held at or below ${d.max_rh_pct} % RH in the cooling hours (humidistat, as EnergyPlus's ideal loads)`
@@ -338,12 +366,19 @@ export function zoneMoisture(a: ZoneMoistureArgs): ZoneMoistureResults | null {
     humid = { rh: r / 100 }; humidLabel = `held at or above ${r} % RH in the heating hours; served by the room's heating systems at their efficiency`
     assumes.push('humidification is served by the room\'s heating systems at their efficiency (a humidifier\'s own efficiency is not modelled)')
   }
-  const wx = airWeather(a.weather.hours, a.weather.header.elevation)
+  // The cooling coil's leaving air temperature: while cooled, the room's supply air is at most saturated at it.
+  const cs = mo.cooling_coil_supply_c ?? null
+  let coil: MoistureInputs['coil'] = null
+  if (cs != null) {
+    if (zone.setpoints.cool_c == null) throw new MoistureError('a cooling coil temperature is for a cooled room, and the room has no cooling setpoint', `${zp}.cooling_coil_supply_c`)
+    if (!(cs < zone.setpoints.cool_c)) throw new MoistureError('must be below the room\'s cooling setpoint', `${zp}.cooling_coil_supply_c`)
+    coil = { supply_c: cs, sensible_cooling_w: a.cooling_w }
+  } else if (zone.setpoints.cool_c != null) assumes.push('cooling does not dry the room: no cooling coil supply temperature is stated (a coil at 13 °C would, as EnergyPlus\'s ideal loads does)')
   const run = runMoisture({
     hours: H, steps_per_hour: a.steps_per_hour, between: a.between, volume_m3: zone.area_m2 * zone.height_m, capacitance_multiplier: capacitance.value,
-    pressure: a.weather.hours.pressure, w_out: wx.w, theta_air: a.theta_air, paths: a.paths, people_latent_w: peopleW, sources,
+    pressure: a.weather.hours.pressure, outdoor: { dry_bulb: a.weather.hours.dry_bulb, rh_pct: a.weather.hours.relative_humidity }, theta_air: a.theta_air, paths: a.paths, people_latent_w: peopleW, sources,
     dehumidify: dehum, dehumidify_hours: dehum ? hoursOf('cool_c') : null, humidify: humid, humidify_hours: humid ? hoursOf('heat_c') : null,
-    warmup_days: a.warmup_days,
+    coil, warmup_days: a.warmup_days,
   })
   let lat = 0, hum = 0, hi = 0, lo = 0, hiU = 0, loU = 0, mn = Infinity, mx = -Infinity, mean = 0
   for (let h = 0; h < H; h++) {
@@ -355,7 +390,9 @@ export function zoneMoisture(a: ZoneMoistureArgs): ZoneMoistureResults | null {
   }
   return {
     method: `${MOISTURE_METHOD}; people latent ${people ? people.source : 'none'}; outdoor air at its own density (EnergyPlus "Outdoor" basis)`,
-    people, capacitance_multiplier: capacitance, dehumidify: dehumLabel, humidify: humidLabel,
+    people, capacitance_multiplier: capacitance,
+    cooling_coil: coil ? `supply air at ${coil.supply_c} °C, at most saturated, while cooling (as EnergyPlus's ideal loads)` : null,
+    dehumidify: dehumLabel, humidify: humidLabel,
     hourly: { w_kg_per_kg: run.w, rh_pct: run.rh_pct, latent_cooling_w: run.latent_cooling_w, humidification_w: run.humidification_w },
     annual: {
       latent_cooling_kwh: lat / 1000, humidification_kwh: hum / 1000, hours_rh_above_70: hi, hours_rh_below_30: lo,

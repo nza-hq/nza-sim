@@ -142,3 +142,15 @@ passes.
 3. Wiring: `model.ts` (flows, results `moisture`), `results.ts` read helpers, `systems.ts` latent lines; regression test.
 4. UI: the room results show RH, hours > 70 % / < 30 %, latent kWh with the method label; systems show the latent lines.
 5. EnergyPlus referee, `docs/audit/135/referee.md`; STATUS.md; capability note.
+
+## After the referee (recorded, not tuned; `docs/audit/135/referee.md`)
+
+The first run, as specified, failed B1–B5 in places. Two causes were found, and both are EnergyPlus's own physics or method:
+1. **The cooling coil dries the air.** EnergyPlus's ideal loads supplies sensible cooling at 13 °C, never above
+   saturation there, even with no humidity control. This is now a stated input, `moisture.cooling_coil_supply_c`. When
+   it is not stated, cooling leaves the moisture alone, and the result says so in `assumes`.
+2. **The outdoor humidity ratio.** EnergyPlus takes it from dry bulb, RH and pressure, with the ASHRAE (Hyland–Wexler)
+   saturation pressure, read between hours. The engine's own (dew point, Magnus) ran 6e-5 kg/kg high. `moisture.ts` uses
+   EnergyPlus's method, and RH and saturation use the same p_sat. The sensible run keeps its own, unchanged (open item).
+
+With the coil stated at EnergyPlus's 13 °C, all gates pass. The `adp` refusal now points to `cooling_coil_supply_c`.

@@ -1,0 +1,136 @@
+{
+ "nza_cooling_coil_supply_c": 13,
+ "diagnostic_ep_outdoor_w": true,
+ "energyplus": "25.2.0",
+ "spec": "docs/briefs/active/135_moisture-and-latent-loads.md (b)",
+ "cases": [
+  {
+   "weather": "golden",
+   "case": "F",
+   "ep_severe": 0,
+   "w_mean_abs_diff": 0.00005463,
+   "w_p95_abs_diff": 0.0001673,
+   "w_mean": {
+    "nza": 0.005736,
+    "ep": 0.005741
+   },
+   "latent_cooling_kwh": null,
+   "latent_heating_kwh": null,
+   "rh_hours": {
+    "nza": {
+     "above_70": 30,
+     "below_30": 4946
+    },
+    "ep": {
+     "above_70": 30,
+     "below_30": 4962
+    }
+   },
+   "side": {
+    "infiltration_mass_ours_vs_ep_pct": -0.01,
+    "people_latent_ours_vs_ep_pct": 0,
+    "outdoor_w_mean_abs_diff": 0.0001727
+   },
+   "closure_max_kg": 5.0133508455729725e-16
+  },
+  {
+   "weather": "golden",
+   "case": "D",
+   "ep_severe": 0,
+   "w_mean_abs_diff": 0.00005403,
+   "w_p95_abs_diff": 0.0001659,
+   "w_mean": {
+    "nza": 0.00571,
+    "ep": 0.005716
+   },
+   "latent_cooling_kwh": {
+    "nza": 29.7,
+    "ep": 29,
+    "diff_pct": 2.33
+   },
+   "latent_heating_kwh": null,
+   "rh_hours": {
+    "nza": {
+     "above_70": 0,
+     "below_30": 4946
+    },
+    "ep": {
+     "above_70": 0,
+     "below_30": 4962
+    }
+   },
+   "side": {
+    "infiltration_mass_ours_vs_ep_pct": -0.01,
+    "people_latent_ours_vs_ep_pct": 0,
+    "outdoor_w_mean_abs_diff": 0.0001727
+   },
+   "closure_max_kg": 6.38378239159465e-16
+  },
+  {
+   "weather": "golden",
+   "case": "S",
+   "ep_severe": 0,
+   "w_mean_abs_diff": 0.00009908,
+   "w_p95_abs_diff": 0.000394,
+   "w_mean": {
+    "nza": 0.005151,
+    "ep": 0.005205
+   },
+   "latent_cooling_kwh": {
+    "nza": 383.9,
+    "ep": 365.1,
+    "diff_pct": 5.13
+   },
+   "latent_heating_kwh": null,
+   "rh_hours": {
+    "nza": {
+     "above_70": 30,
+     "below_30": 5577
+    },
+    "ep": {
+     "above_70": 30,
+     "below_30": 5591
+    }
+   },
+   "side": {
+    "infiltration_mass_ours_vs_ep_pct": -0.01,
+    "people_latent_ours_vs_ep_pct": 0,
+    "outdoor_w_mean_abs_diff": 0.0001727
+   },
+   "closure_max_kg": 5.412337245047638e-16
+  },
+  {
+   "weather": "golden",
+   "case": "H",
+   "ep_severe": 0,
+   "w_mean_abs_diff": 0.00004121,
+   "w_p95_abs_diff": 0.0001443,
+   "w_mean": {
+    "nza": 0.006865,
+    "ep": 0.006874
+   },
+   "latent_cooling_kwh": null,
+   "latent_heating_kwh": {
+    "nza": 615.9,
+    "ep": 630.4,
+    "diff_pct": -2.3
+   },
+   "rh_hours": {
+    "nza": {
+     "above_70": 30,
+     "below_30": 3386
+    },
+    "ep": {
+     "above_70": 30,
+     "below_30": 2317
+    }
+   },
+   "side": {
+    "infiltration_mass_ours_vs_ep_pct": -0.01,
+    "people_latent_ours_vs_ep_pct": 0,
+    "outdoor_w_mean_abs_diff": 0.0001727
+   },
+   "closure_max_kg": 5.0133508455729725e-16
+  }
+ ]
+}

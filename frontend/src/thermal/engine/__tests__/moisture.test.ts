@@ -8,6 +8,9 @@ import { describe, expect, it } from 'vitest'
 import { rhoAir } from '../airflow'
 import { hg, PEOPLE_LATENT_ASHRAE, pSat, rhPct, runMoisture, wAtRh, type MoistureInputs } from '../moisture'
 
+/** The outdoor RH, %, that gives humidity ratio x at t (the inputs state the weather's RH, as the EPW does). */
+const rhFor = (t: number, x: number) => rhPct(t, x, 101325)
+
 const H = 200
 const fill = (v: number) => new Float64Array(H).fill(v)
 const P = 101325
@@ -17,9 +20,9 @@ const latent = PEOPLE_LATENT_ASHRAE.seated_very_light_work.latent_w  // 45 W
 function base(te: number, xo: number, room: number): MoistureInputs {
   const m = q * rhoAir(P, te, xo)
   return {
-    hours: H, steps_per_hour: 4, between: 'hold', volume_m3: V, capacitance_multiplier: 1, pressure: fill(P), w_out: fill(xo),
+    hours: H, steps_per_hour: 4, between: 'hold', volume_m3: V, capacitance_multiplier: 1, pressure: fill(P), outdoor: { dry_bulb: fill(te), rh_pct: fill(rhFor(te, xo)) },
     theta_air: fill(room), paths: [{ line: 'mechanical_ventilation', id: 'v', kg_s: fill(m), recovery: 0 }],
-    people_latent_w: fill(2 * latent), sources: [], dehumidify: null, dehumidify_hours: null, humidify: null, humidify_hours: null, warmup_days: 0,
+    people_latent_w: fill(2 * latent), sources: [], dehumidify: null, dehumidify_hours: null, humidify: null, humidify_hours: null, coil: null, warmup_days: 0,
   }
 }
 
@@ -75,5 +78,18 @@ describe('Brief 135 (a): moisture balance against hand calculations', () => {
     expect(wr.rh_pct[H - 1]).toBeCloseTo(100, 6)
     expect(wr.lines.find((l) => l.term === 'condensed_in_air')!.kg).toBeLessThan(0)
     expect(wr.closure_max_kg).toBeLessThan(1e-9)
+  })
+
+  it('the cooling coil (stated supply 13 °C): the steady room is the mix of outdoor air, coil air saturated at 13 °C and people', () => {
+    const inp = base(32, 0.02, 24)
+    inp.coil = { supply_c: 13, sensible_cooling_w: fill(2000) }
+    const r = runMoisture(inp)
+    const xs = wAtRh(13, 1, P), mo = q * rhoAir(P, 32, 0.02), G = (2 * latent) / hg(24)
+    // ṁ_s from the room's own humidity (cp of moist air, EnergyPlus PsyCpAirFnW): solve the fixed point.
+    let x = 0.012
+    for (let i = 0; i < 50; i++) { const ms = 2000 / ((1004.84 + 1858.95 * x) * 11); x = (mo * 0.02 + ms * xs + G) / (mo + ms) }
+    expect(Math.abs(r.w[H - 1] / x - 1)).toBeLessThan(1e-3)
+    expect(r.latent_cooling_w[H - 1]).toBeGreaterThan(0)
+    expect(r.closure_max_kg).toBeLessThan(1e-9)
   })
 })

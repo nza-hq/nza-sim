@@ -399,7 +399,8 @@ export type Emitter = z.infer<typeof Emitter>
  * Brief 135 (optional, no schema bump): the room's moisture balance (engine/moisture.ts). Absent: no moisture balance,
  * today's numbers. `people_activity` names a row of the engine's ASHRAE table when the occupancy profile states no
  * `latent_w_per_person`; `sources` other moisture (g/h on a schedule, null: always); `capacitance_multiplier` EnergyPlus's
- * humidity capacity multiplier (null: 1, its default); `dehumidify` in the cooling hours, `humidify` in the heating hours.
+ * humidity capacity multiplier (null: 1, its default); `dehumidify` in the cooling hours, `humidify` in the heating hours;
+ * `cooling_coil_supply_c` the coil's leaving air temperature (the coil dries the air while cooling; null: it does not).
  */
 export const ZoneMoisture = z
   .object({
@@ -416,6 +417,8 @@ export const ZoneMoisture = z
       .nullable()
       .default(null),
     humidify: z.object({ min_rh_pct: finite }).strict().nullable().default(null),
+    /** The cooling coil's supply (leaving) air temperature, °C: while cooled, the supply air is at most saturated at it. */
+    cooling_coil_supply_c: finite.nullable().default(null),
   })
   .strict()
 export type ZoneMoisture = z.infer<typeof ZoneMoisture>

@@ -17,6 +17,8 @@ export interface ZoneMoistureResults {
   /** People's latent W per person and where it came from (the occupancy profile, or the ASHRAE row); null: no people. */
   people: { latent_w_per_person: number; source: string } | null
   capacitance_multiplier: { value: number; source: string }
+  /** The cooling coil's drying, in words (null: no coil temperature stated, cooling leaves the moisture alone). */
+  cooling_coil: string | null
   /** What the dehumidification / humidification holds, in words (null: none). */
   dehumidify: string | null
   humidify: string | null
