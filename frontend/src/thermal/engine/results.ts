@@ -27,6 +27,8 @@ export interface BreakdownLine {
     | 'intermittent_heating'
     /** Brief 138: heat carried into this zone by air through one opening from another room (interzone.ts). */
     | 'interzone_air'
+    /** Review M2: a transfer drawn by an extract fan moves its outdoor make-up air from the receiving room to the source. */
+    | 'transfer_make_up'
   surface_id: string | null
   /** The profile a gains line comes from. */
   profile_id?: string
@@ -63,7 +65,7 @@ export interface ZoneResults {
    * interzone_air lines (one exposure, Rule 11). Absent when the zone has none.
    */
   interzone_air?: {
-    method: { buoyancy: string; transfer: string; air: string }
+    method: { buoyancy: string; transfer: string; air: string; make_up: string }
     openings: { id: string; kind: 'door' | 'grille' | 'open_link' | 'transfer'; other_zone_id: string; mean_flow_m3_per_h: number; hours_open: number }[]
   }
   hourly: {

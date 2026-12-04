@@ -435,6 +435,14 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
   // Review F3/F4: an extract fan is in the room's air balance when the room has outside paths (leakage on its walls,
   // vents, windows); an inner room with none keeps today's leakage and its fan's own conductance, as before.
   const mevInBalance = doc.zones.map((_, zi) => !!airModels && airModels[zi].cracks.length + airModels[zi].vents.length + airModels[zi].windows.length > 0)
+  // Brief 138: air between rooms (interzone.ts). Review M2: a transfer drawn by an extract fan moves that much of the
+  // fan's make-up air from the receiving room to the source room (their own lines, in the conductance to outdoor air).
+  let izAir: InterzoneAir | null = null
+  try { izAir = buildInterzoneAir(doc, weather, { mech: options.ventilation === 'document' ? mech : null, weather_driven: weatherAir }) } catch (e) {
+    if (e instanceof InterzoneError) throw new ModelError(e.message.slice(e.path.length + 2), e.path)
+    throw e
+  }
+  const makeUp = doc.zones.map((_, zi) => izAir?.make_up.filter((m) => m.zone === zi) ?? [])
   // Air, bridging and ground, per zone.
   const tg = groundTemperature(weather)
   const air = doc.zones.map((zone, zi) => {
@@ -449,6 +457,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       let m = 0
       // Review F3: under weather-driven air an extract fan is in the pressure balance instead (airAt), not here.
       for (const v of mech[zi]) if (!(mevInBalance[zi] && v.kind === 'mev')) m += v.h_w_per_k[h]
+      for (const mu of makeUp[zi]) m += mu.w_per_k[h]
       Hve[h] = inf.h_w_per_k + ventH[h] + m
     }
     // Σ U·A of the zone's envelope (the legacy α bridging mode only): elements facing outside or the ground.
@@ -645,7 +654,6 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
   let plantRun: ReturnType<typeof runNetwork>['plants'] = []
   let plantLimited: (Float64Array | null)[] = doc.zones.map(() => null)
   let ownLimited: (Float64Array | null)[] = doc.zones.map(() => null)
-  let izAir: InterzoneAir | null = null
   if (!network) {
     const zone = doc.zones[0], Z = built.zones[0], a = air[0]
     const run = runZone({
@@ -678,11 +686,6 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
     if (sp?.inside_convection === 'by_heat_flow') throw new ModelError("inside convection by heat flow runs on one zone only", 'options.surface_physics.inside_convection')
     if (sp?.outside_longwave === 'energyplus' && sp.outside_convection !== 'doe2') throw new ModelError("EnergyPlus's outside long-wave goes with its outside film ('doe2')", 'options.surface_physics.outside_longwave')
     if (options.other_gains && Zn > 1) throw new ModelError('other gains are a one-zone reference-case input', 'options.other_gains')
-    // Brief 138: air between rooms (interzone.ts).
-    try { izAir = buildInterzoneAir(doc, weather) } catch (e) {
-      if (e instanceof InterzoneError) throw new ModelError(e.message.slice(e.path.length + 2), e.path)
-      throw e
-    }
     const run = runNetwork({
       zones: doc.zones.map((zone, zi) => ({
         air_capacity_j_per_k: K.rho_c_air * air[zi].volume + zone.internal_heat_capacity_j_per_k_m2 * zone.area_m2,
@@ -746,6 +749,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
     // Mechanical ventilation shares it too, one line per entry (Brief 105 Part 3).
     let infW = 0, ventW = 0
     const mechW = mech[zi].map(() => 0)
+    const muW = makeUp[zi].map(() => 0)
     const al = run.air_lines_w
     for (let h = 0; h < H; h++) {
       // Brief 115: weather-driven air reports its own lines; the rest of the ventilation is the mechanical entries'.
@@ -755,6 +759,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       if (tot > 0) {
         infW += (v * a.inf.h_w_per_k) / tot; ventW += (v * a.ventH[h]) / tot
         mech[zi].forEach((m, j) => { if (!(mevInBalance[zi] && m.kind === 'mev')) mechW[j] += (v * m.h_w_per_k[h]) / tot })
+        makeUp[zi].forEach((m, j) => { muW[j] += (v * m.w_per_k[h]) / tot })
       }
     }
     if (al) { infW += kwh(al[0]) * 1000; ventW += kwh(al[1]) * 1000 }
@@ -796,6 +801,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
         let q = 0
         izAir!.links.forEach((l, j) => { if (l.opening === i && l.to === zi) q += kwh(run.interzone_air_link_w![j]) })
         lines.push({ term: 'interzone_air', surface_id: null, opening_id: o.id, kwh: q })
+        makeUp[zi].forEach((m, j) => { if (m.opening === i) lines.push({ term: 'transfer_make_up', surface_id: null, opening_id: o.id, kwh: muW[j] / 1000 }) })
         izOpen.push({ id: o.id, kind: o.kind, other_zone_id: doc.zones[o.zone_a === zi ? o.zone_b : o.zone_a].id, mean_flow_m3_per_h: rep[i].mean_flow_m3_per_h, hours_open: rep[i].hours_open })
       })
     }
@@ -874,7 +880,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       emitters: em ? { cap_w: em.cap_w, radiant_fraction: em.radiant_fraction, hours_at_cap: atCap, emitters: em.emitters, slab: em.slab } : null,
       cooling_units: cu ? { cap_w: cu.cap_w, hours_at_cap: atCoolCap, units: cu.units } : null,
       ...(weatherAir ? { air: { inflow_kg_per_h: airInflow[zi], window_open_fraction: airOpen[zi], hours_windows_open: airOpen[zi].reduce((t, x) => t + (x > 0 ? 1 : 0), 0), leakage: airModels![zi].fixed_leakage ? 'q50_over_20' as const : 'weather' as const } } : {}),
-      ...(izOpen.length ? { interzone_air: { method: { buoyancy: INTERZONE_METHOD.buoyancy, transfer: INTERZONE_METHOD.transfer, air: INTERZONE_METHOD.air }, openings: izOpen } } : {}),
+      ...(izOpen.length ? { interzone_air: { method: { buoyancy: INTERZONE_METHOD.buoyancy, transfer: INTERZONE_METHOD.transfer, air: INTERZONE_METHOD.air, make_up: INTERZONE_METHOD.make_up }, openings: izOpen } } : {}),
       breakdown: lines,
       closure,
       run_ms,

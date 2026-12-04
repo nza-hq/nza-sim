@@ -48,12 +48,12 @@ describe('(a1) the door formula at a fixed ΔT, by hand', () => {
       profiles: [{ id: 'half', kind: 'schedule', day_types: { weekday: Array(24).fill(0.5), saturday: Array(24).fill(0.5), sunday: Array(24).fill(0.5) } }],
       interzone_air: [
         { id: 'door', kind: 'door', zone_a: 'west', zone_b: 'middle', width_m: 0.9, height_m: 2.1, cd: 0.6, open_fraction: 0.8, hours_ref: 'half', transfer: null },
-        { id: 'tr', kind: 'transfer', zone_a: 'middle', zone_b: 'east', transfer: { from_zone: 'east', flow_ls: 50, hours_ref: 'always_on' } },
+        { id: 'tr', kind: 'transfer', zone_a: 'middle', zone_b: 'east', transfer: { from_zone: 'east', flow_ls: 50, hours_ref: 'always_on', balance: 'returns' } },
       ],
     })
-    const iz = buildInterzoneAir(d, weather)!
-    expect(iz.links.map((l) => [l.from, l.to])).toEqual([[0, 1], [1, 0], [2, 1]])
-    const gv = new Float64Array(3)
+    const iz = buildInterzoneAir(d, weather, { mech: null, weather_driven: false })!
+    expect(iz.links.map((l) => [l.from, l.to])).toEqual([[0, 1], [1, 0], [2, 1], [1, 2]])
+    const gv = new Float64Array(4)
     iz.at(100, 1, [22, 18, 30], gv, 0)
     const p = weather.hours.pressure[100]
     const pv = 610.94 * Math.exp((17.625 * weather.hours.dew_point[100]) / (weather.hours.dew_point[100] + 243.04))
@@ -63,6 +63,7 @@ describe('(a1) the door formula at a fixed ΔT, by hand', () => {
     expect(rel(gv[0], rc(22, 18) * Q)).toBeLessThan(1e-12)
     expect(gv[1]).toBe(gv[0])
     expect(rel(gv[2], rc(18, 30) * 0.05)).toBeLessThan(1e-12)
+    expect(gv[3]).toBe(gv[2])
   })
 })
 
@@ -132,6 +133,27 @@ describe('(a3) two rooms, steady, with a stated transfer and no door', () => {
   })
 })
 
+describe('(a7) review M2: a transfer drawn by the receiving room\'s extract fan, its make-up air from the source room', () => {
+  it('50 l/s from A (held at 20 °C) into B, B extracting 100 l/s: by hand, and the building balances', () => {
+    const H = 48, A = 15, Hout = 30, q = 0.05, ex = 0.1
+    // What model.ts gives the network: A's conductance to outdoor air +ρc·q (make-up), B's its fan's less ρc·q.
+    const inp = inputs(H, [
+      { setpoints: { heat_c: 20, cool_c: 20 }, ventilation_w_per_k: new Float64Array(H).fill(RC * q) },
+      { bridging_w_per_k: Hout, ventilation_w_per_k: new Float64Array(H).fill(RC * (ex - q)) },
+    ], [inner('p', A, 1, 0, H)])
+    inp.interzone_air = { links: [{ from: 0, to: 1 }], at: (_h, _f, _t, gv) => { gv[0] = RC * q } }
+    const r = runNetwork(inp)
+    const UA = 1 / (1 / (HC * A) + R_BLOCK / A + 1 / (HC * A))
+    const tB = ((UA + RC * q) * 20) / (UA + RC * q + Hout + RC * (ex - q))
+    expect(Math.abs(last(r.zones[1].theta_air) - tB)).toBeLessThan(1e-6)
+    expect(rel(last(r.zones[0].heating_w), UA * (20 - tB) + RC * q * 20)).toBeLessThan(1e-6)
+    // The building: outdoor air enters (q into A, ex − q into B) and the fan's ex leaves at θ_B, so A's heating is
+    // B's fabric loss and ρc·ex·θ_B, nothing more (no heat made from nothing).
+    expect(rel(last(r.zones[0].heating_w), Hout * tB + RC * ex * tB)).toBeLessThan(1e-6)
+    for (const z of r.zones) expect(Math.max(...z.closure_wh)).toBeLessThanOrEqual(1e-6)
+  })
+})
+
 describe('(a5) stability: a large open-plan link at one step an hour', () => {
   it('two free rooms of 30 m³, one 10 K warmer, joined by a 6 × 2.7 m opening: the difference decays and never changes sign', () => {
     const H = 72
@@ -161,7 +183,7 @@ describe('(a4, a6) the cooled room with a door and a transfer: closure, cancella
     ...doc,
     interzone_air: [
       { id: 'door', kind: 'door', zone_a: 'west', zone_b: 'middle', width_m: 0.9, height_m: 2.1, cd: 0.6, open_fraction: 1, hours_ref: 'always_on', transfer: null },
-      { id: 'tr', kind: 'transfer', zone_a: 'middle', zone_b: 'east', transfer: { from_zone: 'east', flow_ls: 50, hours_ref: 'always_on' } },
+      { id: 'tr', kind: 'transfer', zone_a: 'middle', zone_b: 'east', transfer: { from_zone: 'east', flow_ls: 50, hours_ref: 'always_on', balance: 'returns' } },
     ],
   })
   const r = runModel(withAir, weather, lib, REFEREE_OPTIONS)
@@ -171,11 +193,11 @@ describe('(a4, a6) the cooled room with a door and a transfer: closure, cancella
     expect(r.zones[0].interzone_air!.method.buoyancy).toMatch(/Brown and Solvason/)
     expect(r.zones[1].interzone_air!.openings.map((o) => o.id)).toEqual(['door', 'tr'])
   })
-  it('the door\'s two lines cancel; the transfer heats only the receiving room', () => {
+  it('the door\'s two lines cancel; so do a returning transfer\'s', () => {
     expect(Math.abs(line(0, 'door').kwh + line(1, 'door').kwh)).toBeLessThan(1e-6 * Math.abs(line(0, 'door').kwh))
     expect(Math.abs(line(0, 'door').kwh)).toBeGreaterThan(1)
-    expect(line(2, 'tr').kwh).toBe(0)
-    expect(Math.abs(line(1, 'tr').kwh)).toBeGreaterThan(0)
+    expect(Math.abs(line(1, 'tr').kwh)).toBeGreaterThan(1)
+    expect(Math.abs(line(1, 'tr').kwh + line(2, 'tr').kwh)).toBeLessThan(1e-6 * Math.abs(line(1, 'tr').kwh))
   })
   it('a document without openings and one with an empty list run identically', () => {
     const a = runModel(doc, weather, lib, REFEREE_OPTIONS)
@@ -193,7 +215,45 @@ describe('(a4, a6) the cooled room with a door and a transfer: closure, cancella
     expect(bad({ id: 'd', kind: 'door', zone_a: 'west', zone_b: 'middle', width_m: 0.9, height_m: 2.1, cd: 0.6, hours_ref: 'always_on' })).toThrow(/interzone_air\[0\]\.open_fraction/)
     expect(bad({ id: 'd', kind: 'door', zone_a: 'west', zone_b: 'middle', width_m: 0.9, height_m: 2.1, cd: 0.6, open_fraction: 1 })).toThrow(/interzone_air\[0\]\.hours_ref/)
     expect(bad({ id: 'g', kind: 'grille', zone_a: 'west', zone_b: 'middle', height_m: 0.3, cd: 0.6, open_fraction: 1, hours_ref: 'always_on' })).toThrow(/interzone_air\[0\]\.free_area_m2/)
-    expect(bad({ id: 't', kind: 'transfer', zone_a: 'west', zone_b: 'middle', transfer: { from_zone: 'east', flow_ls: 10, hours_ref: 'always_on' } })).toThrow(/interzone_air\[0\]\.transfer\.from_zone/)
+    expect(bad({ id: 't', kind: 'transfer', zone_a: 'west', zone_b: 'middle', transfer: { from_zone: 'east', flow_ls: 10, hours_ref: 'always_on', balance: 'returns' } })).toThrow(/interzone_air\[0\]\.transfer\.from_zone/)
     expect(bad({ id: 'd', kind: 'door', zone_a: 'west', zone_b: 'nowhere', width_m: 0.9, height_m: 2.1, cd: 0.6, open_fraction: 1, hours_ref: 'always_on' })).toThrow(/interzone_air\[0\]\.zone_b/)
+  })
+})
+
+describe('(a8) review M2 in the run: make-up air lines close the building; refusals', () => {
+  const weather = readMos(fs.readFileSync(MOS))
+  const { doc, lib } = cooledRoomDocument()
+  const opts = { ...REFEREE_OPTIONS, ventilation: 'document' as const }
+  const fan = (ls: number) => ({ id: 'fan', kind: 'mev', enabled: true, flow_rate: ls, flow_rate_basis: 'constant', recovery_sensible_pct: null, control_schedule_ref: 'always_on', legacy_v25: null })
+  const withFan = (ls: number, tr: object | null) => ModelDocument.parse({
+    ...doc,
+    zones: doc.zones.map((z) => (z.id === 'middle' ? { ...z, ventilation: [fan(ls)] } : z)),
+    ...(tr ? { interzone_air: [tr] } : {}),
+  })
+  const tr = (balance?: string) => ({ id: 'tr', kind: 'transfer', zone_a: 'east', zone_b: 'middle', transfer: { from_zone: 'east', flow_ls: 60, hours_ref: 'always_on', ...(balance ? { balance } : {}) } })
+  const r = runModel(withFan(100, tr('receiver_extract')), weather, lib, opts)
+  const sumOf = (term: string) => r.zones.reduce((s, z) => s + z.breakdown.filter((l) => l.term === term).reduce((a, l) => a + l.kwh, 0), 0)
+  const mu = (zi: number) => r.zones[zi].breakdown.find((l) => l.term === 'transfer_make_up' && l.opening_id === 'tr')!.kwh
+  it('every zone closes; the source takes make-up air, the receiver that much less; the building\'s sum is zero', () => {
+    for (const z of r.zones) expect(z.closure.max_wh).toBeLessThanOrEqual(1)
+    expect(mu(2)).toBeLessThan(-1)  // east, the source: heat lost to its outdoor make-up air
+    expect(mu(1)).toBeGreaterThan(1)  // middle, the receiver: its fan draws that much less from outdoors
+    expect(Math.abs(sumOf('interzone_air') + sumOf('transfer_make_up'))).toBeLessThan(1e-6 * Math.abs(mu(2)))
+    expect(r.zones[1].interzone_air!.method.make_up).toMatch(/make-up/i)
+  })
+  it('the same with outdoor air\'s heat capacity (the app\'s option): the transfer and its make-up air share one ρ·c_p', () => {
+    const ro = runModel(withFan(100, tr('receiver_extract')), weather, lib, { ...opts, air_heat_capacity: 'outdoor' })
+    const sum = (term: string) => ro.zones.reduce((s, z) => s + z.breakdown.filter((l) => l.term === term).reduce((a, l) => a + l.kwh, 0), 0)
+    for (const z of ro.zones) expect(z.closure.max_wh).toBeLessThanOrEqual(1)
+    expect(Math.abs(sum('interzone_air') + sum('transfer_make_up'))).toBeLessThan(1e-6 * Math.abs(sum('interzone_air')))
+    expect(Math.abs(sum('interzone_air'))).toBeGreaterThan(1)
+  })
+  it('refusals name the path', () => {
+    const run = (d: ModelDocument, o: typeof opts | typeof REFEREE_OPTIONS = opts) => () => runModel(d, weather, lib, o)
+    expect(run(withFan(100, tr()))).toThrow(/interzone_air\[0\]\.transfer\.balance: required/)
+    expect(run(ModelDocument.parse({ ...doc, interzone_air: [tr('receiver_extract')] }))).toThrow(/interzone_air\[0\]\.transfer\.balance: room "middle" must have extract fans/)
+    expect(run(withFan(50, tr('receiver_extract')))).toThrow(/hour 0 they draw 50\.0 l\/s, the transfers 60\.0 l\/s/)
+    expect(run(withFan(100, tr('receiver_extract')), REFEREE_OPTIONS)).toThrow(/interzone_air\[0\]\.transfer\.balance: .*options\.ventilation 'document'/)
+    expect(() => buildInterzoneAir(withFan(100, tr('receiver_extract')), weather, { mech: [], weather_driven: true })).toThrow(/interzone_air\[0\]\.transfer\.balance: .*weather-driven/)
   })
 })

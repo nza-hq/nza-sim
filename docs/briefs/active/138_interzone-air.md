@@ -125,6 +125,9 @@ referee script); 2 door 0.9 × 2.1 m, Cd 0.6, always open.
 If a gate fails, the cause is found and recorded with its magnitude (Rule 13); nothing is tuned.
 Referee report: `docs/audit/138/referee.md`.
 
+(The stated-transfer text above is superseded by "Review fix M2 and L12" at the end: every transfer now states its
+`balance`.)
+
 ## Parts
 
 1. This brief and the referee spec. Commit: "Brief 138: air between rooms - brief and referee spec (written before results)".
@@ -181,3 +184,8 @@ L12: the translator's door note says EnergyPlus moves about 20 % more air (0.221
 - b3 (case 3, new): B has an extract fan of 100 l/s, always on; case 3: plus a transfer of 60 l/s A→B drawn by it;
   case 3₀: the fan alone. Annual heat into B by the transfer, ours within 5 % of EnergyPlus's; B's annual mean within
   0.5 K; B's hourly RMS ≤ 1.0 K; the change in A's heating + cooling (case 3 − case 3₀) within 10 % of EnergyPlus's.
+
+**Result of the review fix (after the gates above).** a7, a8 pass (15 tests). b1 re-run with one returning transfer
+(ZoneCrossMixing): every number as before (heat −0.17 %, +0.013 K, RMS 0.071 K, change +0.97 %). b3 all pass: heat
+into B +2.4 %, B mean +0.039 K, RMS 0.074 K, change in A −0.45 %; the building's air lines sum to 2 × 10⁻¹¹ kWh.
+Existing documents still hash-identical to main.

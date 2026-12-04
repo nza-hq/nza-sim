@@ -41,7 +41,12 @@
      33.0745
     ]
    },
-   "notes": []
+   "notes": [],
+   "make_up_kwh": [
+    0,
+    0
+   ],
+   "building_air_sum_kwh": 0
   },
   "c1": {
    "ep_severe": 0,
@@ -80,8 +85,13 @@
     ]
    },
    "notes": [
-    "Air between rooms: a stated transfer flow is one-way mixing into the receiving room (ZoneMixing), as in NZA Sim."
-   ]
+    "Air between rooms: a stated transfer that returns the other way is ZoneCrossMixing (the same flow each way), as in NZA Sim."
+   ],
+   "make_up_kwh": [
+    0,
+    0
+   ],
+   "building_air_sum_kwh": 0
   },
   "c1x": {
    "ep_severe": 0,
@@ -120,8 +130,13 @@
     ]
    },
    "notes": [
-    "Air between rooms: a stated transfer flow is one-way mixing into the receiving room (ZoneMixing), as in NZA Sim."
-   ]
+    "Air between rooms: a stated transfer that returns the other way is ZoneCrossMixing (the same flow each way), as in NZA Sim."
+   ],
+   "make_up_kwh": [
+    0,
+    0
+   ],
+   "building_air_sum_kwh": 0
   },
   "c2": {
    "ep_severe": 0,
@@ -160,8 +175,13 @@
     ]
    },
    "notes": [
-    "Air between rooms: doors, grilles and open-plan links use EnergyPlus's own two-way flow by air density (ZoneRefrigerationDoorMixing, Gosney and Olama), not the stated discharge coefficient; at Cd 0.6 it moves about 10 % more air than NZA Sim's formula (Brown and Solvason, CIBSE AM10) at the same temperature difference."
+    "Air between rooms: doors, grilles and open-plan links use EnergyPlus's own two-way flow by air density (ZoneRefrigerationDoorMixing, Gosney and Olama), not the stated discharge coefficient; at Cd 0.6 it moves about 20 % more air than NZA Sim's formula (Brown and Solvason, CIBSE AM10) at the same temperature difference: its 0.221 coefficient with the density factor is about 10 % more, and its doorway flow factor F_Flow (1.1; 0.8 above 11 K) about 10 % more again (measured 1.20)."
    ],
+   "make_up_kwh": [
+    0,
+    0
+   ],
+   "building_air_sum_kwh": 0,
    "formula": {
     "hours": 5382,
     "median_ratio_ep_over_ours": 1.2044,
@@ -169,6 +189,95 @@
     "p90": 1.2291,
     "expected": 1.105
    }
+  },
+  "c3_0": {
+   "ep_severe": 0,
+   "ep_warnings": 3,
+   "A": {
+    "heating_kwh": [
+     1788.098,
+     1809.3961
+    ],
+    "cooling_kwh": [
+     331.5818,
+     320.2562
+    ],
+    "air_into_kwh": [
+     0,
+     0
+    ]
+   },
+   "B": {
+    "mean_c": [
+     14.5357,
+     14.5514
+    ],
+    "rms_k": 0.0486,
+    "air_into_kwh": [
+     0,
+     0
+    ],
+    "min_c": [
+     1.2861,
+     1.3003
+    ],
+    "max_c": [
+     30.9591,
+     30.9954
+    ]
+   },
+   "notes": [],
+   "make_up_kwh": [
+    0,
+    0
+   ],
+   "building_air_sum_kwh": 0
+  },
+  "c3": {
+   "ep_severe": 0,
+   "ep_warnings": 2,
+   "A": {
+    "heating_kwh": [
+     6130.986,
+     6160.618
+    ],
+    "cooling_kwh": [
+     95.399,
+     94.4113
+    ],
+    "air_into_kwh": [
+     0,
+     0
+    ]
+   },
+   "B": {
+    "mean_c": [
+     18.0225,
+     17.9834
+    ],
+    "rms_k": 0.0744,
+    "air_into_kwh": [
+     1686.2829,
+     1647.3936
+    ],
+    "min_c": [
+     10.4548,
+     10.2161
+    ],
+    "max_c": [
+     28.5565,
+     28.5521
+    ]
+   },
+   "notes": [
+    "Air between rooms: a transfer drawn by an extract fan takes its air from the source room, so the receiving room's fan draws that much less from outdoors (its ZoneVentilation schedule) and the source room takes it from outdoors (ZoneInfiltration \"transfer make-up\"), as the hourly run does.",
+    "Air between rooms: a stated transfer drawn by an extract fan is one-way mixing into the receiving room (ZoneMixing), as in NZA Sim."
+   ],
+   "make_up_kwh": [
+    -5530.5342,
+    3844.2514
+   ],
+   "building_air_sum_kwh": 0
   }
  },
  "gates": {
@@ -197,6 +306,19 @@
   "c1x_vs_c1_ep_heat_into_B": [
    409.1753,
    409.1753
-  ]
+  ],
+  "b3_heat_into_B_pct": 2.3607,
+  "b3_heat_pass": true,
+  "b3_B_mean_dk": 0.0391,
+  "b3_mean_pass": true,
+  "b3_B_rms_k": 0.0744,
+  "b3_rms_pass": true,
+  "b3_change_A_kwh": [
+   4106.7052,
+   4125.377
+  ],
+  "b3_change_pct": -0.4526,
+  "b3_change_pass": true,
+  "b3_building_air_sum_kwh": 0
  }
 }

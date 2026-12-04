@@ -11,12 +11,19 @@
  * area ÷ its height; T̄ the mean of the two rooms' absolute temperatures; g = 9.80665 m/s². Its heat into each room is
  * ρ·c_p·Q·(θ_other − θ_this), so the two rooms' lines cancel.
  *
- * A stated transfer flow q from room A to room B (EnergyPlus's ZoneMixing convention, Engineering Reference 8.4.1):
- * room B gains ρ·c_p·q·s_t(h)·(θ_A − θ_B); room A's balance is unchanged (its air leaves at its own temperature). The
- * transfer is the air that balances a supply in A against an extract in B; the user states q as that difference. The
- * rooms' own ventilation entries stay as stated: the receiving room's outdoor make-up air is not re-routed through the
- * source room (not done, labelled). Buoyancy and a transfer through one opening are added (stated, as EnergyPlus adds
- * its mixing objects).
+ * A stated transfer flow q from room A to room B: room B gains ρ·c_p·q·s_t(h)·(θ_A − θ_B) (EnergyPlus's ZoneMixing
+ * convention, Engineering Reference 8.4.1). Air that leaves A must come back from somewhere, so each transfer states
+ * where (`balance`, PR #92 review M2), and the building's balance closes either way:
+ *  - 'returns': the same flow comes back from B to A (EnergyPlus's ZoneCrossMixing): A gains ρ·c_p·q·(θ_B − θ_A), the
+ *    two rooms' lines cancel.
+ *  - 'receiver_extract': B's extract fans (MEV) draw it. Refused unless B's extract, Σ flow × share running, is at
+ *    least the transfers it draws every hour. Of B's extract, q now comes from A instead of outdoors, and A takes q of
+ *    outdoor make-up air: A's conductance to outdoor air rises by ρc·q, B's falls by ρc·q, each its own line
+ *    ('transfer_make_up'). The transfer itself carries the same ρc as the fans and the make-up air
+ *    (ENGINE_CONSTANTS.rho_c_air, scaled as the ventilation is when the run takes outdoor air's heat capacity), so
+ *    A's + B's make-up lines + B's transfer line = ρc·q·[(θ_e − θ_A) − (θ_e − θ_B) + (θ_A − θ_B)] = 0 exactly. Not with weather-driven air yet (refused): there the
+ *    fans are in the room's pressure balance, not a conductance.
+ * Buoyancy and a transfer through one opening are added (stated, as EnergyPlus adds its mixing objects).
  *
  * ρ·c_p is moist air's at the two rooms' mean temperature, the hour's barometric pressure and outdoor humidity ratio
  * (EnergyPlus takes the mixing air's at the two zones' mean conditions; airflow.ts rhoAir, cpAir; no moisture is added in
@@ -33,6 +40,8 @@ import type { ModelDocument } from '../schema/model'
 import { airWeather, cpAir, rhoAir } from './airflow'
 import { ScheduleError, scheduleFractions } from './pumps'
 import type { Weather } from './types'
+import { ENGINE_CONSTANTS as K } from './constants'
+import type { ZoneVentilation } from './ventilation'
 
 export class InterzoneError extends Error {
   constructor(message: string, readonly path: string) { super(`${path}: ${message}`); this.name = 'InterzoneError' }
@@ -45,8 +54,9 @@ export const ALWAYS_ON = 'always_on'
 /** The labels the results carry with the numbers (brief requirement 3: every result states its method). */
 export const INTERZONE_METHOD = {
   buoyancy: 'Two-way buoyancy flow through the opening, Q = Cd·(W/3)·√(g·H³·ΔT/T̄) each way (Brown and Solvason 1962; CIBSE AM10, CIBSE Guide A ch. 4)',
-  transfer: 'Stated transfer flow, one way (EnergyPlus ZoneMixing convention): the receiving room gains ρ·c_p·q·(θ_from − θ_to)',
-  air: 'ρ·c_p of moist air at the two rooms\' mean temperature, the hour\'s pressure and outdoor humidity (EnergyPlus mixing convention)',
+  transfer: 'Stated transfer flow: the receiving room gains ρ·c_p·q·(θ_from − θ_to) (EnergyPlus ZoneMixing convention); it either returns the other way (ZoneCrossMixing) or is drawn by the receiving room\'s extract fans',
+  make_up: 'Make-up air for a transfer drawn by an extract fan: the source room takes outdoor air ρc·q, the receiving room\'s extract takes q less from outdoors (the building\'s balance closes)',
+  air: 'ρ·c_p of moist air at the two rooms\' mean temperature, the hour\'s pressure and outdoor humidity (EnergyPlus mixing convention); a transfer drawn by an extract fan takes the fans\' ρ·c_p, so its make-up air balances it',
 } as const
 
 /**
@@ -64,6 +74,7 @@ export function mixingRhoCp(thetaA: number, thetaB: number, pressure: number, w:
   return rhoAir(pressure, t, w) * cpAir(w)
 }
 
+export type TransferBalance = 'returns' | 'receiver_extract'
 export type OpeningKind = 'door' | 'grille' | 'open_link' | 'transfer'
 
 export interface InterzoneOpeningRun {
@@ -73,14 +84,17 @@ export interface InterzoneOpeningRun {
   zone_b: number
   /** The buoyancy part: Cd · W_eff(h)/3 · √(g·H³) without the share, per hour (0 none), and H. Null for 'transfer'. */
   buoyancy: { k_per_hour: Float64Array; height_m: number } | null
-  /** The transfer part: from, to, m³/s each hour. Null when none. */
-  transfer: { from: number; to: number; q_m3s: Float64Array } | null
+  /** The transfer part: from, to, m³/s each hour, and where the air goes back to (review M2). Null when none. */
+  transfer: { from: number; to: number; q_m3s: Float64Array; balance: TransferBalance } | null
 }
 
 export interface InterzoneAir {
   openings: InterzoneOpeningRun[]
   /** Directed links for the network, and the opening each belongs to. */
-  links: { from: number; to: number; opening: number }[]
+  links: { from: number; to: number; opening: number; as_ventilation?: boolean }[]
+  /** Review M2: each 'receiver_extract' transfer's outdoor make-up air, a signed conductance to outdoor air per zone,
+   *  W/K each hour (+ρc·q the source, −ρc·q the receiver); added to the zones' ventilation conductance. */
+  make_up: { opening: number; zone: number; w_per_k: Float64Array }[]
   /** network.ts interzone_air.at: each link's conductance this step. */
   at: (h: number, frac: number, theta: ArrayLike<number>, g: Float64Array, record_w: number) => void
   /** Per opening: mean volume flow each way (buoyancy) plus transfer, m³/h over the year, and hours with any flow. */
@@ -89,8 +103,12 @@ export interface InterzoneAir {
 
 const pos = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v > 0
 
-/** The document's openings between rooms, read and checked (refusals by path), ready for the run; null when none. */
-export function buildInterzoneAir(doc: ModelDocument, weather: Weather): InterzoneAir | null {
+/**
+ * The document's openings between rooms, read and checked (refusals by path), ready for the run; null when none.
+ * `vent`: the run's ventilation entries per zone (null when the run takes none) and whether the document's air is
+ * weather-driven, for the 'receiver_extract' check (review M2).
+ */
+export function buildInterzoneAir(doc: ModelDocument, weather: Weather, vent: { mech: ZoneVentilation[][] | null; weather_driven: boolean }): InterzoneAir | null {
   const list = doc.interzone_air ?? []
   if (!list.length) return null
   const hours = weather.hours
@@ -148,18 +166,47 @@ export function buildInterzoneAir(doc: ModelDocument, weather: Weather): Interzo
       if (from == null || (from !== a && from !== b)) throw new InterzoneError(`must be one of the opening's two rooms ("${o.zone_a}" or "${o.zone_b}")`, `${tp}.from_zone`)
       if (!(typeof t.flow_ls === 'number' && Number.isFinite(t.flow_ls) && t.flow_ls >= 0)) throw new InterzoneError('required: l/s, 0 or more', `${tp}.flow_ls`)
       const s = share(t.hours_ref, `${tp}.hours_ref`)
+      const bal = t.balance
+      if (bal !== 'returns' && bal !== 'receiver_extract') throw new InterzoneError("required: where the air goes back to: 'returns' (the same flow comes back the other way) or 'receiver_extract' (the receiving room's extract fans draw it)", `${tp}.balance`)
+      if (bal === 'receiver_extract') {
+        if (vent.weather_driven) throw new InterzoneError("a transfer drawn by an extract fan is not modelled with weather-driven air yet (the fan is in the room's pressure balance); state 'returns'", `${tp}.balance`)
+        if (!vent.mech) throw new InterzoneError("a transfer drawn by an extract fan needs the run's ventilation entries (options.ventilation 'document')", `${tp}.balance`)
+      }
       const q = Float64Array.from(s, (x) => (x * t.flow_ls) / 1000)
-      transfer = { from, to: from === a ? b : a, q_m3s: q }
+      transfer = { from, to: from === a ? b : a, q_m3s: q, balance: bal }
     }
     return { id: o.id, kind: o.kind, zone_a: a, zone_b: b, buoyancy, transfer }
   })
 
-  // Links: a buoyancy opening is a pair (a→b, b→a) with one conductance; a transfer one link.
+  // Review M2: the receiving room's extract must draw at least the transfers it is said to draw, every hour.
+  const drawn = new Map<number, Float64Array>()
+  const make_up: InterzoneAir['make_up'] = []
+  openings.forEach((o, i) => {
+    const t = o.transfer
+    if (!t || t.balance !== 'receiver_extract') return
+    const d = drawn.get(t.to) ?? new Float64Array(H)
+    drawn.set(t.to, d)
+    const mev = vent.mech![t.to].filter((v) => v.kind === 'mev')
+    for (let h = 0; h < H; h++) {
+      d[h] += t.q_m3s[h]
+      let ex = 0
+      for (const v of mev) ex += v.flow_m3s * v.running[h]
+      if (d[h] > ex + 1e-9) throw new InterzoneError(`room "${doc.zones[t.to].id}" must have extract fans (MEV) drawing at least the transfers into it: hour ${h} they draw ${(ex * 1000).toFixed(1)} l/s, the transfers ${(d[h] * 1000).toFixed(1)} l/s`, `interzone_air[${i}].transfer.balance`)
+    }
+    make_up.push({ opening: i, zone: t.from, w_per_k: Float64Array.from(t.q_m3s, (q) => K.rho_c_air * q) })
+    make_up.push({ opening: i, zone: t.to, w_per_k: Float64Array.from(t.q_m3s, (q) => -K.rho_c_air * q) })
+  })
+
+  // Links: a buoyancy opening is a pair (a→b, b→a) with one conductance; a transfer one link, or a pair when it returns.
   const links: InterzoneAir['links'] = []
   const pairOf = new Int32Array(openings.length).fill(-1), transOf = new Int32Array(openings.length).fill(-1)
   openings.forEach((o, i) => {
     if (o.buoyancy) { pairOf[i] = links.length; links.push({ from: o.zone_a, to: o.zone_b, opening: i }, { from: o.zone_b, to: o.zone_a, opening: i }) }
-    if (o.transfer) { transOf[i] = links.length; links.push({ from: o.transfer.from, to: o.transfer.to, opening: i }) }
+    if (o.transfer) {
+      transOf[i] = links.length
+      links.push({ from: o.transfer.from, to: o.transfer.to, opening: i, ...(o.transfer.balance === 'receiver_extract' ? { as_ventilation: true } : {}) })
+      if (o.transfer.balance === 'returns') links.push({ from: o.transfer.to, to: o.transfer.from, opening: i })
+    }
   })
   const wx = airWeather(hours, weather.header.elevation)
   const flowSum = new Float64Array(openings.length), openH = new Float64Array(openings.length)
@@ -177,10 +224,15 @@ export function buildInterzoneAir(doc: ModelDocument, weather: Weather): Interzo
         g[pairOf[i]] = rc * q; g[pairOf[i] + 1] = rc * q
       }
       let qt = 0
-      if (o.transfer) { qt = o.transfer.q_m3s[h]; g[transOf[i]] = rc * qt }
+      if (o.transfer) {
+        qt = o.transfer.q_m3s[h]
+        // Review M2: drawn by a fan, its ρ·c_p is the fans' (and the make-up air's), so the building's balance closes.
+        g[transOf[i]] = (o.transfer.balance === 'receiver_extract' ? K.rho_c_air : rc) * qt
+        if (o.transfer.balance === 'returns') g[transOf[i] + 1] = rc * qt
+      }
       if (w > 0) { flowSum[i] += w * (q + qt) * 3600; if (q + qt > 0) openH[i] += w }
     }
   }
   const report = () => openings.map((o, i) => ({ id: o.id, mean_flow_m3_per_h: flowSum[i] / H, hours_open: openH[i] }))
-  return { openings, links, at, report }
+  return { openings, links, make_up, at, report }
 }

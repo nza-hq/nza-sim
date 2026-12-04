@@ -309,6 +309,22 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
   const zones: EnergyPlusInput['zones'] = []
   const gainsAll = zoneGains(doc, weather.hours)
   const ventAll = zoneVentilation(doc, weather.hours)
+  // Brief 138: air between rooms, read here so a transfer drawn by an extract fan (review M2) can move that much of the
+  // fan's outdoor air to the source room below (the openings themselves are written after the zones).
+  let iz: ReturnType<typeof buildInterzoneAir> = null
+  try { iz = buildInterzoneAir(doc, weather, { mech: ventAll, weather_driven: weatherAir }) } catch (e) {
+    if (e instanceof InterzoneError) throw new EnergyPlusInputError(e.message.slice(e.path.length + 2), e.path)
+    throw e
+  }
+  const drawnInto = (zi: number): Float64Array | null => {
+    let d: Float64Array | null = null
+    for (const o of iz?.openings ?? []) {
+      if (o.transfer?.balance !== 'receiver_extract' || o.transfer.to !== zi) continue
+      d ??= new Float64Array(H)
+      for (let h = 0; h < H; h++) d[h] += o.transfer.q_m3s[h]
+    }
+    return d
+  }
   const spAll = zoneSetpointHours(doc, weather.hours)
   const emAll = zoneEmitters(doc)
   const coolAll = zoneCooling(doc)
@@ -483,6 +499,22 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
       }
       note('Air: the building uses weather-driven air, which EnergyPlus is not given its own way yet (its AirflowNetwork). Each room takes the outdoor air the hourly run worked out for it, hour by hour (leakage, vents, windows opened by their rule, an extract fan\'s make-up air), so EnergyPlus checks the fabric, sun, mass, gains and setpoints but not the air.')
     }
+    // Review M2: the outdoor make-up air a source room takes for transfers drawn by another room's extract fans.
+    const mu = new Float64Array(H)
+    let muPeak = 0
+    for (const o of iz?.openings ?? []) {
+      if (o.transfer?.balance !== 'receiver_extract' || o.transfer.from !== zi) continue
+      for (let h = 0; h < H; h++) { mu[h] += o.transfer.q_m3s[h]; muPeak = Math.max(muPeak, mu[h]) }
+    }
+    if (muPeak > 0) {
+      const mn = epName(`${zn}_transfer_make_up`)
+      put('Schedule:File', mn, cols.add(mn, Float64Array.from(mu, (v) => v / muPeak)))
+      put('ZoneInfiltration:DesignFlowRate', `${zn} transfer make-up`, {
+        zone_or_zonelist_or_space_or_spacelist_name: zn, schedule_name: mn, design_flow_rate_calculation_method: 'Flow/Zone', design_flow_rate: r6(muPeak),
+        constant_term_coefficient: 1, temperature_term_coefficient: 0, velocity_term_coefficient: 0, velocity_squared_term_coefficient: 0,
+      })
+      note('Air between rooms: a transfer drawn by an extract fan takes its air from the source room, so the receiving room\'s fan draws that much less from outdoors (its ZoneVentilation schedule) and the source room takes it from outdoors (ZoneInfiltration "transfer make-up"), as the hourly run does.')
+    }
     const ach = za ? 0 : readZoneConductances(r).infiltration.ach
     if (ach > 0) put('ZoneInfiltration:DesignFlowRate', `${zn} leakage`, {
       zone_or_zonelist_or_space_or_spacelist_name: zn, schedule_name: 'Always On', design_flow_rate_calculation_method: 'AirChanges/Hour', air_changes_per_hour: r6(ach),
@@ -526,6 +558,9 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
     // ── Ventilation entries ─────────────────────────────────────────────────────────────────────────────────────
     let oaFlow = 0
     const oaRun = new Float64Array(H)
+    // Review M2: the transfers this room's extract fans draw come from their source rooms, not outdoors: taken off the
+    // fans' outdoor air in their order (the engine checked they draw at least that much every hour).
+    const drawn = drawnInto(zi)
     for (const v of ventAll[zi]) {
       if (v.kind === 'mvhr') {
         // MVHR: the ideal loads' outdoor air at its flow × (1 − recovery), with no heat exchanger: the same heat as the
@@ -539,7 +574,15 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
       // Weather-driven air: an extract fan's air is in the room's air above (its make-up air through the openings).
       if (v.kind === 'mev' && airOf(zi)) continue
       const vn = epName(`${zn}_${v.id}`)
-      put('Schedule:File', vn, cols.add(vn, v.running))
+      let running = v.running
+      if (drawn && v.kind === 'mev' && v.flow_m3s > 0) {
+        running = Float64Array.from(v.running, (f, h) => {
+          const take = Math.min(v.flow_m3s * f, drawn[h])
+          drawn[h] -= take
+          return Math.max(0, (v.flow_m3s * f - take) / v.flow_m3s)
+        })
+      }
+      put('Schedule:File', vn, cols.add(vn, running))
       put('ZoneVentilation:DesignFlowRate', vn, {
         zone_or_zonelist_or_space_or_spacelist_name: zn, schedule_name: vn, design_flow_rate_calculation_method: 'Flow/Zone', design_flow_rate: r6(v.flow_m3s),
         ventilation_type: v.kind === 'mev' ? 'Exhaust' : 'Natural', fan_pressure_rise: 0, fan_total_efficiency: 1,
@@ -610,13 +653,10 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
   // ── Brief 138: air between rooms ────────────────────────────────────────────────────────────────────────────────
   // Doors, grilles and open-plan links: EnergyPlus's own density-driven two-way flow (ZoneRefrigerationDoorMixing,
   // Gosney and Olama 1975), area and height as stated, open the share of each hour the run takes (open fraction ×
-  // schedule). Its flow formula has its own coefficient (0.221 and a density factor), not the stated Cd: about 10 %
-  // more air than ours at Cd 0.6 (docs/audit/138/referee.md). Stated transfers: ZoneMixing into the receiving room.
-  let iz: ReturnType<typeof buildInterzoneAir> = null
-  try { iz = buildInterzoneAir(doc, weather) } catch (e) {
-    if (e instanceof InterzoneError) throw new EnergyPlusInputError(e.message.slice(e.path.length + 2), e.path)
-    throw e
-  }
+  // schedule). Its flow formula has its own coefficient (0.221 and a density factor) and a doorway flow factor F_Flow
+  // of 1.1 (0.8 above 11 K; ZoneEquipmentManager.cc), not the stated Cd: about 20 % more air than ours at Cd 0.6
+  // (measured 1.204, docs/audit/138/referee.md). Stated transfers: ZoneMixing into the receiving room, or
+  // ZoneCrossMixing when the same flow returns.
   for (const o of iz?.openings ?? []) {
     const src = doc.interzone_air!.find((x) => x.id === o.id)!
     if (o.buoyancy) {
@@ -629,16 +669,19 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
         put('Schedule:File', n, cols.add(n, Float64Array.from(o.buoyancy.k_per_hour, (k) => k / full)))
         put('ZoneRefrigerationDoorMixing', n, { zone_or_space_name_1: Z[o.zone_a], zone_or_space_name_2: Z[o.zone_b], schedule_name: n, door_height: r6(o.buoyancy.height_m), door_area: r6(area), door_protection_type: 'None' })
       }
-      note('Air between rooms: doors, grilles and open-plan links use EnergyPlus\'s own two-way flow by air density (ZoneRefrigerationDoorMixing, Gosney and Olama), not the stated discharge coefficient; at Cd 0.6 it moves about 10 % more air than NZA Sim\'s formula (Brown and Solvason, CIBSE AM10) at the same temperature difference.')
+      note('Air between rooms: doors, grilles and open-plan links use EnergyPlus\'s own two-way flow by air density (ZoneRefrigerationDoorMixing, Gosney and Olama), not the stated discharge coefficient; at Cd 0.6 it moves about 20 % more air than NZA Sim\'s formula (Brown and Solvason, CIBSE AM10) at the same temperature difference: its 0.221 coefficient with the density factor is about 10 % more, and its doorway flow factor F_Flow (1.1; 0.8 above 11 K) about 10 % more again (measured 1.20).')
     }
     if (o.transfer) {
       const q = o.transfer.q_m3s, peak = q.reduce((m, v) => Math.max(m, v), 0)
       const n = epName(`${o.id}_transfer`)
       if (peak > 0) {
         put('Schedule:File', n, cols.add(n, Float64Array.from(q, (v) => v / peak)))
-        put('ZoneMixing', n, { zone_or_space_name: Z[o.transfer.to], schedule_name: n, design_flow_rate_calculation_method: 'Flow/Zone', design_flow_rate: r6(peak), source_zone_or_space_name: Z[o.transfer.from] })
+        const fields = { zone_or_space_name: Z[o.transfer.to], schedule_name: n, design_flow_rate_calculation_method: 'Flow/Zone', design_flow_rate: r6(peak), source_zone_or_space_name: Z[o.transfer.from] }
+        put(o.transfer.balance === 'returns' ? 'ZoneCrossMixing' : 'ZoneMixing', n, fields)
       }
-      note('Air between rooms: a stated transfer flow is one-way mixing into the receiving room (ZoneMixing), as in NZA Sim.')
+      note(o.transfer.balance === 'returns'
+        ? 'Air between rooms: a stated transfer that returns the other way is ZoneCrossMixing (the same flow each way), as in NZA Sim.'
+        : 'Air between rooms: a stated transfer drawn by an extract fan is one-way mixing into the receiving room (ZoneMixing), as in NZA Sim.')
     }
   }
   if (doc.system_groups.some((g) => g.enabled && (g.service === 'heating' || g.service === 'cooling') && g.capacity_kw != null)) {
