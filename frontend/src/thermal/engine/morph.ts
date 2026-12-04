@@ -8,8 +8,10 @@
  *   dry bulb      dbt = dbt0 + ΔTEMP_m + α_m·(dbt0 − <dbt0>_m),  α_m = (ΔTMAX_m − ΔTMIN_m) / (<dbt0max>_m − <dbt0min>_m)
  *                 <dbt0max>_m, <dbt0min>_m: the month's mean daily maximum and minimum (Belcher's definition).
  *                 ΔTMAX and ΔTMIN not stated: α = 0, a pure shift.
- *   humidity      rh = rh0 + ΔRHUM_m (held to 0–100 %); dew point from dbt and rh by inverting the Magnus saturation
- *                 pressure the engine already uses (Alduchov and Eskridge 1996, airflow.ts humidityRatio).
+ *   humidity      rh = rh0 + ΔRHUM_m (held to 0–100 %), rh0 from the file's own dry bulb and dew point (so no change gives
+ *                 the file back); dew point from dbt and rh by inverting the Magnus saturation pressure the engine
+ *                 already uses (Alduchov and Eskridge 1996, airflow.ts humidityRatio). The RH field is the file's RH + ΔRHUM.
+ *   missing       an hour with an EPW missing code (wind 999, pressure 999999, cloud 99, RH 999) keeps it, unmorphed.
  *   pressure      p = p0 + 100·ΔMSLP_m (hPa stated)
  *   sun           global, diffuse and direct normal (and illuminance, fields 16–19) × f_m, f_m = 1 + Δsolar%/100, or
  *                 f_m = 1 + ΔDSWF_m/<ghr0>_m for a stated W/m² change. One factor on all three keeps the file's own
@@ -118,13 +120,23 @@ export interface Morphed {
     dry_bulb: Float64Array; relative_humidity: Float64Array; dew_point: Float64Array; pressure: Float64Array
     solar_factor: Float64Array; wind_speed: Float64Array; total_sky_cover: Float64Array; opaque_sky_cover: Float64Array
     horizontal_infrared: Float64Array
+    /** The relative humidity the dew point is worked from: the file's own dry bulb and dew point (Magnus) + ΔRHUM. */
+    rh_for_dew_point: Float64Array
   }
   months: MonthStats[]
+  /** Mean change in sky infrared over the hours the file gives it, %; null when the file gives none. */
+  sky_ir_change_pct: number | null
   /** What was changed and how, and what was kept, in words. */
   notes: string[]
 }
 
-const MISSING = { dry_bulb: 99.9, relative_humidity: 999, dew_point: 99.9 }
+/**
+ * EPW missing-value codes (EnergyPlus Auxiliary Programs, EPW data dictionary): EnergyPlus treats these as missing and
+ * fills them itself. A missing hour is never morphed: its field is written back exactly as in the file, so EnergyPlus
+ * (and NZA Sim's parser) still read it as missing.
+ */
+const MISSING = { dry_bulb: 99.9, relative_humidity: 999, dew_point: 99.9, pressure: 999999, wind_speed: 999, sky_cover: 99 }
+const missingRh = (v: number) => !(v >= 0 && v <= 100)
 
 /** The month statistics of a parsed year: mean, mean daily max and min, mean global horizontal. */
 export function monthStats(w: Weather): Omit<MonthStats, 'alpha' | 'solar_factor'>[] {
@@ -157,7 +169,7 @@ export function morphWeather(w: Weather, f: ChangeFactors): Morphed {
   for (let i = 0; i < n; i++) {
     const line = i + 9
     if (h.dry_bulb[i] >= MISSING.dry_bulb) throw new MorphError(`EPW line ${line}: the dry bulb is missing (99.9); morphing needs every hour`, 'weather')
-    if (h.relative_humidity[i] > 100 || h.relative_humidity[i] < 0) throw new MorphError(`EPW line ${line}: the relative humidity ${h.relative_humidity[i]} is missing or out of range`, 'weather')
+    if (h.dew_point[i] >= MISSING.dew_point && missingRh(h.relative_humidity[i])) throw new MorphError(`EPW line ${line}: both the dew point and the relative humidity are missing; morphing needs the humidity of every hour`, 'weather')
   }
   const base = monthStats(w)
   const months: MonthStats[] = base.map((b, m) => {
@@ -177,42 +189,57 @@ export function morphWeather(w: Weather, f: ChangeFactors): Morphed {
   const out: Morphed['hours'] = {
     dry_bulb: new Float64Array(n), relative_humidity: new Float64Array(n), dew_point: new Float64Array(n), pressure: new Float64Array(n),
     solar_factor: new Float64Array(n), wind_speed: new Float64Array(n), total_sky_cover: new Float64Array(n), opaque_sky_cover: new Float64Array(n),
-    horizontal_infrared: new Float64Array(n),
+    horizontal_infrared: new Float64Array(n), rh_for_dew_point: new Float64Array(n),
   }
+  let ir0Sum = 0, ir1Sum = 0
   for (let i = 0; i < n; i++) {
     const m = h.month[i] - 1, fm = f.months[m], s = months[m]
     const t0 = h.dry_bulb[i]
     const t = t0 + fm.dt_mean_k + s.alpha * (t0 - s.mean_c)
-    const rh = Math.min(100, Math.max(0, h.relative_humidity[i] + (fm.rh_points ?? 0)))
+    const d = fm.rh_points ?? 0
+    const held = (v: number) => (d === 0 ? v : Math.min(100, Math.max(0, v + d)))
+    // The humidity carried is the file's own: base RH from its dry bulb and dew point (the dew point is what EnergyPlus
+    // and the run read), so a morph with no changes gives the file back. A missing dew point falls back to the RH field.
+    const dp0 = h.dew_point[i]
+    const rhBase = dp0 < MISSING.dew_point ? rhOf(t0, dp0) : h.relative_humidity[i]
+    out.rh_for_dew_point[i] = held(rhBase)
+    out.dew_point[i] = t === t0 && d === 0 && dp0 < MISSING.dew_point ? dp0 : dewPointOf(t, out.rh_for_dew_point[i])
+    // The RH field: the file's own value shifted (a missing one stays missing).
+    out.relative_humidity[i] = missingRh(h.relative_humidity[i]) ? h.relative_humidity[i] : held(h.relative_humidity[i])
     out.dry_bulb[i] = t
-    out.relative_humidity[i] = rh
-    out.dew_point[i] = dewPointOf(t, rh)
-    out.pressure[i] = h.pressure[i] + 100 * (fm.pressure_hpa ?? 0)
+    out.pressure[i] = h.pressure[i] >= MISSING.pressure ? h.pressure[i] : h.pressure[i] + 100 * (fm.pressure_hpa ?? 0)
     out.solar_factor[i] = s.solar_factor
-    out.wind_speed[i] = h.wind_speed[i] * (1 + (fm.wind_pct ?? 0) / 100)
-    if (fm.cloud_points != null) {
+    out.wind_speed[i] = h.wind_speed[i] >= MISSING.wind_speed ? h.wind_speed[i] : h.wind_speed[i] * (1 + (fm.wind_pct ?? 0) / 100)
+    const cloudMissing = h.total_sky_cover[i] >= MISSING.sky_cover || h.opaque_sky_cover[i] >= MISSING.sky_cover
+    if (fm.cloud_points != null && !cloudMissing) {
       const tc = Math.min(10, Math.max(0, h.total_sky_cover[i] + fm.cloud_points / 10))
       out.total_sky_cover[i] = tc
       out.opaque_sky_cover[i] = Math.min(tc, Math.max(0, h.opaque_sky_cover[i] + fm.cloud_points / 10))
     } else { out.total_sky_cover[i] = h.total_sky_cover[i]; out.opaque_sky_cover[i] = h.opaque_sky_cover[i] }
     const ir0 = h.horizontal_infrared ? h.horizontal_infrared[i] : NaN
     out.horizontal_infrared[i] = Number.isFinite(ir0)
-      ? ir0 * clarkAllen(t, out.dew_point[i], out.opaque_sky_cover[i]) / clarkAllen(t0, h.dew_point[i], h.opaque_sky_cover[i])
+      ? ir0 * clarkAllen(t, out.dew_point[i], out.opaque_sky_cover[i]) / clarkAllen(t0, dp0 < MISSING.dew_point ? dp0 : dewPointOf(t0, rhBase), h.opaque_sky_cover[i])
       : NaN
+    if (Number.isFinite(ir0)) { ir0Sum += ir0; ir1Sum += out.horizontal_infrared[i] }
   }
+  const sky_ir_change_pct = ir0Sum > 0 ? 100 * (ir1Sum / ir0Sum - 1) : null
+  const signed = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`
   const any = (k: keyof MonthFactors) => f.months.some((m) => m[k] != null)
   const notes = [
     `Method: ${MORPH_METHOD}. Change factors: ${f.source}; ${f.scenario}; ${f.period} (as stated).`,
     any('dt_max_k') ? 'Dry bulb: shifted by the mean change and stretched by the change in daily range.' : 'Dry bulb: shifted by the mean change only (no maximum and minimum changes stated, so the daily range is as in the file).',
-    any('rh_points') ? 'Relative humidity: shifted by the stated change (held to 0–100 %); dew point worked out from it at the new dry bulb.' : 'Relative humidity: no change stated, kept as in the file; dew point worked out from it at the new dry bulb.',
+    any('rh_points') ? 'Relative humidity: shifted by the stated change (held to 0–100 %); the dew point is worked out at the new dry bulb from the file\'s own humidity (its dry bulb and dew point) shifted by the same change.' : 'Relative humidity: no change stated; the dew point is worked out at the new dry bulb from the file\'s own humidity (its dry bulb and dew point).',
     any('solar_pct') || any('solar_wm2') ? 'Sun: global, diffuse and direct stretched by one factor a month, keeping the file\'s split.' : 'Sun: no change stated, as in the file.',
     any('wind_pct') ? 'Wind speed: stretched by the stated change; direction as in the file.' : 'Wind: no change stated, as in the file.',
     any('cloud_points') ? 'Cloud cover: shifted by the stated change.' : 'Cloud cover: no change stated, as in the file.',
     any('pressure_hpa') ? 'Pressure: shifted by the stated change.' : 'Pressure: no change stated, as in the file.',
-    'Sky infrared: the file\'s value scaled by the change in Clark and Allen\'s sky (EnergyPlus\'s own) between the file\'s hour and the morphed hour; this step is NZA Sim\'s, not part of the morphing method.',
+    sky_ir_change_pct == null
+      ? 'Sky infrared: the file gives none, so both the run and EnergyPlus estimate it from the morphed hour (Clark and Allen).'
+      : `Sky infrared: ${signed(sky_ir_change_pct)} % mean on these change factors: the file's value scaled by the change in Clark and Allen's sky (EnergyPlus's own) between the file's hour and the morphed hour. This step is NZA Sim's, not part of the morphing method.`,
+    'Missing hours in the file (EPW missing codes) are kept as missing, for EnergyPlus and the run to fill as they always do.',
     'Kept as in the file: rain, wind direction, present weather, ground temperatures in the header (the run and EnergyPlus take the ground from the morphed year\'s mean dry bulb).',
   ]
-  return { hours: out, months, notes }
+  return { hours: out, months, notes, sky_ir_change_pct }
 }
 
 const fx = (v: number, d: number) => { const s = v.toFixed(d); return s === `-${(0).toFixed(d)}` ? (0).toFixed(d) : s }
@@ -238,16 +265,16 @@ export async function morphEpw(bytes: Uint8Array, f: ChangeFactors): Promise<{ t
     p[6] = fx(o.dry_bulb[i], 2)
     // The dew point written is worked from the written (rounded) dry bulb, so the row is consistent in itself.
     const dbtW = Number(p[6])
-    p[7] = fx(dewPointOf(dbtW, o.relative_humidity[i]), 2)
-    p[8] = fx(o.relative_humidity[i], 1)
+    p[7] = fx(o.dew_point[i] === w.hours.dew_point[i] && dbtW === w.hours.dry_bulb[i] ? o.dew_point[i] : dewPointOf(dbtW, o.rh_for_dew_point[i]), 2)
+    if (o.relative_humidity[i] !== w.hours.relative_humidity[i]) p[8] = fx(o.relative_humidity[i], 1)
     if (o.pressure[i] !== w.hours.pressure[i]) p[9] = fx(o.pressure[i], 0)
-    if (Number.isFinite(o.horizontal_infrared[i])) p[12] = fx(o.horizontal_infrared[i], 1)
+    if (Number.isFinite(o.horizontal_infrared[i]) && o.horizontal_infrared[i] !== w.hours.horizontal_infrared?.[i]) p[12] = fx(o.horizontal_infrared[i], 1)
     if (sf !== 1) for (const k of [13, 14, 15, 16, 17, 18, 19]) {
       const v = Number(p[k])
       // Illuminance and zenith luminance may carry missing codes (999999, 9999); those stay as they are.
       if (Number.isFinite(v) && v >= 0 && !((k >= 16 && v >= 999900) || (k === 19 && v >= 9999) || (k <= 15 && v >= 9999))) p[k] = fx(v * sf, 1)
     }
-    p[21] = fx(o.wind_speed[i], 2)
+    if (o.wind_speed[i] !== w.hours.wind_speed[i]) p[21] = fx(o.wind_speed[i], 2)
     if (o.total_sky_cover[i] !== w.hours.total_sky_cover[i] || o.opaque_sky_cover[i] !== w.hours.opaque_sky_cover[i]) { p[22] = fx(o.total_sky_cover[i], 1); p[23] = fx(o.opaque_sky_cover[i], 1) }
     lines[i + 8] = p.join(',')
   }

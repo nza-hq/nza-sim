@@ -17,7 +17,7 @@ Linzie, 4 Dec 2026 (overnight capability round). Brief: `docs/briefs/active/131_
 Linzie's overnight list, item J: overheating checks on future weather (CIBSE TM49). Brief: `docs/briefs/active/139_future-weather.md`.
 - `thermal/engine/morph.ts`: Belcher, Hacker & Powell (2005) shift and stretch from twelve stated monthly change factors; writes a morphed EPW that the run, the instant estimate and EnergyPlus all read. No change factors ship (UKCP18 monthly tables were not reachable; none invented).
 - Site weather panel: "Future weather": as the file / morph by stated factors (source, scenario, period, pasted table) / the file is already future weather (CIBSE TM49 DSY/TRY, stated). Every result is labelled "weather: <file> morphed by <source, scenario, period>".
-- Referee: hand calc A1–A7 pass; EnergyPlus on the community centre: identical outdoor weather (0.000 K), Δ heating −5,103 vs −4,826 kWh, Δ cooling +2,618 vs +2,741 kWh, all gates pass (`docs/audit/139/referee.md`).
+- Referee: hand calc A1–A7 pass; EnergyPlus on the community centre: identical outdoor weather (0.000 K), Δ heating −5,105 vs −4,828 kWh, Δ cooling +2,619 vs +2,742 kWh, all gates pass (`docs/audit/139/referee.md`).
 
 ## 🔧 Brief 138: air between rooms (doors, grilles, open-plan links, transfers): IN REVIEW 4 Dec 2026 on `sim2/138-interzone-air`
 
