@@ -2,6 +2,14 @@
 
 > **Reconciled 2026-05-28** as part of Brief 72 Part 1. Source: `git log --oneline 9fde212..286f57c` (Brief 64 close → tip-of-main at brief landing). Sections below for Briefs 65–71 are git-grounded — every claim is anchored to one or more commit SHAs from that range. The Brief-64-and-earlier sections that follow stay as a historical snapshot (Brief 23-tagged in CLAUDE.md is now technically out of date for that tag; the canonical sources remain `git log`, `docs/briefs/active/`, `docs/briefs/archive/`).
 
+## 🔧 Brief 134: fans that follow the airflow — IN REVIEW 4 Dec 2026 on `sim2/134-fans`
+
+Overnight list item E (Linzie, 4 Dec). Brief: `docs/briefs/active/134_fans-follow-airflow.md`; referee `docs/audit/134/referee.md`.
+- **Engine (`thermal/engine/fans.ts`, new):** a fan's design power from the stated SFP or from pressure and efficiency (SFP = Δp/η, EN 13779 category shown); fans on demand follow the people or a steady-state CO₂ balance (`demand_co2`); fan power at part flow from a named curve (fan laws with a static-pressure setpoint, EnergyPlus's VAV quartic, ASHRAE 90.1 G). `SystemsResults.fans` per entry with a method label; kWh stays the 'fans' line (`readEntryKwh`, now optionally by zone). `ventilation.ts`: two lines, so the run's heat follows the CO₂ flow too. Optional schema fields, no version bump; documents without them unchanged hour by hour (test).
+- **Referee:** hand table exact; EnergyPlus 25.2 fan electricity 0.000 % annual and hourly on 7 cases; DCV on people: outdoor air 0.00 %, heating saving −0.16 %. **CO₂ outdoor air fails its gate (+27 %)**: EnergyPlus counts infiltration as CO₂ dilution, the run does not (diagnosed: +4.1 % with no infiltration). Recorded, labelled, open.
+- **Workspace:** Systems → ventilation "Fans" block (power from SFP or pressure, curve, year's kWh and method); Controls: demand follows people or CO₂. Community centre (London TMYx): as drawn unchanged (16,281 kWh heating); office MVHR on demand cuts its fans 3,125 → 1,436 kWh and heating 16,281 → 15,010.
+- **Checks:** `vitest run src/thermal` all pass; `src/sim2` all pass except seam tests timing out at 5 s under container load (different tests each run); build clean. Not checked in a browser.
+
 ## 🔧 Brief 127: the results explorer (Explore tab): IN REVIEW 19 Nov 2026 on `sim2/127-results-explorer`
 
 Linzie asked on 18 Nov at 12:34 and again on 19 Nov at 00:30 to "layer lots of different data points" at room level, IES-style, and to see load shapes to check the tool is working. Brief: `docs/briefs/active/127_results-explorer.md`. Plan page: https://claude.ai/artifact/39XRDnugLYCShBYXxRfiHF.
