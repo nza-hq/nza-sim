@@ -27,6 +27,7 @@ import { VentilationError, zoneVentilation, type ZoneVentilation } from './venti
 import { EmitterError, zoneCooling, zoneEmitters, type ZoneCooling, type ZoneEmitters } from './emitters'
 import { zoneHotWater } from './hotWater'
 import type { NetworkPlant } from './network'
+import { buildInterzoneAir, INTERZONE_METHOD, InterzoneError, type InterzoneAir } from './interzone'
 
 export class ModelError extends Error {
   constructor(message: string, readonly path: string) { super(`${path}: ${message}`); this.name = 'ModelError' }
@@ -345,6 +346,8 @@ interface Solved {
   air_lines_w?: Float64Array[]
   /** Heat into the zone from the others per hour, W (zeros on Engine 1's solver: one zone). */
   interzone_w: Float64Array
+  /** Brief 138: per interzone_air link (InterzoneAir.links), the heat into its `to` zone each hour, W. */
+  interzone_air_link_w?: Float64Array[]
   /** Per element of the model: its outside terms over the run, kWh (null when not this zone's). */
   element: (k: number) => { boundary_kwh: number; solar_absorbed_kwh: number; sky_kwh: number } | null
   /** Per element: heat into this zone across it from another zone over the run, kWh (null when not shared by this zone and another). */
@@ -642,6 +645,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
   let plantRun: ReturnType<typeof runNetwork>['plants'] = []
   let plantLimited: (Float64Array | null)[] = doc.zones.map(() => null)
   let ownLimited: (Float64Array | null)[] = doc.zones.map(() => null)
+  let izAir: InterzoneAir | null = null
   if (!network) {
     const zone = doc.zones[0], Z = built.zones[0], a = air[0]
     const run = runZone({
@@ -674,6 +678,11 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
     if (sp?.inside_convection === 'by_heat_flow') throw new ModelError("inside convection by heat flow runs on one zone only", 'options.surface_physics.inside_convection')
     if (sp?.outside_longwave === 'energyplus' && sp.outside_convection !== 'doe2') throw new ModelError("EnergyPlus's outside long-wave goes with its outside film ('doe2')", 'options.surface_physics.outside_longwave')
     if (options.other_gains && Zn > 1) throw new ModelError('other gains are a one-zone reference-case input', 'options.other_gains')
+    // Brief 138: air between rooms (interzone.ts).
+    try { izAir = buildInterzoneAir(doc, weather) } catch (e) {
+      if (e instanceof InterzoneError) throw new ModelError(e.message.slice(e.path.length + 2), e.path)
+      throw e
+    }
     const run = runNetwork({
       zones: doc.zones.map((zone, zi) => ({
         air_capacity_j_per_k: K.rho_c_air * air[zi].volume + zone.internal_heat_capacity_j_per_k_m2 * zone.area_m2,
@@ -699,6 +708,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       outdoor_air: options.air_heat_capacity === 'outdoor' ? { pressure: weather.hours.pressure, w: airWeather(weather.hours, weather.header.elevation).w } : null,
       outside_convection: sp?.outside_convection === 'doe2' ? outsideFilm() : null,
       plants, plant_free_share: plants.length ? freeShare : null,
+      interzone_air: izAir ? { links: izAir.links, at: izAir.at } : null,
     })
     plantRun = run.plants
     plantLimited = run.zones.map((z) => z.plant_limited ?? null)
@@ -709,6 +719,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       bridging_w: z.terms.bridging_w, ventilation_w: z.terms.ventilation_w, solar_lost_w: z.terms.solar_lost_w,
       other_gains_w: z.terms.other_gains_w, storage_w: z.terms.storage_w, closure_wh: z.closure_wh, interzone_w: z.terms.interzone_w,
       air_lines_w: z.terms.air_lines_w,
+      interzone_air_link_w: run.interzone_air_w,
       // The network sums the hours in the same order as kwhOf, so the values are the same sums.
       element: (k) => {
         if (zoneA[k] !== zi || elements[k].boundary === 'zone') return null
@@ -776,6 +787,18 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
     if (options.other_gains) lines.push({ term: 'other_gains', surface_id: null, kwh: kwh(run.other_gains_w) })
     // One line per gain profile (Rule 9): their sum is the gain the solver took (the closure checks the integrand).
     for (const g of gains[zi]?.gains ?? []) lines.push({ term: `${g.kind}_gains`, surface_id: null, profile_id: g.profile_id, kwh: kwh(g.w) })
+    // Brief 138: air from other rooms, one line per opening into this zone (its links' heat summed).
+    const izOpen: NonNullable<ZoneResults['interzone_air']>['openings'] = []
+    if (izAir) {
+      const rep = izAir.report()
+      izAir.openings.forEach((o, i) => {
+        if (o.zone_a !== zi && o.zone_b !== zi) return
+        let q = 0
+        izAir!.links.forEach((l, j) => { if (l.opening === i && l.to === zi) q += kwh(run.interzone_air_link_w![j]) })
+        lines.push({ term: 'interzone_air', surface_id: null, opening_id: o.id, kwh: q })
+        izOpen.push({ id: o.id, kind: o.kind, other_zone_id: doc.zones[o.zone_a === zi ? o.zone_b : o.zone_a].id, mean_flow_m3_per_h: rep[i].mean_flow_m3_per_h, hours_open: rep[i].hours_open })
+      })
+    }
     lines.push({ term: 'storage', surface_id: null, kwh: -kwh(run.storage_w) })
 
     let mn = Infinity, mx = -Infinity, mean = 0, maxClosure = 0
@@ -851,6 +874,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       emitters: em ? { cap_w: em.cap_w, radiant_fraction: em.radiant_fraction, hours_at_cap: atCap, emitters: em.emitters, slab: em.slab } : null,
       cooling_units: cu ? { cap_w: cu.cap_w, hours_at_cap: atCoolCap, units: cu.units } : null,
       ...(weatherAir ? { air: { inflow_kg_per_h: airInflow[zi], window_open_fraction: airOpen[zi], hours_windows_open: airOpen[zi].reduce((t, x) => t + (x > 0 ? 1 : 0), 0), leakage: airModels![zi].fixed_leakage ? 'q50_over_20' as const : 'weather' as const } } : {}),
+      ...(izOpen.length ? { interzone_air: { method: { buoyancy: INTERZONE_METHOD.buoyancy, transfer: INTERZONE_METHOD.transfer, air: INTERZONE_METHOD.air }, openings: izOpen } } : {}),
       breakdown: lines,
       closure,
       run_ms,

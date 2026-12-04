@@ -733,6 +733,31 @@ export const ControlEntry = z
 export type ControlEntry = z.infer<typeof ControlEntry>
 const WINDOW_FIELDS = ['rule', 'open_fraction', 'open_above_ref', 'open_above_c', 'min_open_h', 'min_closed_h', 'operation', 'modulation', 'adaptive_category'] as const
 
+/**
+ * Brief 138 (optional, no version bump): an opening between two rooms that carries air. 'door', 'grille' and
+ * 'open_link' carry two-way buoyancy flow (thermal/engine/interzone.ts); any may carry a stated one-way `transfer`;
+ * 'transfer' is a stated flow only. The engine checks each kind's fields and refuses what is missing, by path.
+ */
+export const INTERZONE_OPENING_KINDS = ['door', 'grille', 'open_link', 'transfer'] as const
+export const InterzoneOpening = z
+  .object({
+    id,
+    label: z.string().optional(),
+    kind: z.enum(INTERZONE_OPENING_KINDS),
+    zone_a: id,
+    zone_b: id,
+    width_m: nonNeg.nullable().optional(),
+    height_m: nonNeg.nullable().optional(),
+    free_area_m2: nonNeg.nullable().optional(),
+    cd: finite.nullable().optional(),
+    open_fraction: fraction.nullable().optional(),
+    /** The share of each hour it is open: a schedule profile, or 'always_on'. */
+    hours_ref: id.nullable().optional(),
+    transfer: z.object({ from_zone: id, flow_ls: nonNeg, hours_ref: id }).strict().nullable().optional(),
+  })
+  .strict()
+export type InterzoneOpening = z.infer<typeof InterzoneOpening>
+
 export const SCHEMA_VERSION = '2.12' as const
 
 export const ModelDocument = z
@@ -750,6 +775,8 @@ export const ModelDocument = z
     other_loads: z.array(OtherLoad).default([]),
     /** Schema 2.10 (Brief 114): the control map, one entry per controlled thing. */
     controls: z.array(ControlEntry).default([]),
+    /** Brief 138 (optional, no version bump): openings between rooms that carry air (doors, grilles, open-plan links, transfers). */
+    interzone_air: z.array(InterzoneOpening).optional(),
   })
   .strict()
   .superRefine((doc, ctx) => {
