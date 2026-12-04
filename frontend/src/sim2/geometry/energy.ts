@@ -34,14 +34,18 @@ export interface PlanEnergy {
 export const FUEL_NAMES: Record<EnergyFuel, string> = { electricity: 'Electricity', gas: 'Gas', oil: 'Oil', biomass: 'Biomass', district_heating: 'District heat', district_cooling: 'District cooling' }
 
 /**
- * Today's tool's single-point factors (data/carbonFactors.js, Brief 68), under the source that file states. District
- * cooling is left empty: that file marks its value as a placeholder copying electricity, not a published figure.
+ * Today's tool's single-point factors (data/carbonFactors.js, Brief 68), electricity and gas only, with exactly what they
+ * include (review M1): electricity 0.207 is DESNZ 2024's UK grid generation factor (Scope 2), without transmission and
+ * distribution losses (0.0183) or well-to-tank; gas 0.183 is natural gas combustion on gross CV, without well-to-tank.
+ * Oil, biomass, district heat and cooling are left empty: their values in that file could not be checked against a
+ * reachable publication (biomass 0.039 looks unlike DESNZ's bioenergy figures), so a building using them is refused
+ * until a factor is typed with its source.
  */
 export function carbonFromToday(): { source: string; kg_per_kwh: Partial<Record<EnergyFuel, number>> } {
   const f = CARBON_FACTORS_CURRENT as Record<string, number>
   return {
-    source: "Today's tool, data/carbonFactors.js (its stated source: UK DESNZ greenhouse gas conversion factors, 2024)",
-    kg_per_kwh: { electricity: f.electricity, gas: f.gas, oil: f.oil, biomass: f.biomass, district_heating: f.district_heating },
+    source: "Today's tool, data/carbonFactors.js, stated as UK DESNZ GHG conversion factors 2024: electricity = UK grid generation only (Scope 2; excludes T&D losses and well-to-tank); gas = natural gas combustion, gross CV (excludes well-to-tank). Other fuels not filled (not verified)",
+    kg_per_kwh: { electricity: f.electricity, gas: f.gas },
   }
 }
 /** The UK grid trajectory for a year (data/ukGridCarbonTrajectory.js through utils/carbonReads.js): electricity and gas only. */

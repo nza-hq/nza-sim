@@ -24,7 +24,7 @@ import type { Weather } from './types'
 
 export interface AccountMissing { path: string; message: string }
 export const CARBON_METHOD = 'Delivered energy × stated factor per fuel (kgCO2e/kWh); electricity annual or monthly; no hourly grid factor (no published hourly set bundled)'
-export const COST_METHOD = 'Delivered energy × stated unit rate per fuel (electricity by time-of-use band where stated) + standing charges per day'
+export const COST_METHOD = 'Delivered energy × stated unit rate per fuel (electricity by time-of-use band where stated, on the weather file\'s standard-time clock: British Summer Time is not applied) + standing charges per day'
 
 /** PV's hourly split against the building's electricity, W (accounts.ts). */
 export interface PvSplit { self_w: Float64Array; export_w: Float64Array }
