@@ -75,7 +75,7 @@ show "ISO 13370, B' = 12.3 m, clay or silt (Table 7)" and the floor's effective 
 **(a) Hand calculation.** In `__tests__/brief133_ground.test.ts`, each number worked by hand in the test from the
 formulas above, written out separately from `ground.ts`:
 1. Slab 20 × 10 m (A 200, P 60, B' 6.667 m), w 0.3 m, clay (λ 1.5), R_f 0.1 (uninsulated): d_t < B' branch.
-2. The same slab with 100 mm insulation (R_f 3.0): d_t ≥ B' branch.
+2. The same slab with R_f 5.0 (about 180 mm of PIR; R_f 3.0 as first written still falls in the d_t < B' branch for this slab): d_t ≥ B' branch.
 3. School-sized slab 60 × 40 m with R_f 1.0 and 1 m of horizontal edge insulation R_n 1.0, 50 mm.
 4. Periodic: δ, H_pe, β and January's Φ_m for case 1 with a stated θ̄_e 10, θ̂_e 6, τ 1.
 5. Suspended floor: h 0.3 m, U_w 1.5, ε 0.003 m²/m, v 4 m/s, f_w 0.05, U_f 1.0.

@@ -5,6 +5,7 @@
 import type { Bridging } from './bridging'
 import type { Infiltration } from './air'
 import type { ENGINE_CONSTANTS } from './constants'
+import type { GroundResult } from './ground'
 
 export interface BreakdownLine {
   /** What the line is: one term of the zone's balance. Positive = heat into the zone over the year. */
@@ -133,6 +134,8 @@ export interface ModelResults {
   run_ms: number
   /** Brief 120: each heating or cooling system with a capacity, in the document's order (empty: none). */
   plants: PlantResults[]
+  /** Brief 133: how the ground was worked out under ISO 13370 (absent under 'annual_mean_outdoor', today's method). */
+  ground?: GroundResult
 }
 
 /**

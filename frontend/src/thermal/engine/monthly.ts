@@ -27,6 +27,7 @@ import { ENGINE_CONSTANTS as K, heatFlowDirection } from './constants'
 import { GainsError, zoneGains } from './gains'
 import { GlazingError, simpleGlazingAngular, simpleGlazingOptics } from './glazing'
 import { finishLayers, groundTemperature, ModelError, surfaceLayers, zoneSetpointHours } from './model'
+import { GroundError, groundPlan } from './ground'
 import type { BreakdownLine } from './results'
 import { shadingFactor } from './shading'
 import { solarOnSurface, type SolarOptions } from './solar'
@@ -240,6 +241,14 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
   }
   const weatherAir = doc.building.air.method === 'weather_driven'
   if (weatherAir) notes.push('Weather-driven air is not in this estimate: leakage is q50 ÷ 20 and permanent vents use today\'s wind formula.')
+  // Brief 133: ISO 13370's ground (ground.ts), the same equivalent floors and monthly virtual temperatures as the run.
+  let gPlan: ReturnType<typeof groundPlan>
+  try { gPlan = groundPlan(doc, weather, library, (r, p) => finishLayers(r, library, p)) } catch (e) {
+    if (e instanceof GroundError || e instanceof ElementError) throw new ModelError(e.message.slice(e.path.length + 2), e.path)
+    throw e
+  }
+  const gFloor = new Map((gPlan?.floors ?? []).map((f) => [f.surface_id, f]))
+  if (gPlan) notes.push(`Ground floors: ${gPlan.label}, each month against its virtual ground temperature (ISO 13370 Annex F).`)
 
   // Intermittent heating (ISO 13790:2008 13.2.2): each month's share of hours at the heating setpoint.
   let spHours: ReturnType<typeof zoneSetpointHours>
@@ -260,7 +269,7 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
 
   // Per zone: conductances, mass, monthly gains (Wh), and the lines.
   interface ZB {
-    lossLines: { term: BreakdownLine['term']; surface_id: string | null; profile_id?: string; h: number; ground: boolean }[]
+    lossLines: { term: BreakdownLine['term']; surface_id: string | null; profile_id?: string; h: number; ground: boolean; tgm?: number[] }[]
     gainLines: { term: BreakdownLine['term']; surface_id: string | null; profile_id?: string; wh: number[] }[]
     cm: number; envelopeArea: number; glazingAreas: number[]; glazingGroups: string[]; hasRoof: boolean; hasGround: boolean; sharedSlabs: number
     vents: number; inside: { area: number; alpha: number | null; window: { t: number; a: number; n: number } | null; floor: boolean }[]
@@ -350,9 +359,9 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
       if (ground) T.hasGround = true
       const stated = num(ref.u_value_override) ?? num((b as { u_value_override?: unknown }).u_value_override) ?? num(b.u_value_W_per_m2K)
       const fin = wrap(() => finishLayers(s.inside_finish, library, `${path}.inside_finish`))
-      const e = wrap(() => opaqueElement({ id: s.id, area_m2: s.area_m2, tilt_deg: s.tilt_deg, boundary: ground ? 'ground' : 'outside', layers, stated_u: stated, emissivity: ground ? null : s.thermal_emissivity, path, inside_finish: fin }))
+      const e = wrap(() => opaqueElement({ id: s.id, area_m2: s.area_m2, tilt_deg: s.tilt_deg, boundary: ground ? 'ground' : 'outside', layers, stated_u: stated, emissivity: ground ? null : s.thermal_emissivity, path, inside_finish: fin, ...(ground && gFloor.has(s.id) ? { outer_layers: gFloor.get(s.id)!.outer_layers } : {}) }))
       const ua = e.u_w_per_m2k * s.area_m2
-      T.lossLines.push({ term: 'conduction', surface_id: s.id, h: ua, ground })
+      T.lossLines.push({ term: 'conduction', surface_id: s.id, h: ua, ground, ...(ground && gFloor.has(s.id) ? { tgm: gFloor.get(s.id)!.theta_virtual_c } : {}) })
       T.cm += faceKappa([...layers, ...fin].reverse(), rsi(s.tilt_deg), ground ? 0 : K.R_se, s.area_m2)
       if (s.inside_solar_absorptance == null) throw new ModelError('required', `${path}.inside_solar_absorptance`)
       T.inside.push({ area: s.area_m2, alpha: s.inside_solar_absorptance, window: null, floor: s.tilt_deg > 120 })
@@ -501,7 +510,7 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
       const a = P.a_0 + tau / P.tau_0_h
       // Losses at a setpoint (positive Wh = heat out), by line.
       const lossAt = (theta: number) => {
-        const out: { term: BreakdownLine['term']; surface_id: string | null; wh: number }[] = T.lossLines.map((l) => ({ term: l.term, surface_id: l.surface_id, wh: l.h * (theta - (l.ground ? W.tg : te)) * n }))
+        const out: { term: BreakdownLine['term']; surface_id: string | null; wh: number }[] = T.lossLines.map((l) => ({ term: l.term, surface_id: l.surface_id, wh: l.h * (theta - (l.ground ? (l.tgm ? l.tgm[m] : W.tg) : te)) * n }))
         out.push({ term: 'bridging', surface_id: null, wh: br.total_w_per_k * (theta - te) * n })
         out.push({ term: 'infiltration', surface_id: null, wh: inf.h_w_per_k * (theta - te) * n })
         out.push({ term: 'permanent_vents', surface_id: null, wh: ventH[m] * (theta - te) * n })
