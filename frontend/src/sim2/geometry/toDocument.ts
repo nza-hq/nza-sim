@@ -955,6 +955,8 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
     })(),
     weather_ref: { kind: 'legacy', id: 'unassigned' },
     library_refs: libraryRefs(),
+    // Brief 136: what shades the building, as stated on the plan (absent: nothing).
+    ...(plan.obstructions ? { obstructions: plan.obstructions } : {}),
   }
 
   const res = ModelDocument.safeParse(doc)
