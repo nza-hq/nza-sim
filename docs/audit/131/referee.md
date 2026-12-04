@@ -60,6 +60,6 @@ PV used on site + exported = AC; grid import = electricity − PV used; peak lin
 
 ## Not refereed
 
-Carbon factors' values and tariffs are inputs: the referee checks the arithmetic, not the figures. The "Use today's factors"
-values come from `data/carbonFactors.js` as that file states them (DESNZ 2024); this work could not reach gov.uk to check
+Carbon factors' values and tariffs are inputs: the referee checks the arithmetic, not the figures. Review M1 (after this report): "Use today's factors" now fills only electricity 0.207 (DESNZ 2024 grid generation, excluding T&D losses and well-to-tank) and gas 0.183 (gross CV, excluding well-to-tank), labelled as such; the other fuels' values are not filled. Those two
+come from `data/carbonFactors.js` as that file states them (DESNZ 2024); this work could not reach gov.uk to check
 them against the publication (blocked from the build container) — see the open items in the final report.

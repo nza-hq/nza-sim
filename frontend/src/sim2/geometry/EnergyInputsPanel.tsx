@@ -56,7 +56,7 @@ export default function EnergyInputsPanel({ value, onChange }: { value: PlanEner
         <button type="button" className="gl-btn quiet" onClick={() => { const c = carbonForYear(year); set({ carbon: { source: c.source, kg_per_kwh: { ...(carbon?.kg_per_kwh ?? {}), ...c.kg_per_kwh }, export_kg_per_kwh: carbon?.export_kg_per_kwh ?? null } }) }}>Use UK grid for</button>
         <NumIn label="Year of the grid trajectory" value={year} onCommit={(v) => v != null && setYear(Math.round(v))} />
       </div>
-      <p className="gl-hint">"Today's factors": data/carbonFactors.js, which states DESNZ 2024 as its source (district cooling left empty: that file holds a placeholder). "UK grid for a year": the grid trajectory today's tool projects (electricity and gas only; other fuels keep what is typed). Monthly electricity factors can be stated in the document (energy.carbon.electricity_monthly_kg_per_kwh); no hourly grid factor is offered.</p>
+      <p className="gl-hint">"Today's factors": data/carbonFactors.js (DESNZ 2024): electricity 0.207 is grid generation only (excludes T&D losses and well-to-tank), gas 0.183 combustion on gross CV (excludes well-to-tank); other fuels are left empty, as their values could not be verified. "UK grid for a year": the grid trajectory today's tool projects (electricity and gas only; other fuels keep what is typed). Monthly electricity factors can be stated in the document (energy.carbon.electricity_monthly_kg_per_kwh); no hourly grid factor is offered.</p>
 
       <h4>Tariffs</h4>
       <div className="gl-row"><span>Source</span><TextIn label="Tariffs' source" value={cost?.source ?? ''} onCommit={(v) => set({ cost: { ...(cost ?? { tariffs: {}, electricity_tou: null, export_p_per_kwh: null }), source: v } })} /></div>
@@ -76,7 +76,7 @@ export default function EnergyInputsPanel({ value, onChange }: { value: PlanEner
           <button type="button" className="gl-btn quiet" aria-label="Remove band" onClick={() => setBands(bands.filter((_, j) => j !== i))}>×</button>
         </div>
       ))}
-      <p className="gl-hint">No tariff is filled in: type each fuel's unit rate and standing charge with their source. Time-of-day bands (clock hours, every day) replace electricity's unit rate and must cover the 24 hours once.</p>
+      <p className="gl-hint">No tariff is filled in: type each fuel's unit rate and standing charge with their source. Time-of-day bands (clock hours, every day, on the weather file's standard time: British Summer Time is not applied) replace electricity's unit rate and must cover the 24 hours once.</p>
 
       <h4>Solar PV</h4>
       {pv.map((a) => (
