@@ -197,3 +197,24 @@ describe('Brief 132: Systems makes each loss, as its own line (Rule 9)', () => {
     if (!a.ok) expect(a.missing.map((m) => m.path)).toContain('system_groups[0].efficiency_metric')
   })
 })
+
+describe('Brief 132: EnergyPlus is given each loss in a room as its own water heater', () => {
+  it('WaterHeater:Mixed with its loss coefficient to the zone, held at the water temperature; outside losses noted', async () => {
+    const { toEnergyPlus } = await import('../../energyplus/toEnergyPlus')
+    const { doc, lib } = held(21, (d) => {
+      d.system_groups[0].store_loss = { loss: { ua_w_per_k: 2 }, location: { kind: 'zone', zone_id: d.zones[0].id } }
+      d.system_groups[0].pipework = [
+        { id: 'sec', location: { kind: 'zone', zone_id: d.zones[1].id }, length: { m: 10 }, water_c: 55, loss: { w_per_m_k: 0.3 }, runs: 'continuous', season_months: [1, 2, 12] },
+        { id: 'roofrun', location: { kind: 'outdoor' }, length: { m: 5 }, water_c: 55, loss: { w_per_m_k: 0.3 }, runs: 'continuous' },
+      ]
+    })
+    const r = runModel(doc, W, lib, REFEREE_OPTIONS)
+    const ep = toEnergyPlus(doc, W, lib, r)
+    const whs = Object.values(ep.epjson['WaterHeater:Mixed'] ?? {}) as any[]
+    expect(whs.length).toBe(2)
+    expect(whs.map((w) => w.off_cycle_loss_coefficient_to_ambient_temperature).sort()).toEqual([2, 3])
+    expect(whs.every((w) => w.off_cycle_loss_fraction_to_zone === 1 && w.ambient_temperature_indicator === 'Zone' && w.heater_control_type === 'Modulate')).toBe(true)
+    expect(ep.notes.some((n) => n.includes('WaterHeater:Mixed'))).toBe(true)
+    expect(ep.notes.some((n) => n.includes('outside the rooms'))).toBe(true)
+  })
+})
