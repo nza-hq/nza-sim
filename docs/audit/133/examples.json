@@ -1,0 +1,127 @@
+{
+ "source": "scripts/133_example_ground.mts",
+ "weather": {
+  "file": "london_sjp.epw",
+  "sha256": "0f082af32d57132475c5ed2f05245aa6608d3420ddad098ada73dddb7760776f"
+ },
+ "rows": [
+  {
+   "example": "extended_school",
+   "ground": "annual_mean_outdoor (today's)",
+   "run_s": 25.269,
+   "heating_kwh": 32148,
+   "cooling_kwh": 17960,
+   "floor_loss_kwh": 31748,
+   "ep_heating_kwh": 30101,
+   "ep_cooling_kwh": 17805,
+   "heating_vs_ep_pct": 6.8,
+   "ep_run_s": 17.4
+  },
+  {
+   "example": "extended_school",
+   "ground": "ISO 13370, B' = 13.1 m, clay or silt (Table 7)",
+   "run_s": 24.371,
+   "heating_kwh": 28617,
+   "cooling_kwh": 19223,
+   "floor_loss_kwh": 15722,
+   "b_prime_m": 13.08,
+   "exposed_perimeter_m": 208,
+   "area_m2": 1360,
+   "floors": [
+    {
+     "id": "z1_ground",
+     "u_layers": 0.33,
+     "u_iso": 0.147
+    },
+    {
+     "id": "z2_ground",
+     "u_layers": 0.313,
+     "u_iso": 0.143
+    },
+    {
+     "id": "z3_ground",
+     "u_layers": 0.313,
+     "u_iso": 0.143
+    },
+    {
+     "id": "z4_ground",
+     "u_layers": 0.313,
+     "u_iso": 0.143
+    },
+    {
+     "id": "z5_ground",
+     "u_layers": 0.313,
+     "u_iso": 0.143
+    },
+    {
+     "id": "z6_ground",
+     "u_layers": 0.313,
+     "u_iso": 0.143
+    }
+   ],
+   "ep_heating_kwh": 26913,
+   "ep_cooling_kwh": 19132,
+   "heating_vs_ep_pct": 6.3,
+   "ep_run_s": 25.6
+  },
+  {
+   "example": "community_centre",
+   "ground": "annual_mean_outdoor (today's)",
+   "run_s": 5.662,
+   "heating_kwh": 16281,
+   "cooling_kwh": 16362,
+   "floor_loss_kwh": 11246,
+   "ep_heating_kwh": 15138,
+   "ep_cooling_kwh": 16728,
+   "heating_vs_ep_pct": 7.5,
+   "ep_run_s": 8.9
+  },
+  {
+   "example": "community_centre",
+   "ground": "ISO 13370, B' = 10.4 m, clay or silt (Table 7)",
+   "run_s": 9.989,
+   "heating_kwh": 14903,
+   "cooling_kwh": 16916,
+   "floor_loss_kwh": 7096,
+   "b_prime_m": 10.36,
+   "exposed_perimeter_m": 132,
+   "area_m2": 684,
+   "floors": [
+    {
+     "id": "z1_ground",
+     "u_layers": 0.15,
+     "u_iso": 0.099
+    },
+    {
+     "id": "z2_ground",
+     "u_layers": 0.15,
+     "u_iso": 0.099
+    },
+    {
+     "id": "z3_ground",
+     "u_layers": 0.15,
+     "u_iso": 0.099
+    },
+    {
+     "id": "z4_ground",
+     "u_layers": 0.15,
+     "u_iso": 0.099
+    },
+    {
+     "id": "z5_ground",
+     "u_layers": 0.15,
+     "u_iso": 0.099
+    },
+    {
+     "id": "z6_ground",
+     "u_layers": 0.15,
+     "u_iso": 0.099
+    }
+   ],
+   "ep_heating_kwh": 13823,
+   "ep_cooling_kwh": 17325,
+   "heating_vs_ep_pct": 7.8,
+   "ep_run_s": 9.7
+  }
+ ]
+}

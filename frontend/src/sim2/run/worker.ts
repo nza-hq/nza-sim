@@ -8,16 +8,16 @@
 /// <reference lib="webworker" />
 import { explain, instantEstimate, levelDocument, simulate, type InstantResult, type Level, type Missing, type Summary, type WhatIf } from './seam'
 import { ModelDocument } from '../../thermal/schema/model'
-import { weatherFromBytes, type WeatherChoice } from './weather'
+import { weatherFromBytes, weatherLabel, type FutureWeather, type WeatherChoice } from './weather'
 
 export type WorkerIn =
-  | { type: 'weather'; bytes: Uint8Array; file_name: string; source: WeatherChoice['source'] }
+  | { type: 'weather'; bytes: Uint8Array; file_name: string; source: WeatherChoice['source']; future?: FutureWeather | null }
   | { type: 'clear_weather' }
   | { type: 'run'; id: number; doc: unknown; level?: Level; fabric_heat_c?: number | null; what_if?: WhatIf | null; hourly?: boolean; series?: boolean }
   /** Brief 122: the monthly estimate (static), at the level shown. */
   | { type: 'instant'; id: number; doc: unknown; level: Level; fabric_heat_c: number | null }
 export type WorkerOut =
-  | { type: 'weather'; ok: true; file_name: string; station: string; sha256: string; source: WeatherChoice['source'] }
+  | { type: 'weather'; ok: true; file_name: string; station: string; sha256: string; source: WeatherChoice['source']; label: string; future: FutureWeather | null }
   | { type: 'weather'; ok: false; error: string }
   | { type: 'result'; id: number; ms: number; result: { ok: true; summary: Summary } | { ok: false; missing: Missing[] } | { ok: false; error: string } }
   | { type: 'instant'; id: number; ms: number; result: InstantResult | { ok: false; error: string } }
@@ -29,8 +29,8 @@ self.onmessage = async (ev: MessageEvent<WorkerIn>) => {
   const m = ev.data
   if (m.type === 'weather') {
     try {
-      weather = await weatherFromBytes(m.bytes, m.file_name, m.source)
-      post({ type: 'weather', ok: true, file_name: weather.file_name, station: weather.station, sha256: weather.sha256, source: weather.source })
+      weather = await weatherFromBytes(m.bytes, m.file_name, m.source, m.future ?? null)
+      post({ type: 'weather', ok: true, file_name: weather.file_name, station: weather.station, sha256: weather.sha256, source: weather.source, label: weatherLabel(weather), future: weather.future ?? null })
     } catch (e) {
       weather = null
       post({ type: 'weather', ok: false, error: (e as Error).message })

@@ -1,0 +1,206 @@
+{
+ "source": "scripts/133_kiva_probe.mts",
+ "weather": {
+  "file": "london_sjp.epw",
+  "sha256": "0f082af32d57132475c5ed2f05245aa6608d3420ddad098ada73dddb7760776f",
+  "mean_c": 12.184737442922293
+ },
+ "cases": [
+  {
+   "case": "L1_large_insulated",
+   "W": 60,
+   "D": 40,
+   "insulation_m": 0.1,
+   "walls": "near_adiabatic",
+   "u_iso": 0.1026061060962783,
+   "u_layers": 0.3146866815214417,
+   "b_prime_m": 24,
+   "hand_kwh": 16851,
+   "variants": [
+    {
+     "variant": "twelve_years",
+     "years": 12,
+     "rows": 105120,
+     "by_year_kwh": [
+      9460,
+      10950,
+      11812,
+      12427,
+      12900,
+      13279,
+      13593,
+      13859,
+      14088,
+      14288,
+      14466,
+      14626
+     ],
+     "kiva_kwh": 14626,
+     "hand_vs_kiva_pct": 15.2,
+     "u_eff_kiva": 0.089,
+     "monthly_kwh": [
+      1333,
+      1307,
+      1454,
+      1352,
+      1295,
+      1150,
+      1120,
+      1048,
+      999,
+      1090,
+      1177,
+      1301
+     ]
+    }
+   ]
+  },
+  {
+   "case": "L0_large_uninsulated",
+   "W": 60,
+   "D": 40,
+   "insulation_m": 0,
+   "walls": "near_adiabatic",
+   "u_iso": 0.17735453737523602,
+   "u_layers": 3.1189461449050753,
+   "b_prime_m": 24,
+   "hand_kwh": 29102,
+   "variants": [
+    {
+     "variant": "twelve_years",
+     "years": 12,
+     "rows": 105120,
+     "by_year_kwh": [
+      15617,
+      18505,
+      19674,
+      20442,
+      21011,
+      21458,
+      21825,
+      22134,
+      22400,
+      22633,
+      22841,
+      23028
+     ],
+     "kiva_kwh": 23028,
+     "hand_vs_kiva_pct": 26.4,
+     "u_eff_kiva": 0.1402,
+     "monthly_kwh": [
+      2143,
+      2165,
+      2451,
+      2272,
+      2111,
+      1823,
+      1697,
+      1543,
+      1422,
+      1574,
+      1783,
+      2043
+     ]
+    }
+   ]
+  },
+  {
+   "case": "S0_small_uninsulated",
+   "W": 20,
+   "D": 10,
+   "insulation_m": 0,
+   "walls": "near_adiabatic",
+   "u_iso": 0.4481724114349,
+   "u_layers": 3.1189461449050753,
+   "b_prime_m": 6.666666666666667,
+   "hand_kwh": 6125,
+   "variants": [
+    {
+     "variant": "twelve_years",
+     "years": 12,
+     "rows": 105120,
+     "by_year_kwh": [
+      4106,
+      4631,
+      4842,
+      4971,
+      5061,
+      5128,
+      5182,
+      5225,
+      5262,
+      5293,
+      5320,
+      5345
+     ],
+     "kiva_kwh": 5345,
+     "hand_vs_kiva_pct": 14.6,
+     "u_eff_kiva": 0.3903,
+     "monthly_kwh": [
+      518,
+      526,
+      591,
+      539,
+      494,
+      411,
+      377,
+      330,
+      307,
+      349,
+      413,
+      490
+     ]
+    }
+   ]
+  },
+  {
+   "case": "S1_small_insulated",
+   "W": 20,
+   "D": 10,
+   "insulation_m": 0.1,
+   "walls": "near_adiabatic",
+   "u_iso": 0.18714836000486404,
+   "u_layers": 0.3146866815214417,
+   "b_prime_m": 6.666666666666667,
+   "hand_kwh": 2560,
+   "variants": [
+    {
+     "variant": "twelve_years",
+     "years": 12,
+     "rows": 105120,
+     "by_year_kwh": [
+      2219,
+      2498,
+      2626,
+      2704,
+      2758,
+      2798,
+      2830,
+      2855,
+      2876,
+      2894,
+      2910,
+      2924
+     ],
+     "kiva_kwh": 2924,
+     "hand_vs_kiva_pct": -12.4,
+     "u_eff_kiva": 0.2135,
+     "monthly_kwh": [
+      278,
+      278,
+      309,
+      283,
+      266,
+      226,
+      214,
+      190,
+      181,
+      203,
+      230,
+      265
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -116,6 +116,18 @@ describe('EnergyPlus input (Brief 123)', () => {
     expect(prep.input.notes.some((t: string) => /Thermal bridging: EnergyPlus has no linear bridge/.test(t))).toBe(true)
   })
 
+  it('a performance curve\'s hourly output is not carried, and the notes say so by name (Brief 130, review M1)', () => {
+    const d = structuredClone(prep.doc) as any
+    const g = d.system_groups.find((x: any) => x.enabled && x.service === 'heating')
+    expect(g).toBeTruthy()
+    Object.assign(g, { label: 'Test heat pump', source: 'ambient_air', efficiency_metric: null, capacity_kw: 6, design_flow_c: g.design_flow_c ?? 45,
+      performance: { kind: 'heat_pump', points: null, library: 'ruhnau2019_ashp', flow_curve: null, source_c: null, delivers_to: 'water', min_modulation_ratio: 0.3, cd: null } })
+    const ours = simulate(d, { weather: WEATHER })
+    if (!ours.ok) throw new Error('run: ' + JSON.stringify(ours.missing))
+    const r = toEnergyPlus(d, W, preflight(d, WEATHER, CONSTRUCTIONS).library, ours.results)
+    expect(r.notes.some((n: string) => n.includes('"Test heat pump" follows a heat pump performance curve') && /not given to EnergyPlus/.test(n))).toBe(true)
+  })
+
   it('weather-driven air: each room takes the run\'s own hourly air (17 Nov 2026), labelled; no vents or fixed ach of its own', () => {
     const d = structuredClone(prep.doc) as any
     d.building.air = { ...d.building.air, method: 'weather_driven', exponent: 0.67, single_sided_turbulence: false }
@@ -140,5 +152,39 @@ describe('EnergyPlus input (Brief 123)', () => {
     if (!ours.ok) throw new Error('run')
     const lib = preflight(prep.doc, WEATHER, CONSTRUCTIONS).library
     expect(() => toEnergyPlus(d, W, lib, ours.results)).toThrow(/weather-driven air/)
+  })
+})
+
+describe('EnergyPlus input: overshading (Brief 136)', () => {
+  const NEIGHBOUR = { id: 'south_block', footprint: [[-10, -32], [46, -32], [46, -12], [-10, -12]], bottom_m: 0, top_m: 15 }
+  const TREE = { id: 'oak', footprint: [[-12, 2], [-4, 2], [-4, 10], [-12, 10]], bottom_m: 2, top_m: 10, transmittance_summer: 0.36, transmittance_winter: 0.81, summer_months: [5, 6, 7, 8, 9] }
+
+  it('a document without obstructions gets no shading objects (today\'s input)', () => {
+    const p = prepare(doc)
+    if (!p.ok) throw new Error('prepare')
+    const e = p.input.epjson as any
+    expect(e['Shading:Site:Detailed']).toBeUndefined()
+    expect(e['Shading:Building:Detailed']).toBeUndefined()
+    expect(e.ShadowCalculation).toBeUndefined()
+  })
+
+  it('neighbours and trees go in as site shading round each outside surface, own wings as building shading, in front of it', () => {
+    const d = { ...structuredClone(doc), obstructions: { self_shading: true, blocks: [NEIGHBOUR], trees: [TREE] } }
+    const p = prepare(d)
+    if (!p.ok) throw new Error(JSON.stringify(p.missing))
+    const e = p.input.epjson as any
+    const site = Object.values(e['Shading:Site:Detailed'] ?? {}) as any[]
+    const bldg = Object.values(e['Shading:Building:Detailed'] ?? {}) as any[]
+    expect(site.length).toBeGreaterThan(0)
+    expect(bldg.length).toBeGreaterThan(0)  // the L's own wings
+    // Each tree face carries √τ by month (two faces crossed: τ through the crown).
+    const treeFaces = site.filter((s) => s.transmittance_schedule_name)
+    expect(treeFaces.length).toBeGreaterThan(0)
+    const sched = e['Schedule:File'][treeFaces[0].transmittance_schedule_name]
+    const col = p.input.schedules_csv.split('\n').slice(1, 8761).map((l) => Number(l.split(',')[sched.column_number - 1]))
+    expect(col[0]).toBeCloseTo(Math.sqrt(0.81), 5)       // January
+    expect(col[24 * 181]).toBeCloseTo(Math.sqrt(0.36), 5) // July
+    expect(p.input.notes.some((n) => /Overshading \(Brief 136\)/.test(n))).toBe(true)
+    for (const s of [...site, ...bldg]) expect(s.number_of_vertices).toBe(s.vertices.length)
   })
 })

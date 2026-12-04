@@ -13,6 +13,8 @@
  * model document is written, each zone's stretch of the run takes the windows whose middles fall on it.
  */
 import { area, ccw, type XY } from './ported/zones'
+import type { PlanEnergy } from './energy'
+import type { PlanCurve, PlanDimming, PlanInterzone, PlanObstructions, PlanPipe, PlanStoreLoss, SpaceDaylight, SpaceMoisture } from './capabilities'
 import type { RoofPart, RoofRecipe } from './roof'
 import type { WallCurve } from './curves'
 import { type Profile, profile as libProfile, profilesFor as libProfilesFor } from '../library/library'
@@ -80,6 +82,21 @@ export type PlanSystem = {
   /** Brief 114: ventilation, how the fans are told to run, and with demand the least share of the flow. */
   runs?: 'continuous' | 'schedule' | 'demand' | null
   demand_min?: number | null
+  /** Brief 134: ventilation, the fans stated by pressure and efficiency (in place of the template's SFP) and their curve at part flow.
+   * MVHR: `pressure_pa`/`total_efficiency` the supply fan, `extract_*` the extract fan. Extract only: the one fan. */
+  fan?: { by?: 'sfp' | 'pressure'; pressure_pa: number | null; total_efficiency: number | null; extract_pressure_pa?: number | null; extract_total_efficiency?: number | null; part_load: 'affinity' | 'energyplus_vav' | 'ashrae_90_1' | null; static_fraction: number | null } | null
+  /** Brief 134: ventilation on demand following a CO₂ balance of the people (null or absent: the people's share). */
+  demand_co2?: { setpoint_ppm: number | null; outdoor_ppm: number | null; l_s_per_person: number | null } | null
+  /** Brief 130: heating or cooling, a heat pump's or chiller's performance curve as typed (capabilities.ts). */
+  performance?: PlanCurve | null
+  /** Brief 132: hot water, the store's standing loss; heating or hot water, its pipework runs (capabilities.ts). */
+  store_loss?: PlanStoreLoss | null
+  pipework?: PlanPipe[]
+  /** Brief 135: cooling, the coil's leaving (supply) air temperature, °C: it dries the air while cooling. */
+  coil_supply_c?: number | null
+  /** Brief 137: lighting, dimming to daylight and occupancy sensing (EN 15193-1 F_O, stated). */
+  dimming?: PlanDimming | null
+  occupancy_fo?: number | null
 }
 /** Brief 114: a system's pumps as typed; each null is not stated. `default_from`: the source "Use defaults" filled them
  * from, cleared on any edit. `schedule`: a profile key, with runs 'schedule' only. */
@@ -361,6 +378,10 @@ export type SpaceType = {
   standby_factor?: number | null
   lighting: string | null
   equipment: string | null
+  /** Brief 135: the rooms' moisture: people's activity, other sources, humidity limits (demand; capabilities.ts). */
+  moisture?: SpaceMoisture | null
+  /** Brief 137: the rooms' daylight: reflectances, glass, working plane (with the drawing's window wall; capabilities.ts). */
+  daylight?: SpaceDaylight | null
 }
 
 /** Air leakage (q50, m³/h·m² at 50 Pa, every zone), thermal bridging (ISO 14683 default junctions × multiplier) and
@@ -379,6 +400,10 @@ export type BuildingInputs = {
   single_sided_turbulence?: boolean | null
   /** Weather-driven only: the terrain around the site (the wind's profile with height). */
   terrain?: 'open' | 'suburban' | 'urban' | 'city' | null
+  /** Brief 133: ISO 13370 heat loss to the ground with this soil (ISO 13370 Table 7); left out or null: today's (the weather file's average). */
+  ground_soil?: 'clay_silt' | 'sand_gravel' | 'rock' | null
+  /** Brief 133: the ground floor's exposed perimeter, m, where the drawing cannot say (a party wall); null: from the drawing. */
+  ground_perimeter_m?: number | null
 }
 /** Hot water, for the whole building (the schema's service-level fields): stored, tap and cold-supply temperatures,
  * daily demand per person or per m² of floor, a circulation pump, and when it is used (shown as 'flat' until changed). Typed; null is not stated. */
@@ -425,6 +450,9 @@ export function profileOf(plan: Pick<Plan, 'own_profiles'>, key: string | null |
 /** A kind's profiles: the project's own, then the library's. */
 export const profilesOfKind = (plan: Pick<Plan, 'own_profiles'>, t: OwnProfile['schedule_type']) => [...(plan.own_profiles ?? []).filter((x) => x.schedule_type === t).map((x) => profileOf(plan, x.key)!), ...libProfilesFor(t)]
 
+/** Brief 136: the document's `obstructions`, as the plan holds them (each may keep how it was placed; capabilities.ts). */
+export type ObstructionsInput = PlanObstructions
+
 export type Plan = {
   /** Separate outlines, each anticlockwise. Blocks never touch or overlap (touching ones are joined). */
   blocks: XY[][]
@@ -448,6 +476,15 @@ export type Plan = {
   other_loads?: OtherLoadInput[]
   /** Brief 114: the Controls step's record of who controls each system (recorded, not yet used in the calculation). */
   controls?: PlanControl[]
+  /** Brief 131: carbon factors, tariffs and PV arrays (Systems, Carbon, cost, PV), as typed (geometry/energy.ts). */
+  energy?: PlanEnergy
+  /**
+   * Brief 136: what shades the building (neighbouring blocks, trees, its own wings), in plan metres (x east, y north);
+   * carried to the document as `obstructions` (thermal/schema/model.ts Obstructions); edited on Site.
+   */
+  obstructions?: ObstructionsInput
+  /** Brief 138: doors, grilles, open links and transfers between rooms (Shape, Rooms), written as `interzone_air`. */
+  between_rooms?: PlanInterzone[]
   /** The project's own profiles (edited copies; see OwnProfile). */
   own_profiles?: OwnProfile[]
   /** Whole-building fabric inputs, typed (null: not stated). */

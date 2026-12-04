@@ -1,0 +1,230 @@
+{
+ "weather": "london_sjp.epw",
+ "floor_m2": 684,
+ "as_drawn": {
+  "eui": 101.1,
+  "total_kwh": 69162,
+  "by_fuel": [
+   [
+    "electricity",
+    51206
+   ],
+   [
+    "gas",
+    17956
+   ]
+  ],
+  "peak_electricity_kw": {
+   "kw": 9.8,
+   "when": [
+    5,
+    9,
+    15
+   ],
+   "lines": [
+    [
+     "cooling",
+     1.93
+    ],
+    [
+     "dhw_circulation",
+     0.06
+    ],
+    [
+     "fans",
+     0.76
+    ],
+    [
+     "lighting",
+     1.45
+    ],
+    [
+     "small_power",
+     5.63
+    ]
+   ]
+  },
+  "peak_gas_kw": {
+   "kw": 10.7,
+   "when": [
+    1,
+    20,
+    8
+   ]
+  },
+  "peak_grid_kw": null,
+  "pv": null,
+  "carbon": null,
+  "cost": null
+ },
+ "with_factors_and_tariff": {
+  "eui": 101.1,
+  "total_kwh": 69162,
+  "by_fuel": [
+   [
+    "electricity",
+    51206
+   ],
+   [
+    "gas",
+    17956
+   ]
+  ],
+  "peak_electricity_kw": {
+   "kw": 9.8,
+   "when": [
+    5,
+    9,
+    15
+   ],
+   "lines": [
+    [
+     "cooling",
+     1.93
+    ],
+    [
+     "dhw_circulation",
+     0.06
+    ],
+    [
+     "fans",
+     0.76
+    ],
+    [
+     "lighting",
+     1.45
+    ],
+    [
+     "small_power",
+     5.63
+    ]
+   ]
+  },
+  "peak_gas_kw": {
+   "kw": 10.7,
+   "when": [
+    1,
+    20,
+    8
+   ]
+  },
+  "peak_grid_kw": null,
+  "pv": null,
+  "carbon": {
+   "total_t": 13.89,
+   "kg_m2": 20.3,
+   "by_fuel": [
+    [
+     "electricity",
+     10600
+    ],
+    [
+     "gas",
+     3286
+    ]
+   ]
+  },
+  "cost": {
+   "total_gbp": 13991,
+   "gbp_m2": 20.45,
+   "by_fuel": [
+    [
+     "electricity",
+     12765
+    ],
+    [
+     "gas",
+     1226
+    ]
+   ]
+  }
+ },
+ "with_pv_20kwp": {
+  "eui": 101.1,
+  "total_kwh": 69162,
+  "by_fuel": [
+   [
+    "electricity",
+    51206
+   ],
+   [
+    "gas",
+    17956
+   ]
+  ],
+  "peak_electricity_kw": {
+   "kw": 9.8,
+   "when": [
+    5,
+    9,
+    15
+   ],
+   "lines": [
+    [
+     "cooling",
+     1.93
+    ],
+    [
+     "dhw_circulation",
+     0.06
+    ],
+    [
+     "fans",
+     0.76
+    ],
+    [
+     "lighting",
+     1.45
+    ],
+    [
+     "small_power",
+     5.63
+    ]
+   ]
+  },
+  "peak_gas_kw": {
+   "kw": 10.7,
+   "when": [
+    1,
+    20,
+    8
+   ]
+  },
+  "peak_grid_kw": 8.6,
+  "pv": {
+   "ac_kwh": 24931,
+   "self_kwh": 19988,
+   "export_kwh": 4943,
+   "grid_import_kwh": 31218
+  },
+  "carbon": {
+   "total_t": 9.75,
+   "kg_m2": 14.3,
+   "by_fuel": [
+    [
+     "electricity",
+     6462
+    ],
+    [
+     "gas",
+     3286
+    ]
+   ]
+  },
+  "cost": {
+   "total_gbp": 8352,
+   "gbp_m2": 12.21,
+   "by_fuel": [
+    [
+     "electricity",
+     7126
+    ],
+    [
+     "gas",
+     1226
+    ]
+   ]
+  }
+ },
+ "run_ms_three_runs": 14793
+}

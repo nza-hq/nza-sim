@@ -60,6 +60,8 @@ import { type Changed, addShape, blockAt, boxRing, centreOf, copyBlock, cutShape
 import { type Side, assignZone, boxRoom, divideRoom, halveRoom, innerSideAt, joinRooms, moveWall, sideEnds, sideNormal } from './rooms'
 import FacadeView from './FacadeView'
 import ResultsPanel from '../run/ResultsPanel'
+import EnergyInputsPanel from './EnergyInputsPanel'
+import { BetweenRooms, ObstructionsEditor, SpaceCapabilityInputs, SystemCapabilityInputs } from './CapabilityInputs'
 import EmbeddedResults from '../run/EmbeddedResults'
 import { TODAY } from '../../thermal/schema/upgrade'
 import { lightingWm2 } from '../../thermal/engine/lighting'
@@ -141,7 +143,7 @@ const FABRIC_KINDS: Array<Kind & { key: FabricKind }> = [
   { key: 'partition', name: 'Internal walls', icon: 'rooms' },
 ]
 const SERVICE_ICON: Record<Service, IconName> = { heating: 'boiler', cooling: 'cooling', ventilation: 'ventilation', dhw: 'dhw', lighting: 'lighting' }
-type SysKind = Service | 'emitters' | 'luminaires' | 'other'
+type SysKind = Service | 'emitters' | 'luminaires' | 'other' | 'accounts'
 const SYSTEM_KINDS: Kind[] = [
   { key: 'heating', name: 'Heating', icon: 'boiler' },
   { key: 'emitters', name: 'Emitters', icon: 'heating' },
@@ -152,6 +154,8 @@ const SYSTEM_KINDS: Kind[] = [
   // 19 Nov 2026 (Linzie): luminaires counted in each room, the watts of one, like emitters.
   { key: 'luminaires', name: 'Luminaires', icon: 'lighting' },
   { key: 'other', name: 'Other loads', icon: 'power' },
+  // Brief 131: carbon factors, tariffs and solar PV.
+  { key: 'accounts', name: 'Carbon, cost, PV', icon: 'power' },
 ]
 type View = { cx: number; cy: number; k: number }
 type Drag =
@@ -362,7 +366,7 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
   const [opening, setOpening] = useState<'glazing' | 'door'>('glazing')
   const elem: FabricElement = fkind === 'openings' ? opening : fkind === 'air' || fkind === 'bridge' || fkind === 'set' ? 'wall' : fkind
   const [sysKind, setSysKind] = useState<SysKind>('heating')
-  const service: Service = sysKind === 'emitters' || sysKind === 'other' ? 'heating' : sysKind === 'luminaires' ? 'lighting' : sysKind
+  const service: Service = sysKind === 'emitters' || sysKind === 'other' || sysKind === 'accounts' ? 'heating' : sysKind === 'luminaires' ? 'lighting' : sysKind
   const [activeLoad, setActiveLoad] = useState<string | null>(null)
   const [activeEmit, setActiveEmit] = useState<string | null>(null)
   const [activeLum, setActiveLum] = useState<string | null>(null)
@@ -1481,6 +1485,7 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
       }]
     }
     if (mode === 'systems') {
+      if (sysKind === 'accounts') return []
       if (sysKind === 'other') {
         return [{ items: otherLoads.map((l) => ({ id: l.id, name: l.name, onRename: (name: string) => setLoad(l.id, { name }), swatch: { colour: '#6B7280', unset: l.power_w == null || l.runs == null }, rooms: [], active: curLoad?.id === l.id, onPick: () => setActiveLoad(l.id) })), onNew: { label: '+ New other load', run: () => newLoad() } }]
       }
@@ -1716,6 +1721,10 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
             <small>What lies around the site. It sets how the wind grows with height.</small>
           </label>
         </section>
+        {has && <section id="st-shade" className="st-card">
+          <h2>What shades the building</h2>
+          <ObstructionsEditor plan={plan} onChange={(obstructions) => commit({ ...plan, obstructions })} />
+        </section>}
       </div>
     )
   }
@@ -1834,6 +1843,24 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
             W/m²K
           </label>
         </div>
+        {at.element === 'floor' && (() => {
+          // Brief 133: how the ground floor loses heat to the ground (the whole building's, ISO 13370 or today's).
+          const gb = plan.building ?? noBuildingInputs()
+          const setG = (q: Partial<BuildingInputs>) => commit({ ...plan, building: { ...gb, ...q } })
+          return <>
+            <h4>Heat loss to the ground</h4>
+            <div className="gl-row gl-librow"><span>Method</span>
+              <select className="gl-sel" aria-label="Heat loss to the ground" value={gb.ground_soil ?? ''} onChange={(e) => setG({ ground_soil: (e.target.value || null) as BuildingInputs['ground_soil'] })}>
+                <option value="">Weather file's average, all year (today's)</option>
+                <option value="clay_silt">ISO 13370, clay or silt (λ 1.5)</option>
+                <option value="sand_gravel">ISO 13370, sand or gravel (λ 2.0)</option>
+                <option value="rock">ISO 13370, rock (λ 3.5)</option>
+              </select>
+            </div>
+            {gb.ground_soil && <div className="gl-row gl-typed"><span>Exposed perimeter</span><Num value={gb.ground_perimeter_m ?? ''} unit="m" step={1} min={0} onCommit={(x) => setG({ ground_perimeter_m: Number.isFinite(x) && x > 0 ? x : null })} /></div>}
+            <p className="gl-hint">{gb.ground_soil ? "ISO 13370 (slab on ground): the soil's resistance and the floor's size and edge (B' = area ÷ half the exposed perimeter), and the ground's lag behind the seasons. The exposed perimeter is worked out from the ground-floor rooms; state it only where a wall is shared with another building. Soil values from ISO 13370 Table 7." : "Today's: the floor's layers against the weather file's average temperature all year. ISO 13370 adds the soil, the floor's size and edge, and the seasons' lag."}</p>
+          </>
+        })()}
         {at.element === 'glazing' && (() => {
           const o = at.opening ?? null, v = at.trickle ?? null
           const wd = (plan.building?.air_method ?? 'today') === 'weather_driven'
@@ -2343,6 +2370,8 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
             <h4>Comfort</h4>
             {onControlsLine('Heating to', sp.heat_c != null ? `${sp.heat_c} °C${sp.heat_hours && sp.heat_hours !== 'always_on' ? `, in ${short(profile(sp.heat_hours)?.name ?? sp.heat_hours)}${sp.setback_c != null ? `, ${sp.setback_c} °C outside` : ''}` : ', every hour'}` : 'Not set', null)}
             {onControlsLine('Cooling to', sp.cool_c != null ? `${sp.cool_c} °C` : 'Not set', null)}
+            {/* Briefs 135 and 137: the rooms' moisture and daylight (demand); the coil and the dimming are on Systems. */}
+            <SpaceCapabilityInputs sp={sp} set={(q) => setSpace(sp.id, q)} schedules={profilesFor('ventilation').map((q) => ({ key: q.key, name: short(q.name) }))} />
             <details className="gl-more">
               <summary>How the gains enter the room</summary>
               {typed('Radiant share', 'radiant_fraction', 0.05, undefined, 1)}
@@ -2921,6 +2950,25 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
                   </div>
                 )}
                 {x.runs === 'demand' && <div className="gl-row gl-typed"><span>Least share of flow</span><Num value={x.demand_min ?? ''} step={0.05} min={0} max={1} onCommit={(v) => { const n = Number.isFinite(v) && v >= 0 && v <= 1 ? v : null; if (n !== (x.demand_min ?? null)) dSys(x.id, { demand_min: n }) }} /></div>}
+                {x.runs === 'demand' && (() => {
+                  // Brief 134: the flow from the people's share, or a steady-state CO₂ balance of them (fans.ts demandShare).
+                  const c = x.demand_co2 ?? null
+                  const setC = (q: Partial<NonNullable<PlanSystem['demand_co2']>>) => dSys(x.id, { demand_co2: { setpoint_ppm: c?.setpoint_ppm ?? null, outdoor_ppm: c?.outdoor_ppm ?? null, l_s_per_person: c?.l_s_per_person ?? null, ...q } })
+                  return <>
+                    <div className="gl-row gl-librow"><span>Flow follows</span>
+                      <select className="gl-sel" aria-label="Demand flow follows" value={c ? 'co2' : 'people'} onChange={(e) => (e.target.value === 'co2' ? setC({}) : dSys(x.id, { demand_co2: null }))}>
+                        <option value="people">The share of people present</option>
+                        <option value="co2">CO₂ (a steady balance of the people)</option>
+                      </select>
+                    </div>
+                    {c && <>
+                      <div className="gl-row gl-typed"><span>CO₂ setpoint</span><Num value={c.setpoint_ppm ?? ''} unit="ppm" step={50} min={0} onCommit={(v) => { const n = Number.isFinite(v) && v > 0 ? v : null; if (n !== c.setpoint_ppm) setC({ setpoint_ppm: n }) }} /></div>
+                      <div className="gl-row gl-typed"><span>Outdoor CO₂</span><Num value={c.outdoor_ppm ?? ''} unit="ppm" step={10} min={0} onCommit={(v) => { const n = Number.isFinite(v) && v > 0 ? v : null; if (n !== c.outdoor_ppm) setC({ outdoor_ppm: n }) }} /></div>
+                      <div className="gl-row gl-typed"><span>CO₂ per person</span><Num value={c.l_s_per_person ?? ''} unit="l/s" step={0.0005} min={0} onCommit={(v) => { const n = Number.isFinite(v) && v > 0 ? v : null; if (n !== c.l_s_per_person) setC({ l_s_per_person: n }) }} /></div>
+                      <p className="gl-hint">Flow = people present × CO₂ per person ÷ (setpoint − outdoor), less the air the room already gets, between the least share and the design flow (EN 16798-1 Annex B). One balance per room: the air it already gets (leakage, vents, other ventilation) is taken off; with weather-driven air the leakage is not counted, so the flow is on the high side there.</p>
+                    </>}
+                  </>
+                })()}
                 {x.runs === 'demand' && <p className="gl-hint">The flow follows the people in the rooms (their occupancy profile), never below the least share (0 to 1), and only inside their hours.</p>}
         </>}
         {x && x.service === 'lighting' && <>
@@ -2989,6 +3037,14 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
     if (sysKind === 'emitters') return emittersPanel()
     if (sysKind === 'luminaires') return luminairesPanel()
     if (sysKind === 'other') return otherLoadsPanel()
+    if (sysKind === 'accounts') return (
+      <GivePanel
+        kinds={SYSTEM_KINDS} kind={sysKind} onKind={(k) => setSysKind(k as SysKind)}
+        title="Carbon, cost and PV" icon="power" items={[]} active={null} onActive={() => {}}
+        body={<EnergyInputsPanel value={plan.energy} onChange={(energy) => commit({ ...plan, energy })} />}
+        give={null}
+      />
+    )
     const x = curSys
     const sv = SERVICES.find((s) => s.key === service)!
     const items: Item[] = systemsOf(service).map((y) => {
@@ -3063,7 +3119,8 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
                   const lit = plan.spaces.filter((sp2) => sp2.lux != null && plan.rooms.some((r) => r.space === sp2.id && r.systems?.lighting === x.id))
                   return x.efficacy != null && lit.map((sp2) => <div key={sp2.id} className="gl-row"><span>{sp2.name}</span><span className="ap-setc">{lightingWm2(sp2.lux!, x.efficacy!).toFixed(1)} W/m², from {sp2.lux} lux × {x.efficacy}</span></div>)
                 })()}
-                <p className="gl-hint">How many watts the luminaires draw per m² for each 100 lux they deliver (LED about 2 to 3). The lux each space needs is on its space type (Spaces). Lighting controls come with the Controls step. Empty stays unset.</p>
+                <p className="gl-hint">How many watts the luminaires draw per m² for each 100 lux they deliver (LED about 2 to 3). The lux each space needs is on its space type (Spaces). Dimming to daylight and occupancy sensors are below; switching is on Controls. Empty stays unset.</p>
+                <SystemCapabilityInputs plan={plan} x={x} service="lighting" set={(q) => setSys(x.id, q)} schedules={[]} energy={figs.now?.energy && figs.now.energy.ok ? figs.now.energy : null} />
               </>
             ) : <>
             <div className="gl-row gl-librow"><span>From the library</span>
@@ -3092,6 +3149,57 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
                   )
                 })()}
                 {onControlsLine('Runs', ventRunsText(x), `ventilation:${x.id}`)}
+                {mech && (() => {
+                  // Brief 134: the fans' design power (the template's SFP, or pressure and efficiency) and their power at part
+                  // flow on demand; the year's figure and its method from the systems engine (fans.ts), labelled.
+                  const fan: NonNullable<PlanSystem['fan']> = x.fan ?? { pressure_pa: null, total_efficiency: null, part_load: null, static_fraction: null }
+                  const setFan = (q: Partial<typeof fan>) => setSys(x.id, { fan: { ...fan, ...q } })
+                  const byPressure = fan.by === 'pressure' || fan.pressure_pa != null || fan.total_efficiency != null || fan.extract_pressure_pa != null || fan.extract_total_efficiency != null
+                  const res = figs.now?.energy && figs.now.energy.ok ? figs.now.energy.fans.filter((f) => f.id.startsWith(`${x.id}_vent`)) : []
+                  return <>
+                    <h4>Fans</h4>
+                    <div className="gl-row gl-librow"><span>Fan power from</span>
+                      <select className="gl-sel" aria-label="Fan power from" value={byPressure ? 'pressure' : 'sfp'} onChange={(e) => setFan(e.target.value === 'pressure' ? { by: 'pressure' } : { by: 'sfp', pressure_pa: null, total_efficiency: null, extract_pressure_pa: null, extract_total_efficiency: null })}>
+                        <option value="sfp">The system's SFP{system(x.template)?.sfp != null ? ` (${system(x.template)?.sfp} W per l/s${system(x.template)?.type === 'mvhr' ? ', both fans' : ''})` : ''}</option>
+                        <option value="pressure">Pressure and efficiency (SFP = Δp/η)</option>
+                      </select>
+                    </div>
+                    {byPressure && (() => {
+                      // Review M3: an MVHR has two fans, each with its own pressure and efficiency; extract only has one.
+                      const two = system(x.template)?.type === 'mvhr'
+                      const row = (label: string, pk: 'pressure_pa' | 'extract_pressure_pa', ek: 'total_efficiency' | 'extract_total_efficiency') => <>
+                        <div className="gl-row gl-typed"><span>{label}: pressure</span><Num value={fan[pk] ?? ''} unit="Pa" step={25} min={0} onCommit={(v) => { const n = Number.isFinite(v) && v > 0 ? v : null; if (n !== (fan[pk] ?? null)) setFan({ [pk]: n }) }} /></div>
+                        <div className="gl-row gl-typed"><span>{label}: efficiency</span><Num value={fan[ek] ?? ''} step={0.05} min={0} max={1} onCommit={(v) => { const n = Number.isFinite(v) && v > 0 && v <= 1 ? v : null; if (n !== (fan[ek] ?? null)) setFan({ [ek]: n }) }} /></div>
+                      </>
+                      return <>
+                        {row(two ? 'Supply fan' : 'Fan', 'pressure_pa', 'total_efficiency')}
+                        {two && row('Extract fan', 'extract_pressure_pa', 'extract_total_efficiency')}
+                        <p className="gl-hint">{two ? 'Each fan on its own: its total pressure and its fan × motor × drive efficiency. The SFP is the two fans\' pressure ÷ efficiency added.' : 'The extract fan: its total pressure and its fan × motor × drive efficiency. SFP = pressure ÷ efficiency.'}</p>
+                      </>
+                    })()}
+                    <div className="gl-row gl-librow"><span>At part flow</span>
+                      <select className="gl-sel" aria-label="Fan power at part flow" value={fan.part_load ?? ''} onChange={(e) => setFan({ part_load: (e.target.value || null) as typeof fan.part_load, static_fraction: e.target.value === 'affinity' ? fan.static_fraction : null })}>
+                        <option value="">In proportion to flow (as before)</option>
+                        <option value="affinity">Fan laws, static pressure held</option>
+                        <option value="energyplus_vav">EnergyPlus VAV fan curve</option>
+                        <option value="ashrae_90_1">ASHRAE 90.1 Appendix G curve</option>
+                      </select>
+                    </div>
+                    {fan.part_load === 'affinity' && <div className="gl-row gl-typed"><span>Static pressure held</span><Num value={fan.static_fraction ?? ''} step={0.05} min={0} max={1} onCommit={(v) => { const n = Number.isFinite(v) && v >= 0 && v <= 1 ? v : null; if (n !== fan.static_fraction) setFan({ static_fraction: n }) }} /></div>}
+                    {fan.part_load === 'affinity' && <p className="gl-hint">The duct static-pressure setpoint as a share of the design pressure (0 to 1); 0 is the pure cube law.</p>}
+                    {x.runs !== 'demand' && fan.part_load != null && <p className="gl-hint">The curve applies only to fans on demand (Controls); these run at constant volume.</p>}
+                    {res.length > 0 && (() => {
+                      // One line for the system: its rooms' fans summed (each room's entry is its own line in the engine).
+                      const kwh = res.reduce((t, r) => t + r.kwh, 0), w = res.reduce((t, r) => t + r.design_w, 0), ls = res.reduce((t, r) => t + r.design_flow_l_s, 0)
+                      const r0 = res[0]
+                      const mean = ls > 0 ? res.reduce((t, r) => t + r.mean_flow_share * r.design_flow_l_s, 0) / ls : 0
+                      return <>
+                        <div className="gl-row"><span>In the year</span><span className="ap-setc">{Math.round(kwh).toLocaleString('en-GB')} kWh, {Math.round(w).toLocaleString('en-GB')} W at {Math.round(ls)} l/s, SFP {r0.sfp_w_per_l_s.toFixed(2)} W per l/s ({r0.sfp_category}, EN 13779){r0.flow !== 'constant' ? `, mean flow ${Math.round(mean * 100)} % while running` : ''}</span></div>
+                        <p className="gl-hint">Method: {r0.method}</p>
+                      </>
+                    })()}
+                  </>
+                })()}
                 {/* Brief 115 review F3: under weather-driven air, extract fans pull their air through the room's cracks, vents
                     and windows, and a natural entry is refused where the room's own windows open. */}
                 {plan.building?.air_method === 'weather_driven' && (system(x.template)?.type === 'mev'
@@ -3145,6 +3253,10 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
                 </>
               )
             })()}
+            {/* Briefs 130, 132, 135: the performance curve, losses and cooling coil, on the system's own panel. */}
+            {(service === 'heating' || service === 'cooling' || service === 'dhw') && x.template && system(x.template)?.fuel && (
+              <SystemCapabilityInputs plan={plan} x={x} service={service} set={(q) => setSys(x.id, q)} schedules={profilesFor('ventilation').map((q) => ({ key: q.key, name: short(q.name) }))} energy={figs.now?.energy && figs.now.energy.ok ? figs.now.energy : null} />
+            )}
             {service === 'heating' && x && (() => {
               // Brief 118 P4 (a view): the emitters this system feeds are the emitters in the rooms it heats.
               const rs = plan.rooms.filter((r) => r.systems?.heating === x.id)
@@ -3455,7 +3567,7 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
         <aside className="gl-panel gl-left"><div className="gl-body"><div className="gl-sec">
           <h3>Site</h3>
           <nav className="st-nav" aria-label="Site">
-            {[['st-project', 'Project'], ['st-weather', 'Weather'], ['st-wind', 'Wind and terrain']].map(([id, name]) => (
+            {[['st-project', 'Project'], ['st-weather', 'Weather'], ['st-wind', 'Wind and terrain'], ...(has ? [['st-shade', 'What shades it']] : [])].map(([id, name]) => (
               <button key={id} type="button" onClick={() => document.getElementById(id!)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{name}</button>
             ))}
           </nav>
@@ -3624,6 +3736,8 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
                       </div>
                     ))}
                   </div>
+                  {/* Brief 138: doors, grilles and open links between rooms of different zones. */}
+                  <BetweenRooms plan={plan} onChange={(v) => commit({ ...plan, between_rooms: v.length ? v : undefined })} schedules={profilesFor('ventilation').map((q) => ({ key: q.key, name: short(q.name) }))} />
                   <button type="button" className="gl-btn" onClick={() => toMode('fabric')}>Next: fabric →</button>
                 </div>
               )}

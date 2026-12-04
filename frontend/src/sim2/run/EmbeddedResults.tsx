@@ -26,6 +26,7 @@ import { LevelSwitch, ResultsBody, ResultsStrip, WeatherPick, useRun } from './R
 import type { StepId } from '../workspace/steps'
 import type { Level } from './seam'
 import type { Summary } from './seam'
+import Overshading from './Overshading'
 import './run.css'
 
 /** Brief 111 P4: each step opens at its natural level; the person can change it at any time. */
@@ -106,6 +107,7 @@ export default function EmbeddedResults({ step, doc, previewDoc = null, onFigure
                 {s && s.method_notes.length > 0 && <ul className="rp-est-notes">{s.method_notes.map((n) => <li key={n}>{n}</li>)}</ul>}
               </div>
             )}
+            {s?.obstructions && !zone && <Overshading o={s.obstructions} />}
             {flow && !zone && (
               <div className="rp-hb rp-sankey">
                 <SystemSankeyChart systemsFlow={flow.flow} fuelSplit={flow.split} title="Energy flow, whole building"

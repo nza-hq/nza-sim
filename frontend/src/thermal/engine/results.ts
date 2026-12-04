@@ -2,9 +2,44 @@
  * Engine 1's results for one zone (Brief 103 Part 4). Rule 11: each quantity has one place in `ZoneResults` and one
  * read helper below; nothing reads the fields directly outside this file and the engine's own tests.
  */
+import type { ObstructionResults } from './obstructions'
 import type { Bridging } from './bridging'
 import type { Infiltration } from './air'
 import type { ENGINE_CONSTANTS } from './constants'
+import type { GroundResult } from './ground'
+import type { MoistureLine } from './moisture'
+
+/**
+ * Brief 135: a room's moisture balance (moisture.ts), present only when the zone states `moisture`. Its latent lines
+ * are separate from the sensible breakdown (which they do not enter); `balance` closes in kg of water every hour.
+ */
+export interface ZoneMoistureResults {
+  /** The method label, shown wherever these numbers are. */
+  method: string
+  /** People's latent W per person and where it came from (the occupancy profile, or the ASHRAE row); null: no people. */
+  people: { latent_w_per_person: number; source: string } | null
+  capacitance_multiplier: { value: number; source: string }
+  /** The cooling coil's drying, in words (null: no coil temperature stated, cooling leaves the moisture alone). */
+  cooling_coil: string | null
+  /** What the dehumidification / humidification holds, in words (null: none). */
+  dehumidify: string | null
+  humidify: string | null
+  hourly: { w_kg_per_kg: Float64Array; rh_pct: Float64Array; latent_cooling_w: Float64Array; humidification_w: Float64Array }
+  annual: {
+    latent_cooling_kwh: number
+    humidification_kwh: number
+    hours_rh_above_70: number
+    hours_rh_below_30: number
+    hours_rh_above_70_in_use: number
+    hours_rh_below_30_in_use: number
+    rh_pct: { min: number; mean: number; max: number }
+  }
+  /** kg of water a year per line (outdoor air by path, people, sources, dehumidification, humidification, condensed, storage). */
+  balance: MoistureLine[]
+  closure_max_kg: number
+  /** What the result assumes, in words, shown beside it. */
+  assumes: string[]
+}
 
 export interface BreakdownLine {
   /** What the line is: one term of the zone's balance. Positive = heat into the zone over the year. */
@@ -25,11 +60,21 @@ export interface BreakdownLine {
     /** The monthly estimate (static) only (17 Nov 2026): losses not had while heating is off or set back (ISO 13790:2008
      * 13.2.2, intermittent heating), so the month's need at its heating hours closes against the continuous losses. */
     | 'intermittent_heating'
+    /** Brief 138: heat carried into this zone by air through one opening from another room (interzone.ts). */
+    | 'interzone_air'
+    /** Brief 132: a hot water store's standing loss and a pipe run's loss into the room it is in, one line each. */
+    | 'store_loss_gains' | 'pipework_gains'
+    /** Review M2: a transfer drawn by an extract fan moves its outdoor make-up air from the receiving room to the source. */
+    | 'transfer_make_up'
   surface_id: string | null
   /** The profile a gains line comes from. */
   profile_id?: string
   /** The zone ventilation entry a mechanical_ventilation line comes from. */
   ventilation_id?: string
+  /** Brief 138: the opening (document interzone_air) an interzone_air line comes from. */
+  opening_id?: string
+  /** Brief 132: the store or pipe run a loss line comes from, "system id/run id" (a store: "system id/system id"). */
+  loss_id?: string
   kwh: number
 }
 
@@ -52,7 +97,22 @@ export interface ZoneResults {
    * how far the windows were open (0 to 1 of their widest, the hour's mean); and the hours any window was open.
    */
   /** Brief 115: weather-driven air. `leakage` 'q50_over_20': a room with no outside wall keeps today's leakage (review F4). */
+  /**
+   * Brief 134: a zone with ventilation on CO₂ demand: the outdoor air its CO₂ balance counted as already there (its air
+   * leakage and vents, m³/s each hour). `leakage` 'not_counted': weather-driven air, worked out in each step, not known
+   * to the balance. The one exposure; Systems and the translator pass it back to zoneVentilation.
+   */
+  co2_air?: { m3s: Float64Array; leakage: 'counted' | 'not_counted' }
   air?: { inflow_kg_per_h: Float64Array; window_open_fraction: Float64Array; hours_windows_open: number; leakage: 'weather' | 'q50_over_20' }
+  /**
+   * Brief 138: openings to other rooms that carry air: the methods (labels shown with the line) and each opening's mean
+   * flow (both ways, plus any transfer, m³/h over the year) and hours with flow. The heat is the breakdown's
+   * interzone_air lines (one exposure, Rule 11). Absent when the zone has none.
+   */
+  interzone_air?: {
+    method: { buoyancy: string; transfer: string; air: string; make_up: string }
+    openings: { id: string; kind: 'door' | 'grille' | 'open_link' | 'transfer'; other_zone_id: string; mean_flow_m3_per_h: number; hours_open: number }[]
+  }
   hourly: {
     theta_air_c: Float64Array
     theta_operative_c: Float64Array
@@ -110,6 +170,8 @@ export interface ZoneResults {
   } | null
   /** Brief 119: the zone's cooling units and the limit they set, or null when none cools (cooling not limited). */
   cooling_units: { cap_w: number; hours_at_cap: number; units: { id: string; kind: string; output_w: number }[] } | null
+  /** Brief 135: the room's moisture balance, when the zone states `moisture` (absent otherwise). */
+  moisture?: ZoneMoistureResults
   /** Every term of the balance, per element where it has one (Rule 9). The lines sum to the closure residual. */
   breakdown: BreakdownLine[]
   closure: { max_wh: number; sum_kwh: number }
@@ -133,7 +195,41 @@ export interface ModelResults {
   run_ms: number
   /** Brief 120: each heating or cooling system with a capacity, in the document's order (empty: none). */
   plants: PlantResults[]
+  /** Brief 136: overshading by neighbours, trees and the building's own zones; absent when the document states none. */
+  obstructions?: ObstructionResults
+  /** Brief 133: how the ground was worked out under ISO 13370 (absent under 'annual_mean_outdoor', today's method). */
+  ground?: GroundResult
+  /** Brief 132: each stated hot water store and pipe run, in the document's order; absent when none is stated. */
+  distribution?: DistributionResult[]
 }
+
+/**
+ * Brief 132: one hot water store or pipe run over the year (engine/distribution.ts). `heat_w` is its loss each hour, W,
+ * at the air of the room it is in (the same heat the room's balance takes as its line), or at its stated or outdoor
+ * air. `useful_kwh`: the part given in hours its room was being heated (it took the place of the room's heating).
+ * Systems makes the plant supply all of it (systems.ts); read it only through `readDistribution`.
+ */
+export interface DistributionResult {
+  group_id: string
+  kind: 'store' | 'pipe'
+  id: string
+  label: string | null
+  end_use: 'dhw_storage_loss' | 'dhw_distribution_loss' | 'heating_distribution_loss'
+  zone_id: string | null
+  location: 'zone' | 'fixed' | 'outdoor'
+  water_c: number
+  coefficient_w_per_k: number
+  w_per_m_k: number | null
+  length_m: number | null
+  hours_hot: number
+  heat_w: Float64Array
+  kwh: number
+  into_room_kwh: number
+  useful_kwh: number
+  method: string
+  default_from: string | null
+}
+export const readDistribution = (r: ModelResults): DistributionResult[] => r.distribution ?? []
 
 /**
  * Brief 120: a system's capacity against what its zones asked of it. `ask` is each hour's heating (or cooling) the
@@ -175,6 +271,11 @@ export interface PlantResults {
   /** Brief 120 P2b: the lowest flow temperature it fell to, °C (its design flow if never short); null when it does not feed wet emitters in every zone (shared in proportion to ask). */
   min_flow_c: number | null
   /**
+   * Brief 130: each hour's flow temperature, °C (the lowest step's when short), for a plant with a performance curve that
+   * feeds wet emitters in every zone (its curve's COP is read there when the flow falls); null otherwise.
+   */
+  flow_c_h?: Float64Array | null
+  /**
    * Review F1: what it gave each zone it serves, W each hour (Σ = what it delivered). With a short plant beside others,
    * the zone's systems no longer give in fixed shares (the others top up); Systems reads each system's energy from here.
    */
@@ -198,10 +299,18 @@ export const readZoneClosure = (r: ZoneResults) => r.closure
 export const readZoneTermKwh = (r: ZoneResults, term: BreakdownLine['term']) =>
   r.breakdown.filter((l) => l.term === term).reduce((s, l) => s + l.kwh, 0)
 
+/** Brief 135: the room's moisture balance, or null (Rule 11: the one read path). */
+export const readZoneMoisture = (r: ZoneResults) => r.moisture ?? null
+/** Brief 135: latent cooling (dehumidification) and humidification, kWh a year (0 without a moisture balance). */
+export const readZoneLatentCoolingKwh = (r: ZoneResults) => r.moisture?.annual.latent_cooling_kwh ?? 0
+export const readZoneHumidificationKwh = (r: ZoneResults) => r.moisture?.annual.humidification_kwh ?? 0
+
 const sumZones = (r: ModelResults, f: (z: ZoneResults) => number) => r.zones.reduce((s, z) => s + f(z), 0)
 export const readModelZones = (r: ModelResults) => r.zones
 export const readBuildingHeatingKwh = (r: ModelResults) => sumZones(r, readZoneHeatingKwh)
 export const readBuildingCoolingKwh = (r: ModelResults) => sumZones(r, readZoneCoolingKwh)
+export const readBuildingLatentCoolingKwh = (r: ModelResults) => sumZones(r, readZoneLatentCoolingKwh)
+export const readBuildingHumidificationKwh = (r: ModelResults) => sumZones(r, readZoneHumidificationKwh)
 /** The building's hourly heating or cooling, W: the zones' summed hour by hour. */
 export function readBuildingHourlyW(r: ModelResults, which: 'heating' | 'cooling'): Float64Array {
   const out = new Float64Array(r.zones[0]?.hourly.heating_w.length ?? 0)

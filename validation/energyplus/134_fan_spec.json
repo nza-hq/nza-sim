@@ -1,0 +1,51 @@
+{
+ "about": "Brief 134: fans that follow the airflow. Read by validation/energyplus/134_fan_referee.py (EnergyPlus) and frontend/src/thermal/engine/__tests__/fanReferee.test.ts (the hourly run), so both models are built from these inputs. Written, with its gates, before either program ran (Rule: no tuning). The building is Brief 104's cooled room at Denver (104_cooled_room_spec.json, EnergyPlus's own convection 'base'); west and east are the heated rooms.",
+ "base_case": "104_cooled_room_spec.json",
+ "occupancy": {
+  "people_per_m2": 0.125,
+  "sensible_w_per_person": 0,
+  "weekday": [0,0,0,0,0,0,0,0, 0.5,0.5,0.5,0.5,0.5, 1,1,1,1,1, 0,0,0,0,0,0],
+  "saturday": [0,0,0,0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0,0],
+  "sunday": [0,0,0,0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0,0],
+  "energyplus_people": "People with Sensible Heat Fraction 0 and an activity of 12 W (no sensible heat, as the run's 0 W), CO2 generation 3.82e-7 m3/s per W (EnergyPlus's maximum), so each person gives 4.584e-6 m3/s of CO2."
+ },
+ "ventilation": {
+  "kind": "mvhr",
+  "recovery_sensible_pct": 0,
+  "flow_l_s_per_person": 10,
+  "about_density": "The run carries outdoor air at a fixed 1188 J/m3K (0.33 Wh/m3K). EnergyPlus's ideal loads carry it at its standard density at Denver's elevation (PsyRhoAirFnPbTdbW at StdBaroPress(1650 m), 20 C, dry) times c_p 1004.84 J/kgK. EnergyPlus's outdoor-air volumes are therefore the run's x r, r = 1188 / (rho_std x 1004.84), worked out by the script from EnergyPlus's own formulas, so that both carry the same W/K. The run's CO2 generation per person is EnergyPlus's / r for the same reason. Fan power is per volume at design and per flow fraction, so the fan cases need no such ratio."
+ },
+ "west_heat_cases": {
+  "constant": {"runs": "continuous", "energyplus": "DesignSpecification:OutdoorAir Flow/Person, Demand Controlled Ventilation Type None"},
+  "dcv_occupancy": {"runs": "demand", "control_schedule_ref": "always_on", "demand_min_fraction": 0, "energyplus": "Flow/Person, Demand Controlled Ventilation Type OccupancySchedule"},
+  "dcv_co2": {"runs": "demand", "control_schedule_ref": "always_on", "demand_min_fraction": 0.2,
+              "co2": {"setpoint_ppm": 1000, "outdoor_ppm": 400},
+              "energyplus": "Flow/Zone at the least share (0.2 x design), Demand Controlled Ventilation Type CO2Setpoint, ZoneAirContaminantBalance with outdoor CO2 400 ppm, ZoneControl:ContaminantController at 1000 ppm"}
+ },
+ "east_fan": {
+  "pressure_pa": 600,
+  "total_efficiency": 0.6,
+  "fan_hours": {"weekday": [0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0], "saturday": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0], "sunday": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
+  "demand_min_fraction": 0.3,
+  "energyplus_host": "ZoneHVAC:OutdoorAirUnit (one electric heating coil that never runs), its Outdoor Air Schedule the hourly flow share (fan hours x max(least share, people present)); the supply fan its only fan, motor efficiency 1, motor in air stream 0",
+  "cases": {
+   "constant_volume": {"runs": "continuous", "part_load": null, "energyplus": "Fan:SystemModel Continuous, Curve:Linear 0,1, schedule 1 every hour"},
+   "proportional": {"runs": "demand", "part_load": null, "energyplus": "Fan:SystemModel Continuous, Curve:Linear (0, 1)"},
+   "cube": {"runs": "demand", "part_load": "affinity", "static_fraction": 0, "energyplus": "Fan:SystemModel Continuous, Curve:Cubic (0, 0, 0, 1)"},
+   "affinity_s25": {"runs": "demand", "part_load": "affinity", "static_fraction": 0.25, "energyplus": "Fan:SystemModel Continuous, Curve:Cubic (0, 0.25, 0, 0.75)"},
+   "energyplus_vav": {"runs": "demand", "part_load": "energyplus_vav", "energyplus": "Fan:SystemModel Continuous, Curve:Quartic (0.0407598940, 0.08804497, -0.072926120, 0.9437398230, 0)"},
+   "ashrae_90_1": {"runs": "demand", "part_load": "ashrae_90_1", "energyplus": "Fan:SystemModel Continuous, Curve:Cubic (0.0013, 0.1470, 0.9506, -0.0998)"},
+   "fan_variable_volume": {"runs": "demand", "part_load": "energyplus_vav", "energyplus": "Fan:VariableVolume, Fraction, Fan Power Minimum Flow Fraction 0, coefficients 0.0407598940, 0.08804497, -0.072926120, 0.9437398230, 0"}
+  }
+ },
+ "gates": {
+  "hand": "Exact (1e-9): SFP = dp/eta; each curve at flow fractions 0.25, 0.5, 0.75, 1; the annual kWh of a 30 W design fan on demand, weekdays 5 h at half and 5 h at full presence, 261 weekdays (1 January a Monday).",
+  "fan_annual_kwh_pct": 1.0,
+  "fan_hourly_max_abs_pct_of_design": 2.0,
+  "west_oa_annual_w_per_k_pct": 1.0,
+  "west_dcv_heating_saving_pct": 10.0,
+  "west_co2_oa_annual_w_per_k_pct": 15.0,
+  "west_co2_heating_saving_pct": 20.0,
+  "about_gates": "Fan: annual electricity and every hour's fan power against EnergyPlus's, per case. West: the outdoor air's W/K summed over the year (run: rho_c x flow x running; EnergyPlus: its standard-density volume flow x rho_std x c_p) within 1 % for occupancy DCV (same people, same law); the heating saving from DCV (room heating, constant minus DCV) within 10 %. CO2: the run's steady-state balance against EnergyPlus's zone CO2 balance (it has the room's air volume as a store, so flows lag the people): 15 % on the annual outdoor air, 20 % on the saving. Room heating in absolute is recorded, not gated (Brief 104's own gate covers it)."
+ }
+}

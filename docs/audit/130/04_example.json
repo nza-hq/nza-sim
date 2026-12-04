@@ -1,0 +1,159 @@
+{
+ "source": "scripts/130_example.mts",
+ "weather": {
+  "file": "london_sjp.epw",
+  "sha256": "0f082af32d57132475c5ed2f05245aa6608d3420ddad098ada73dddb7760776f"
+ },
+ "heat_pump": {
+  "id": "heating_y_ashp",
+  "design_flow_c": 45
+ },
+ "note": "heating electricity is the heating/electricity end-use line: the heat pump plus the building's other electric heating (VRF, panel heaters), which do not change",
+ "today": {
+  "served_kwh": 2934,
+  "electricity_kwh": 917,
+  "scop": 3.2,
+  "eui": 101.1,
+  "heating_electricity_by_month_kwh": [
+   280,
+   230,
+   131,
+   52,
+   2,
+   0,
+   0,
+   0,
+   0,
+   27,
+   142,
+   287
+  ],
+  "peak_heating_electricity_w": 1266
+ },
+ "curves": [
+  {
+   "capacity_kw": 1.5,
+   "served_kwh": 2786,
+   "electricity_kwh": 736,
+   "seasonal_cop": 3.782,
+   "hours_short": 875.75,
+   "hours_running": 3252,
+   "hours_cycling": 905,
+   "hours_outside_table": 0,
+   "cop_range": [
+    2.924645,
+    3.836005
+   ],
+   "eui": 100.9,
+   "heating_electricity_by_month_kwh": [
+    228,
+    186,
+    120,
+    49,
+    2,
+    0,
+    0,
+    0,
+    0,
+    26,
+    126,
+    239
+   ],
+   "peak_heating_electricity_w": 613,
+   "method": "generic air source heat pump COP, Ruhnau et al. (2019) Sci Data 6:189 (COP = 6.08 − 0.09·ΔT + 0.0005·ΔT², ΔT = flow − source ≥ 15 K), outdoor dry bulb, flow 45 °C (design)"
+  },
+  {
+   "capacity_kw": 3,
+   "served_kwh": 2934,
+   "electricity_kwh": 915,
+   "seasonal_cop": 3.205,
+   "hours_short": 4.5,
+   "hours_running": 3230,
+   "hours_cycling": 1862,
+   "hours_outside_table": 0,
+   "cop_range": [
+    2.924645,
+    3.836005
+   ],
+   "eui": 101.1,
+   "heating_electricity_by_month_kwh": [
+    278,
+    233,
+    133,
+    53,
+    2,
+    0,
+    0,
+    0,
+    0,
+    28,
+    141,
+    283
+   ],
+   "peak_heating_electricity_w": 1172,
+   "method": "generic air source heat pump COP, Ruhnau et al. (2019) Sci Data 6:189 (COP = 6.08 − 0.09·ΔT + 0.0005·ΔT², ΔT = flow − source ≥ 15 K), outdoor dry bulb, flow 45 °C (design)"
+  },
+  {
+   "capacity_kw": 6,
+   "served_kwh": 2934,
+   "electricity_kwh": 979,
+   "seasonal_cop": 2.996,
+   "hours_short": 0,
+   "hours_running": 3230,
+   "hours_cycling": 2870,
+   "hours_outside_table": 0,
+   "cop_range": [
+    2.924645,
+    3.836005
+   ],
+   "eui": 101.2,
+   "heating_electricity_by_month_kwh": [
+    290,
+    242,
+    142,
+    60,
+    3,
+    0,
+    0,
+    0,
+    0,
+    32,
+    152,
+    294
+   ],
+   "peak_heating_electricity_w": 1361,
+   "method": "generic air source heat pump COP, Ruhnau et al. (2019) Sci Data 6:189 (COP = 6.08 − 0.09·ΔT + 0.0005·ΔT², ΔT = flow − source ≥ 15 K), outdoor dry bulb, flow 45 °C (design)"
+  },
+  {
+   "capacity_kw": 30,
+   "served_kwh": 2934,
+   "electricity_kwh": 1666,
+   "seasonal_cop": 1.761,
+   "hours_short": 0,
+   "hours_running": 3230,
+   "hours_cycling": 3230,
+   "hours_outside_table": 0,
+   "cop_range": [
+    2.924645,
+    3.836005
+   ],
+   "eui": 102.2,
+   "heating_electricity_by_month_kwh": [
+    431,
+    359,
+    233,
+    113,
+    7,
+    0,
+    0,
+    0,
+    0,
+    67,
+    255,
+    436
+   ],
+   "peak_heating_electricity_w": 1554,
+   "method": "generic air source heat pump COP, Ruhnau et al. (2019) Sci Data 6:189 (COP = 6.08 − 0.09·ΔT + 0.0005·ΔT², ΔT = flow − source ≥ 15 K), outdoor dry bulb, flow 45 °C (design)"
+  }
+ ]
+}
