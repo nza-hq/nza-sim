@@ -590,3 +590,25 @@
 .ap-asks td { text-align: right; padding: 3px 4px; vertical-align: top; }
 .ap-asks td small { display: block; color: #7A8580; font-size: 10.5px; }
 .ap-asks tfoot td { border-top: 1px solid #DDE3E0; font-weight: 600; }
+
+/* Briefs 130–138 inputs (CapabilityInputs.tsx): rated points, pipe runs and openings, site obstructions. */
+.gl-points { width: 100%; border-collapse: collapse; font-size: 12px; }
+.gl-points th { font: 600 11px var(--gl-detail, inherit); color: var(--gl-soft); text-align: left; padding: 2px 2px 4px; }
+.gl-points td { padding: 1px 2px; }
+.gl-points .gl-num input { width: 52px; }
+.gl-pipe { display: grid; gap: 6px; padding: 8px 0; border-top: 1px dashed var(--gl-line); }
+.gl-pipe:first-of-type { border-top: 0; }
+.st-sub { font: 600 13px var(--gl-detail, inherit); color: #374151; margin: 14px 0 6px; }
+.st-check > span { display: flex; align-items: center; gap: 8px; }
+.st-siteplan { display: block; background: #F8FAF9; border: 1px solid #E5E7EB; border-radius: 6px; margin: 4px 0 8px; max-width: 100%; height: auto; }
+.st-obst { border: 1px solid #E5E7EB; border-radius: 6px; padding: 8px 10px; margin: 0 0 8px; display: grid; gap: 6px; }
+.st-obst-head { display: flex; gap: 8px; align-items: center; }
+.st-obst-head input { flex: 1; font: inherit; padding: 5px 8px; border: 1px solid #D1D5DB; border-radius: 6px; }
+.st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 12px; }
+.st-grid label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #374151; }
+.ap-hw .gl-row { min-width: 0; }
+.ap-hw .gl-row > span:first-child { flex-shrink: 1; min-width: 0; }
+.ap-hw .gl-sel { min-width: 0; max-width: 62%; text-overflow: ellipsis; }
+.ap-hw .gl-srcrow { flex-wrap: wrap; justify-content: flex-start; }
+.ap-hw .gl-srcrow .gl-title-in { flex: 1 1 100%; }
+.ap-hw .gl-srcrow .gl-sel { flex: 1; }

@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react'
 import { ENERGY_FUELS, type EnergyFuel } from '../../thermal/schema/energy'
 import { carbonForYear, carbonFromToday, FUEL_NAMES, pvDefaults, type PlanEnergy, type PlanPvArray } from './energy'
 
-function NumIn({ value, unit, label, onCommit }: { value: number | null | undefined; unit?: string; label: string; onCommit: (v: number | null) => void }) {
+export function NumIn({ value, unit, label, onCommit }: { value: number | null | undefined; unit?: string; label: string; onCommit: (v: number | null) => void }) {
   const [s, setS] = useState(value == null ? '' : String(value))
   useEffect(() => setS(value == null ? '' : String(value)), [value])
   return (
