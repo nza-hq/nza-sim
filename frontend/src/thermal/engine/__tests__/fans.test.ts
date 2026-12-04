@@ -11,6 +11,8 @@ import type { ModelResults } from '../results'
 import { demandShare, partLoadFraction, sfpCategory, sfpFromPressure } from '../fans'
 import { readEntryKwh, runSystems, type SystemsResults } from '../systems'
 import { zoneVentilation } from '../ventilation'
+import { REFEREE_OPTIONS, runModel } from '../model'
+import { ENGINE_CONSTANTS as K } from '../constants'
 import { cooledRoomDocument } from './cooledRoom'
 import { MOS, readMos } from './denver'
 
@@ -129,5 +131,56 @@ describe('Brief 134: backwards compatible', () => {
     const p = ModelDocument.parse(setup())
     expect('fan' in p.zones[0].ventilation[0]).toBe(false)
     expect('demand_co2' in p.zones[0].ventilation[0]).toBe(false)
+  })
+})
+
+describe('Brief 134 follow-up: one CO₂ balance per room, less the air it already gets', () => {
+  const co2 = { setpoint_ppm: 1000, outdoor_ppm: 400, l_s_per_person: 0.0052 }
+  const two = (more: object = {}) => {
+    const d = setup({ demand_min_fraction: 0.1, demand_co2: co2 })
+    // a second entry on the same balance: 1 l/s per m² of the 24 m² room (24 l/s); the pair's design is 54 l/s
+    d.zones[0].ventilation.push({ ...d.zones[0].ventilation[0], id: 'fan_m2', flow_rate: 1, flow_rate_basis: 'per_m2', ...more })
+    return d
+  }
+  it('two entries share the room\'s need (26 l/s at full presence), the same share each, not 26 l/s each', () => {
+    const v = zoneVentilation(ModelDocument.parse(two()), W.hours)[0]
+    const total = (h: number) => v.reduce((t, e) => t + e.flow_m3s * e.running[h], 0) * 1000
+    expect(total(14)).toBeCloseTo(26, 9)  // Monday 14:00, everyone in
+    expect(total(9)).toBeCloseTo(13, 9)
+    for (const e of v) expect(e.running[14]).toBeCloseTo(26 / 54, 12)
+    expect(total(3)).toBeCloseTo(0.1 * 54, 9)  // nobody in: each at its least share
+  })
+  it('entries on one balance must state the same CO₂ figures (refused by path)', () => {
+    expect(() => zoneVentilation(ModelDocument.parse(two({ demand_co2: { ...co2, setpoint_ppm: 900 } })), W.hours)).toThrow(/ventilation\[1\]\.demand_co2/)
+  })
+  it('the air the room already gets is taken off: 9 l/s of leakage leaves 17 l/s of 30 at full presence; a constant extract counts too', () => {
+    const d = setup({ demand_min_fraction: 0.1, demand_co2: co2 })
+    const leak = new Float64Array(H).fill(0.009)
+    expect(zoneVentilation(ModelDocument.parse(d), W.hours, [leak])[0][0].running[14]).toBeCloseTo(17 / 30, 12)
+    d.zones[0].ventilation.unshift({ id: 'wc', kind: 'mev', enabled: true, flow_rate: 5, flow_rate_basis: 'constant', sfp_w_per_l_s: 0.5, recovery_sensible_pct: null, control_schedule_ref: 'always_on', runs: 'continuous', demand_min_fraction: null, legacy_v25: null })
+    expect(zoneVentilation(ModelDocument.parse(d), W.hours, [leak])[0].find((e) => e.id === 'fan')!.running[14]).toBeCloseTo(12 / 30, 12)
+  })
+  it('the run counts its own leakage (ZoneResults.co2_air), and the fans see the same flow as the heat', () => {
+    const { lib } = cooledRoomDocument()
+    const d = setup({ kind: 'mvhr', recovery_sensible_pct: 0, demand_min_fraction: 0.1, demand_co2: co2 })
+    d.system_groups = [
+      { id: 'boiler', service: 'heating', zones: ['west', 'east'], enabled: true, share_pct: 100, source: 'gas', efficiency_metric: 0.9 },
+      { id: 'chiller', service: 'cooling', zones: ['middle'], enabled: true, share_pct: 100, source: 'electricity', efficiency_metric: 3 },
+    ]
+    const doc = ModelDocument.parse(d)
+    const res = runModel(doc, W, lib, { ...REFEREE_OPTIONS, ventilation: 'document' })
+    const a = res.zones[0].co2_air!
+    const inf = (d.zones[0].infiltration_ach * d.zones[0].area_m2 * d.zones[0].height_m) / 3600
+    expect(a.leakage).toBe('counted')
+    expect(a.m3s[14]).toBeCloseTo(inf, 12)
+    expect(res.zones[1].co2_air).toBeUndefined()
+    const s = runSystems(doc, res, W.hours)
+    if (!s.ok) throw new Error(JSON.stringify(s.missing))
+    const w = s.systems.ungrouped.find((u) => u.entry_id === 'fan')!.w
+    expect(w[14]).toBeCloseTo(30 * (26 - inf * 1000) / 30, 9)  // SFP 1 W per l/s × the fan's own flow
+    expect(s.systems.fans[0].method).toContain('air leakage and vents, from the run')
+    const mech = res.zones[0].breakdown.filter((l) => l.term === 'mechanical_ventilation')
+    expect(mech.length).toBe(1)
+    void K
   })
 })

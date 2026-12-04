@@ -253,7 +253,9 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
   let gains: ReturnType<typeof zoneGains> = []
   let vent: ReturnType<typeof zoneVentilation> = []
   try { gains = zoneGains(doc, hours) } catch (e) { if (e instanceof GainsError) miss(e.path, e.message.slice(e.path.length + 2)); else throw e }
-  try { vent = zoneVentilation(doc, hours) } catch (e) { if (e instanceof VentilationError) miss(e.path, e.message.slice(e.path.length + 2)); else throw e }
+  // Brief 134: a CO₂ balance counts the air the run says each room already gets (ZoneResults.co2_air), as the run did.
+  const co2Air = results.zones.map((z) => z.co2_air?.m3s ?? null)
+  try { vent = zoneVentilation(doc, hours, co2Air) } catch (e) { if (e instanceof VentilationError) miss(e.path, e.message.slice(e.path.length + 2)); else throw e }
 
   // ── Heating and cooling: which zones have demand, and are they served ───────────────────────────────────────
   const demand: { zi: number; service: 'heating' | 'cooling'; w: Float64Array; kwh: number }[] = []
@@ -300,7 +302,7 @@ export function runSystems(doc: ModelDocument, results: ModelResults, hours: Wea
   // ── Fans ─────────────────────────────────────────────────────────────────────────────────────────────────────
   const ungrouped: SystemsResults['ungrouped'] = []
   // Brief 134: fans.ts, from the SFP or the fan's pressure and efficiency, and the flow each hour (part-load curves).
-  const fanRun = runFans(doc, vent, gains, H, miss, not_modelled)
+  const fanRun = runFans(doc, vent, gains, H, miss, not_modelled, co2Air, results.zones.map((z) => z.co2_air?.leakage ?? null))
   for (const l of fanRun.lines) ungrouped.push({ end_use: 'fans', ...l })
 
   // Thin services: where groups name a zone, their shares must total 100 % (today's _validateShares). Without a group,

@@ -35,7 +35,7 @@ import { ENGINE_CONSTANTS as K } from './constants'
 import { calendar, zoneGains, GainsError } from './gains'
 import type { ModelDocument } from '../schema/model'
 import type { Weather } from './types'
-import { demandShare } from './fans'
+import { co2Order, co2Room, demandShare } from './fans'
 
 /**
  * Today's built-in "runs all the time" schedule name (systemsEngine.js `schedule_ref: 'always_on'`; the v40 entries'
@@ -61,14 +61,19 @@ export interface ZoneVentilation {
 }
 
 /** Each zone's ventilation entries that run (enabled, kind not 'none'), with their hourly conductance. */
-export function zoneVentilation(doc: ModelDocument, hours: Weather['hours']): ZoneVentilation[][] {
+/**
+ * Brief 134: `dilution`, per zone, the outdoor air it already gets apart from its ventilation entries (its air leakage
+ * and vents, m³/s each hour, ZoneResults.co2_dilution_m3s), counted by a CO₂ balance. Absent: none counted.
+ */
+export function zoneVentilation(doc: ModelDocument, hours: Weather['hours'], dilution?: readonly (ArrayLike<number> | null | undefined)[]): ZoneVentilation[][] {
   const H = hours.count
   const c = calendar(hours)
   const sched = new Map(doc.profiles.flatMap((p, i) => (p.kind === 'schedule' ? [[p.id, { p, i }] as const] : [])))
   let presenceOf: ({ people: number; presence: Float64Array } | null)[] | undefined
   return doc.zones.map((zone, zi) => {
     const out: ZoneVentilation[] = []
-    zone.ventilation.forEach((v, j) => {
+    // Brief 134: entries on CO₂ demand last, so one balance per room sees the room's other entries' air (co2Room).
+    co2Order(zone.ventilation).forEach((j) => { const v = zone.ventilation[j]
       const p = `zones[${zi}].ventilation[${j}]`
       if (!v.enabled || v.kind === 'none') return
       if (v.summer_bypass === true) throw new VentilationError('summer bypass is not modelled yet (Brief 105 Part 3)', `${p}.summer_bypass`)
@@ -111,7 +116,7 @@ export function zoneVentilation(doc: ModelDocument, hours: Weather['hours']): Zo
         if (!sp && ref !== ALWAYS_ON) throw new VentilationError(`schedule profile "${ref}" does not exist`, `${p}.control_schedule_ref`)
         const presence = (presenceOf ??= zonePresence(doc, hours))[zi]
         if (!presence) throw new VentilationError('fans on demand follow the people: the zone needs an occupancy profile', `zones[${zi}].profile_refs.occupancy`)
-        const share = demandShare(v, p, presence, q, H)  // Brief 134: the people's share, or a CO₂ balance of them
+        const share = demandShare(v, p, presence, q, H, v.demand_co2 ? co2Room(doc, zi, out, presence.people, dilution?.[zi] ?? null, H) : undefined)  // Brief 134
         for (let h = 0; h < H; h++) {
           const on = sp ? sp.p.day_types[c.day[h]][c.hourOfDay[h]] : 1
           if (!(on >= 0 && on <= 1)) throw new VentilationError(`hour ${c.hourOfDay[h]} of ${c.day[h]} must be 0 to 1`, `profiles[${sp!.i}].day_types`)

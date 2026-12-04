@@ -43,3 +43,5 @@ Annual, a 30 l/s fan at that SFP (30 W design) on demand, people present 0.5 for
 - **West room, the heat.** Ideal loads with DesignSpecification:OutdoorAir per person: constant, DCV OccupancySchedule, and DCV CO2Setpoint (EnergyPlus's own CO₂ balance). Gates: outdoor air's annual W/K within 1 % (occupancy) and 15 % (CO₂); the room's heating saving from DCV within 10 % (occupancy) and 20 % (CO₂).
 
 Results: `docs/audit/134/referee.md`.
+
+**Follow-up (coordinator, 4 Dec, after the first run).** One CO₂ balance per room, shared by its entries; the air the room already gets (its leakage and vents from the run, `ZoneResults.co2_air`, and its other entries) is taken off the need. Weather-driven leakage, worked out within each step, is not counted (labelled). Gates unchanged.

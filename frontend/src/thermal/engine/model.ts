@@ -407,17 +407,6 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
     return s + (A > 0 && a > 0 ? 4 * Math.sqrt(A) * (a / A) : 0)
   }, 0)
 
-  // Mechanical and natural ventilation per zone (Brief 105 Part 3).
-  let mech: ZoneVentilation[][] = doc.zones.map(() => [])
-  if (options.ventilation === 'document') {
-    try { mech = zoneVentilation(doc, weather.hours) } catch (e) {
-      if (e instanceof VentilationError) throw new ModelError(e.message.slice(e.path.length + 2), e.path)
-      throw e
-    }
-  } else if (options.ventilation != null && options.ventilation !== 'none') {
-    throw new ModelError(`unknown value ${JSON.stringify(options.ventilation)} ('none' or 'document')`, 'options.ventilation')
-  }
-
   // Brief 115: weather-driven air, per zone (built before the conductances: a room with no outside wall keeps today's
   // leakage, review F4).
   let airModels: ZoneAirModel[] | null = null
@@ -429,6 +418,33 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       throw e
     }
   }
+  // Each zone's air leakage and vents, worked out once: its conductance below, and (Brief 134) the outdoor air a CO₂
+  // balance counts as already diluting the room. Under weather-driven air the leakage is worked out each step (airAt)
+  // and is not known here, so a CO₂ balance there counts no leakage (said in the fans' method).
+  const leak = doc.zones.map((zone, zi) => {
+    const Z = built.zones[zi]
+    const path = `zones[${zi}]`
+    const volume = zone.area_m2 * zone.height_m
+    // Brief 115: under weather-driven air, leakage and vents are worked out each step (airAt below), not here.
+    const inf = weatherAir && !airModels![zi].fixed_leakage ? { source: 'q50' as const, ach: 0, h_w_per_k: 0 } : infiltration({ q50: zone.infiltration_q50, ach: zone.infiltration_ach, envelope_area_m2: Z.envelopeArea, volume_m3: volume, path })
+    const ventH = ventConductance(Z.vents.map((v) => v.m3s_per_ms), weather.hours.wind_speed, H)
+    return { volume, inf, ventH }
+  })
+  const co2Air = doc.zones.map((z, zi) => (z.ventilation.some((v) => v.enabled && v.runs === 'demand' && v.demand_co2 != null)
+    ? { m3s: Float64Array.from({ length: H }, (_, h) => (leak[zi].inf.h_w_per_k + leak[zi].ventH[h]) / K.rho_c_air), leakage: weatherAir && !airModels![zi].fixed_leakage ? 'not_counted' as const : 'counted' as const }
+    : null))
+
+  // Mechanical and natural ventilation per zone (Brief 105 Part 3).
+  let mech: ZoneVentilation[][] = doc.zones.map(() => [])
+  if (options.ventilation === 'document') {
+    try { mech = zoneVentilation(doc, weather.hours, co2Air.map((a) => a?.m3s ?? null)) } catch (e) {
+      if (e instanceof VentilationError) throw new ModelError(e.message.slice(e.path.length + 2), e.path)
+      throw e
+    }
+  } else if (options.ventilation != null && options.ventilation !== 'none') {
+    throw new ModelError(`unknown value ${JSON.stringify(options.ventilation)} ('none' or 'document')`, 'options.ventilation')
+  }
+
   // Review F3/F4: an extract fan is in the room's air balance when the room has outside paths (leakage on its walls,
   // vents, windows); an inner room with none keeps today's leakage and its fan's own conductance, as before.
   const mevInBalance = doc.zones.map((_, zi) => !!airModels && airModels[zi].cracks.length + airModels[zi].vents.length + airModels[zi].windows.length > 0)
@@ -436,11 +452,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
   const tg = groundTemperature(weather)
   const air = doc.zones.map((zone, zi) => {
     const Z = built.zones[zi]
-    const path = `zones[${zi}]`
-    const volume = zone.area_m2 * zone.height_m
-    // Brief 115: under weather-driven air, leakage and vents are worked out each step (airAt below), not here.
-    const inf = weatherAir && !airModels![zi].fixed_leakage ? { source: 'q50' as const, ach: 0, h_w_per_k: 0 } : infiltration({ q50: zone.infiltration_q50, ach: zone.infiltration_ach, envelope_area_m2: Z.envelopeArea, volume_m3: volume, path })
-    const ventH = ventConductance(Z.vents.map((v) => v.m3s_per_ms), weather.hours.wind_speed, H)
+    const { volume, inf, ventH } = leak[zi]
     const Hve = new Float64Array(H)
     for (let h = 0; h < H; h++) {
       let m = 0
@@ -850,6 +862,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       },
       emitters: em ? { cap_w: em.cap_w, radiant_fraction: em.radiant_fraction, hours_at_cap: atCap, emitters: em.emitters, slab: em.slab } : null,
       cooling_units: cu ? { cap_w: cu.cap_w, hours_at_cap: atCoolCap, units: cu.units } : null,
+      ...(co2Air[zi] ? { co2_air: co2Air[zi]! } : {}),
       ...(weatherAir ? { air: { inflow_kg_per_h: airInflow[zi], window_open_fraction: airOpen[zi], hours_windows_open: airOpen[zi].reduce((t, x) => t + (x > 0 ? 1 : 0), 0), leakage: airModels![zi].fixed_leakage ? 'q50_over_20' as const : 'weather' as const } } : {}),
       breakdown: lines,
       closure,

@@ -145,11 +145,11 @@
     "method": "SFP = Δp/η = 600 Pa ÷ 0.6 = 1.00 W per l/s (CIBSE Guide B2 / BS EN 16798-3); flow on demand following the people present; Power in proportion to flow (constant SFP at every flow), as before Brief 134. Fan heat into the air not counted."
    },
    "west": {
-    "engine_heating_kwh": 2622.995637521952,
+    "engine_heating_kwh": 2504.3940088211607,
     "ep_heating_kwh": 2322.2710912601797,
-    "engine_air_w_per_k_h": 88317.78827739118,
+    "engine_air_w_per_k_h": 71239.83183825597,
     "ep_air_w_per_k_h": 69454.05569898954,
-    "air_diff_pct": 27.160015910598712
+    "air_diff_pct": 2.5711617864418113
    }
   },
   "dcv_co2_noinf__proportional": {
@@ -164,7 +164,7 @@
     "method": "SFP = Δp/η = 600 Pa ÷ 0.6 = 1.00 W per l/s (CIBSE Guide B2 / BS EN 16798-3); flow on demand following the people present; Power in proportion to flow (constant SFP at every flow), as before Brief 134. Fan heat into the air not counted."
    },
    "west": {
-    "engine_heating_kwh": 2622.995637521952,
+    "engine_heating_kwh": 2504.3940088211607,
     "ep_heating_kwh": 1643.9314761233798,
     "engine_air_w_per_k_h": 88317.78827739118,
     "ep_air_w_per_k_h": 84855.77943598852,
@@ -179,9 +179,9 @@
    "diff_pct": -0.15814687213286938
   },
   "dcv_co2": {
-   "engine_kwh": 2256.947267929911,
+   "engine_kwh": 2375.5488966307025,
    "ep_kwh": 2397.2315441229675,
-   "diff_pct": -5.85192851049271
+   "diff_pct": -0.9044869923150345
   }
  },
  "constant_air": {

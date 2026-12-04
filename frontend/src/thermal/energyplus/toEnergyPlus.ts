@@ -307,7 +307,7 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
   const place = (zFloor: number): Vec => { slot++; return [slot * 400, slot * 400, zFloor] }
   const zones: EnergyPlusInput['zones'] = []
   const gainsAll = zoneGains(doc, weather.hours)
-  const ventAll = zoneVentilation(doc, weather.hours)
+  const ventAll = zoneVentilation(doc, weather.hours, ours.zones.map((z) => z.co2_air?.m3s ?? null))  // Brief 134: the run's CO₂ balance
   const spAll = zoneSetpointHours(doc, weather.hours)
   const emAll = zoneEmitters(doc)
   const coolAll = zoneCooling(doc)

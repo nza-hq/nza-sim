@@ -68,7 +68,9 @@ describe.skipIf(!HAVE_EP)('Brief 134 (b): fans and their air against EnergyPlus'
       const res = runModel(doc, W, lib, { ...REFEREE_OPTIONS, ventilation: 'document', internal_gains: 'profiles' })
       const sys = runSystems(doc, res, W.hours)
       if (!sys.ok) throw new Error(JSON.stringify(sys.missing))
-      const vent = zoneVentilation(doc, W.hours)
+      // The run's own CO₂ balance counts its leakage (ZoneResults.co2_air). The diagnosis run (EnergyPlus room without
+      // infiltration) keeps the comparison it was added for: the balance with no leakage counted.
+      const vent = zoneVentilation(doc, W.hours, name.includes('noinf') ? undefined : res.zones.map((z) => z.co2_air?.m3s ?? null))
       const wv = vent[0][0]
       expect(wv.recovery).toBe(0)
       let air = 0
@@ -98,11 +100,10 @@ describe.skipIf(!HAVE_EP)('Brief 134 (b): fans and their air against EnergyPlus'
       if (name.startsWith('dcv_occupancy')) expect(Math.abs(r.west.air_diff_pct), `${name} west air`).toBeLessThanOrEqual(G.west_oa_annual_w_per_k_pct)
     }
     expect(Math.abs(out.saving.dcv_occupancy.diff_pct)).toBeLessThanOrEqual(G.west_dcv_heating_saving_pct)
-    // CO₂ outdoor air FAILS its gate as written (+27 %), recorded in docs/audit/134/referee.md: EnergyPlus's CO₂ balance
-    // counts the room's infiltration as dilution, the run's steady-state balance only the fan's air. With the west
-    // room's infiltration removed in EnergyPlus (dcv_co2_noinf, a diagnosis added after the first run) the two agree
-    // within the gate. Not tuned; the open item is named in the result's method.
-    expect(out.runs.dcv_co2__proportional.west.air_diff_pct).toBeGreaterThan(G.west_co2_oa_annual_w_per_k_pct)
+    // CO₂: the first run failed this gate (+27.2 %, leakage not counted; docs/audit/134/referee.md). With the run's
+    // leakage counted (follow-up, same gate, EnergyPlus not re-tuned) it is tested as written. The diagnosis run
+    // compares the balance without leakage against EnergyPlus's room without infiltration.
+    expect(Math.abs(out.runs.dcv_co2__proportional.west.air_diff_pct)).toBeLessThanOrEqual(G.west_co2_oa_annual_w_per_k_pct)
     expect(Math.abs(out.runs.dcv_co2_noinf__proportional.west.air_diff_pct)).toBeLessThanOrEqual(G.west_co2_oa_annual_w_per_k_pct)
     expect(Math.abs(out.saving.dcv_co2.diff_pct)).toBeLessThanOrEqual(G.west_co2_heating_saving_pct)
     expect(K.rho_c_air).toBe(1188)

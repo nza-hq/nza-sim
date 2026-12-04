@@ -1,6 +1,6 @@
 # Brief 134: fans that follow the airflow, refereed
 
-Spec and gates: `validation/energyplus/134_fan_spec.json`, committed (c429704) before either program ran. Hand calculation: `frontend/src/thermal/engine/__tests__/fans.test.ts`. EnergyPlus 25.2.0: `validation/energyplus/134_fan_referee.py` → [`energyplus.json`](energyplus.json); run side `frontend/src/thermal/engine/__tests__/fanReferee.test.ts` → [`engine.json`](engine.json). Nothing in the engine was changed after any EnergyPlus run except the CO₂ method's wording (below).
+Spec and gates: `validation/energyplus/134_fan_spec.json`, committed (c429704) before either program ran. Hand calculation: `frontend/src/thermal/engine/__tests__/fans.test.ts`. EnergyPlus 25.2.0: `validation/energyplus/134_fan_referee.py` → [`energyplus.json`](energyplus.json); run side `frontend/src/thermal/engine/__tests__/fanReferee.test.ts` → [`engine.json`](engine.json). The engine's CO₂ balance was changed after the first EnergyPlus run, to fix the cause found (below, "Follow-up"); the gates and the EnergyPlus model were not changed.
 
 ## (a) Hand calculation (exact, 1e-9): pass
 
@@ -43,7 +43,8 @@ Outdoor air as W/K summed over the year (EnergyPlus: its standard-density flow �
 |---|---|---|---|---|---|
 | Constant | 312,206 | 312,206 | 0.00 % | (reference) | |
 | DCV, people present (OccupancySchedule) | 69,765 | 69,765 | 0.00 % | 1 % | pass |
-| DCV, CO₂ (CO2Setpoint) | 69,454 | 88,318 | **+27.2 %** | 15 % | **fail** |
+| DCV, CO₂ (CO2Setpoint), first run: fans' air only | 69,454 | 88,318 | **+27.2 %** | 15 % | **fail** |
+| DCV, CO₂, after the follow-up: the room's leakage counted | 69,454 | 71,240 | +2.6 % | 15 % | pass |
 | DCV, CO₂, EnergyPlus room without infiltration (diagnosis, added after the first run) | 84,856 | 88,318 | +4.1 % | 15 % | pass |
 
 Room heating saved by DCV against constant (room heating, kWh a year):
@@ -51,12 +52,20 @@ Room heating saved by DCV against constant (room heating, kWh a year):
 | | EnergyPlus | Engine | Diff | Gate | |
 |---|---|---|---|---|---|
 | People present | 2,540.6 | 2,536.6 | −0.16 % | 10 % | pass |
-| CO₂ | 2,397.2 | 2,256.9 | −5.9 % | 20 % | pass |
+| CO₂, first run | 2,397.2 | 2,256.9 | −5.9 % | 20 % | pass |
+| CO₂, after the follow-up | 2,397.2 | 2,375.5 | −0.9 % | 20 % | pass |
 
-Absolute room heating, not gated (Brief 104's own gate): constant 4,880 engine / 4,720 EnergyPlus (+3.4 %); people DCV 2,343 / 2,179 (+7.5 %); CO₂ 2,623 / 2,322 (+13 %, mostly the extra air above).
+Absolute room heating, not gated (Brief 104's own gate): constant 4,880 engine / 4,720 EnergyPlus (+3.4 %); people DCV 2,343 / 2,179 (+7.5 %); CO₂ 2,623 / 2,322 at the first run (+13 %, mostly the extra air above), 2,504 / 2,322 (+7.8 %) after the follow-up.
 
-### The CO₂ miss, recorded as found
+### The CO₂ miss at the first run, recorded as found
 
-EnergyPlus's CO₂ balance counts every outdoor air stream into the room as dilution, including its infiltration (here 0.5 ach of 64.8 m³, about 9 l/s); the engine's steady-state balance (q = N·G/ΔC) is the fans' air only. On a weekday at full presence EnergyPlus holds 1,000 ppm with 11.3 l/s of fan air (in the run's units) where the engine gives 19.1 l/s; 19.1 − 11.3 ≈ the infiltration. Removing the west room's infiltration in EnergyPlus brings the two within 4.1 %; what is left is the room's air as a CO₂ store (EnergyPlus's flow rises later in the morning and falls later in the evening). The engine's flow is therefore on the high side by about the room's infiltration; the result's method says so. Counting the room's air leakage as dilution needs the run's hourly air leakage in ventilation.ts (and under weather-driven air it depends on the fans' own flow), so it is left as an open item, not patched.
+EnergyPlus's CO₂ balance counts every outdoor air stream into the room as dilution, including its infiltration (here 0.5 ach of 64.8 m³, about 9 l/s); the engine's steady-state balance (q = N·G/ΔC) is the fans' air only. On a weekday at full presence EnergyPlus holds 1,000 ppm with 11.3 l/s of fan air (in the run's units) where the engine gives 19.1 l/s; 19.1 − 11.3 ≈ the infiltration. Removing the west room's infiltration in EnergyPlus brings the two within 4.1 %; what is left is the room's air as a CO₂ store (EnergyPlus's flow rises later in the morning and falls later in the evening). The engine's flow was therefore on the high side by about the room's infiltration.
+
+### Follow-up (coordinator, 4 Dec): the cause fixed, the same gate
+
+- **One balance per room.** The air the room needs, N·G/(C_set − C_out), less the air it already gets, is shared by all its entries on CO₂ demand in proportion to their design flows (the same share each). Before, two entries in one room (per person and per m²) each answered the whole need: double counted. Entries on one balance must state the same CO₂ figures (refused by path otherwise). Test: `fans.test.ts` ("one CO₂ balance per room").
+- **The air the room already gets** is its air leakage and vents, from the run's own calculation (model.ts works out each zone's leakage once, before the ventilation, and uses the same values for its conductance), plus its other ventilation entries' flow while running. The run exposes it once, `ZoneResults.co2_air`; Systems (the fans) and the EnergyPlus translator pass it back, so the fans, the heat and the translator see the same flow (Rule 11).
+- **Weather-driven air:** the leakage is worked out inside each step from the room's temperature, after the ventilation's conductance is set, so it is not counted (the method says so; `co2_air.leakage: 'not_counted'`). Using the previous step's leakage would need the CO₂ fans' conductance set inside the step (a new air line through network.ts and the breakdown); not done tonight, an open item.
+- EnergyPlus was re-run unchanged (identical results). Against the gate set beforehand: outdoor air +2.6 % (gate 15 %), heating saving −0.9 % (gate 20 %): **pass**. The diagnosis run (EnergyPlus room without infiltration, against the balance without leakage) stays +4.1 %.
 
 Warnings: 7–9 per run, the same in every case (partition layer order, the 12 W activity is below the comfort-reporting range, the outdoor-air unit has no exhaust fan, two psychrometric out-of-range warnings in March); no severe errors.

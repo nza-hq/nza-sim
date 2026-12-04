@@ -2936,7 +2936,7 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
                       <div className="gl-row gl-typed"><span>CO₂ setpoint</span><Num value={c.setpoint_ppm ?? ''} unit="ppm" step={50} min={0} onCommit={(v) => { const n = Number.isFinite(v) && v > 0 ? v : null; if (n !== c.setpoint_ppm) setC({ setpoint_ppm: n }) }} /></div>
                       <div className="gl-row gl-typed"><span>Outdoor CO₂</span><Num value={c.outdoor_ppm ?? ''} unit="ppm" step={10} min={0} onCommit={(v) => { const n = Number.isFinite(v) && v > 0 ? v : null; if (n !== c.outdoor_ppm) setC({ outdoor_ppm: n }) }} /></div>
                       <div className="gl-row gl-typed"><span>CO₂ per person</span><Num value={c.l_s_per_person ?? ''} unit="l/s" step={0.0005} min={0} onCommit={(v) => { const n = Number.isFinite(v) && v > 0 ? v : null; if (n !== c.l_s_per_person) setC({ l_s_per_person: n }) }} /></div>
-                      <p className="gl-hint">Flow = people present × CO₂ per person ÷ (setpoint − outdoor), between the least share and the design flow (EN 16798-1 Annex B). Only the fans' air is counted: air leakage also dilutes CO₂, so this is on the high side.</p>
+                      <p className="gl-hint">Flow = people present × CO₂ per person ÷ (setpoint − outdoor), less the air the room already gets, between the least share and the design flow (EN 16798-1 Annex B). One balance per room: the air it already gets (leakage, vents, other ventilation) is taken off; with weather-driven air the leakage is not counted, so the flow is on the high side there.</p>
                     </>}
                   </>
                 })()}

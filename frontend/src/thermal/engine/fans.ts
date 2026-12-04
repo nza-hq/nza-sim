@@ -13,9 +13,10 @@
  *   constant volume     continuous or to a schedule: the design flow for the share of the hour it runs (as before)
  *   demand, occupancy   the share of the zone's people present, never below the least share (Brief 114)
  *   demand, CO₂         the steady-state CO₂ balance of the people present, q = N·G / (C_set − C_out) (EN 16798-1:2019
- *                       Annex B.2; ASHRAE 62.1 Appendix C), between the least share and the design flow. Only the fans'
- *                       air dilutes: air leakage is not counted (Brief 134 referee: EnergyPlus's CO₂ balance counts it,
- *                       +27 % outdoor air here at 0.5 ach; with no infiltration in EnergyPlus the two agree within 4 %)
+ *                       Annex B.2; ASHRAE 62.1 Appendix C), one balance per room shared by its CO₂ entries, less the
+ *                       outdoor air the room already gets: its air leakage and vents (the run's, ZoneResults.co2_air) and
+ *                       its other ventilation entries. Under weather-driven air the leakage is worked out in each step
+ *                       and is not counted (said in the method).
  *
  * Fan power at flow share f while running, P = P_design × c(f), c from `fan.part_load` (PART_LOAD below):
  *   not stated          c(f) = f: power in proportion to flow (constant SFP at every flow), as before Brief 134
@@ -32,7 +33,7 @@
  */
 import type { ModelDocument } from '../schema/model'
 import type { ZoneGains } from './gains'
-import { VentilationError, type ZoneVentilation } from './ventilation'
+import { flowLs, FLOW_BASES, VentilationError, type FlowBasis, type ZoneVentilation } from './ventilation'
 
 type Vent = ModelDocument['zones'][number]['ventilation'][number]
 export type PartLoad = 'affinity' | 'energyplus_vav' | 'ashrae_90_1'
@@ -71,13 +72,52 @@ export function sfpCategory(wPerLs: number): string {
   return `SFP${i < 0 ? 7 : i + 1}`
 }
 
+/** Brief 134: the entry is on CO₂ demand (enabled, runs on demand, `demand_co2` stated). */
+const onCo2 = (v: Vent) => v.enabled && v.kind !== 'none' && v.runs === 'demand' && v.demand_co2 != null
+
+/** The zone's entries in the order zoneVentilation works them: those on CO₂ demand last (they count the others' air). */
+export function co2Order(list: readonly Vent[]): number[] {
+  const i = list.map((_, j) => j)
+  return [...i.filter((j) => !onCo2(list[j])), ...i.filter((j) => onCo2(list[j]))]
+}
+
+/**
+ * One CO₂ balance per room (Brief 134): the outdoor air the room needs, N·G/(C_set − C_out), less the air it already
+ * gets (its leakage and vents, `dilution`, from the run; and its other ventilation entries' flow while running), shared
+ * by every entry on CO₂ demand in proportion to its design flow (the same share each). Entries on CO₂ demand in one
+ * room must state the same three CO₂ figures. `earlier`: the room's entries worked out so far (zoneVentilation's).
+ */
+export interface Co2Room { design_m3s: number; other_m3s: Float64Array }
+export function co2Room(doc: ModelDocument, zi: number, earlier: readonly { id: string; flow_m3s: number; running: Float64Array }[], people: number, dilution: ArrayLike<number> | null, H: number): Co2Room {
+  const zone = doc.zones[zi]
+  const co2 = zone.ventilation.map((v, j) => ({ v, j })).filter(({ v }) => onCo2(v))
+  const first = co2[0].v.demand_co2!
+  for (const { v, j } of co2.slice(1)) {
+    const c = v.demand_co2!
+    if (c.setpoint_ppm !== first.setpoint_ppm || c.outdoor_ppm !== first.outdoor_ppm || c.l_s_per_person !== first.l_s_per_person) {
+      throw new VentilationError(`entries on CO₂ demand in one room share one balance: state the same figures as ventilation[${co2[0].j}]`, `zones[${zi}].ventilation[${j}].demand_co2`)
+    }
+  }
+  let design = 0
+  for (const { v } of co2) {
+    if (v.flow_rate == null || v.flow_rate_basis == null || !(FLOW_BASES as readonly string[]).includes(v.flow_rate_basis)) continue  // refused in its own turn
+    design += flowLs(v.flow_rate, v.flow_rate_basis as FlowBasis, { area_m2: zone.area_m2, height_m: zone.height_m, people: () => people }) / 1000
+  }
+  const co2Ids = new Set(co2.map(({ v }) => v.id))
+  const other = new Float64Array(H)
+  if (dilution) for (let h = 0; h < H; h++) other[h] = dilution[h]
+  for (const e of earlier) if (!co2Ids.has(e.id)) for (let h = 0; h < H; h++) other[h] += e.flow_m3s * e.running[h]
+  return { design_m3s: design, other_m3s: other }
+}
+
 /**
  * The flow share (0 to 1 of the design flow) of a fan on demand each hour, before its hours (ventilation.ts multiplies
- * by them). Occupancy: min(1, max(least, present)), Brief 114's. CO₂: N·G/(C_set − C_out) over the design flow, held
- * between the least share and 1. `q` the design flow, m³/s; `occ` the zone's people at full presence and presence.
- * The one place this share is worked out: the run's heat (ventilation.ts) and the fans (below) both call it.
+ * by them). Occupancy: min(1, max(least, present)), Brief 114's. CO₂ (`room` from co2Room): the room's need, N·G/(C_set −
+ * C_out) less the air it already gets, over its CO₂ entries' design flow, held between the least share and 1.
+ * `q` the entry's design flow, m³/s; `occ` the zone's people at full presence and presence. The one place this share
+ * is worked out: the run's heat (ventilation.ts) and the fans (below) both call it.
  */
-export function demandShare(v: Vent, path: string, occ: { people: number; presence: Float64Array }, q: number, H: number): Float64Array {
+export function demandShare(v: Vent, path: string, occ: { people: number; presence: Float64Array }, q: number, H: number, room?: Co2Room): Float64Array {
   const m = v.demand_min_fraction ?? 0
   const out = new Float64Array(H)
   const c = v.demand_co2
@@ -92,7 +132,11 @@ export function demandShare(v: Vent, path: string, occ: { people: number; presen
   if (!(cs > co)) throw new VentilationError('must be above the outdoor CO₂', `${p}.setpoint_ppm`)
   if (g == null || !(g > 0)) throw new VentilationError('required: the CO₂ each person gives off, l/s (above 0)', `${p}.l_s_per_person`)
   const perPerson = g / 1000 / ((cs - co) * 1e-6)  // m³/s of outdoor air per person present
-  for (let h = 0; h < H; h++) out[h] = q > 0 ? Math.min(1, Math.max(m, (occ.people * occ.presence[h] * perPerson) / q)) : m
+  const design = room ? room.design_m3s : q
+  for (let h = 0; h < H; h++) {
+    const need = occ.people * occ.presence[h] * perPerson - (room ? room.other_m3s[h] : 0)
+    out[h] = design > 0 ? Math.min(1, Math.max(m, need / design)) : m
+  }
   return out
 }
 
@@ -125,6 +169,8 @@ export interface FanResult {
 export function runFans(
   doc: ModelDocument, vent: ZoneVentilation[][], gains: (ZoneGains | null)[], H: number,
   miss: (path: string, message: string) => void, notModelled: { path: string; what: string }[],
+  dilution?: readonly (ArrayLike<number> | null | undefined)[],
+  leakage?: readonly ('counted' | 'not_counted' | null)[],
 ): { fans: FanResult[]; lines: { zone_id: string; entry_id: string; kwh: number; w: Float64Array }[] } {
   const fans: FanResult[] = []
   const lines: { zone_id: string; entry_id: string; kwh: number; w: Float64Array }[] = []
@@ -167,7 +213,7 @@ export function runFans(
       if (demand) {
         const occ = gains[zi]?.occupancy
         if (!occ) { miss(`zones[${zi}].profile_refs.occupancy`, 'fans on demand follow the people: the zone needs an occupancy profile'); continue }
-        const share = demandShare(e, p, occ, v.flow_m3s, H)
+        const share = demandShare(e, p, occ, v.flow_m3s, H, e.demand_co2 != null ? co2Room(doc, zi, list, occ.people, dilution?.[zi] ?? null, H) : undefined)
         for (let h = 0; h < H; h++) {
           // running = hours × share (ventilation.ts); the hours are running ÷ share where the flow is above 0.
           // Not stated: power in proportion to flow, watts × running, exactly as before Brief 134.
@@ -183,7 +229,10 @@ export function runFans(
       kwh /= 1000
       const flow: FanResult['flow'] = !demand ? 'constant' : e.demand_co2 != null ? 'demand_co2' : 'demand_occupancy'
       const power = pa != null ? `SFP = Δp/η = ${pa} Pa ÷ ${eta} = ${sfp.toFixed(2)} W per l/s (CIBSE Guide B2 / BS EN 16798-3)` : `SFP ${sfp} W per l/s, stated`
-      const flowWords = flow === 'constant' ? 'constant volume' : flow === 'demand_co2' ? 'flow on demand from a steady-state CO₂ balance of the people present (EN 16798-1 Annex B), counting only the fans\' air (air leakage also dilutes the CO₂ and is not counted, so the flow is on the high side; Brief 134 referee)' : 'flow on demand following the people present'
+      const co2Words = leakage?.[zi] === 'counted' ? 'less the air the room already gets (its air leakage and vents, from the run, and its other ventilation)'
+        : leakage?.[zi] === 'not_counted' ? 'less its other ventilation; its air leakage is not counted (weather-driven air works it out within each step), so the flow is on the high side'
+        : 'less its other ventilation; no air leakage given'
+      const flowWords = flow === 'constant' ? 'constant volume' : flow === 'demand_co2' ? `flow on demand from one steady-state CO₂ balance per room of the people present (EN 16798-1 Annex B), ${co2Words}` : 'flow on demand following the people present'
       const curveWords = flow === 'constant' ? CONSTANT_LABEL : curve ? PART_LOAD[curve].label(sf) : PROPORTIONAL_LABEL
       fans.push({
         id: v.id, zone_id: doc.zones[zi].id, sfp_w_per_l_s: sfp, sfp_from: pa != null ? 'pressure' : 'stated', pressure_pa: pa, total_efficiency: eta,
