@@ -612,3 +612,9 @@
 .ap-hw .gl-srcrow { flex-wrap: wrap; justify-content: flex-start; }
 .ap-hw .gl-srcrow .gl-title-in { flex: 1 1 100%; }
 .ap-hw .gl-srcrow .gl-sel { flex: 1; }
+/* Brief 140: sections inside a narrow panel (Spaces) shrink to it instead of running past its edge. */
+.ap-hw { grid-template-columns: minmax(0, 1fr); }
+.ap-hw > * { min-width: 0; }
+.ap-hw .gl-num { flex-shrink: 1; min-width: 0; }
+.ap-hw .gl-num small { white-space: normal; }
+.ap-hw .gl-librow { min-width: 0; }
