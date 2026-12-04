@@ -141,6 +141,7 @@ export default function Plan3D({ plan, runs, placed, chosen, crossers, bands, on
       ))}
       </group>
 
+      {plan.obstructions && <Obstructions o={plan.obstructions} />}
       <FitToPane target={target} radius={start.r * 0.72} />
       <OrbitControls target={target} enableDamping dampingFactor={0.08} maxPolarAngle={Math.PI / 2 - 0.05} minDistance={3} maxDistance={start.r * 6} makeDefault />
     </Canvas>
@@ -478,5 +479,22 @@ function Window({ w, bad }: { w: PlacedWindow; bad: boolean }) {
         </>
       )}
     </>
+  )
+}
+
+/** Brief 136: the neighbouring blocks (grey) and tree crowns (green, see-through) that shade the building. */
+function Obstructions({ o }: { o: NonNullable<Plan['obstructions']> }) {
+  const solid = (fp: [number, number][], b: number, t: number) => {
+    const sh = new THREE.Shape(fp.map(([x, y]) => new THREE.Vector2(x, y)))
+    const g = new THREE.ExtrudeGeometry(sh, { depth: t - b, bevelEnabled: false })
+    g.rotateX(-Math.PI / 2)
+    g.translate(0, b, 0)
+    return g
+  }
+  return (
+    <group>
+      {o.blocks.map((k) => <mesh key={`ob${k.id}`} geometry={solid(k.footprint, k.bottom_m, k.top_m)}><meshStandardMaterial color="#A7AEB1" /></mesh>)}
+      {o.trees.map((k) => <mesh key={`ot${k.id}`} geometry={solid(k.footprint, k.bottom_m, k.top_m)}><meshStandardMaterial color="#6E9E62" transparent opacity={0.55} /></mesh>)}
+    </group>
   )
 }

@@ -44,6 +44,21 @@ Linzie's overnight capability list, item H. Brief: `docs/briefs/active/137_dayli
   - No editor for the fields yet.
   - VT from U and SHGC.
 
+## 🔧 Brief 136: overshading by neighbouring buildings, trees and the building's own wings: IN REVIEW 4 Dec 2026 on `sim2/136-overshading`
+
+Brief: `docs/briefs/active/136_overshading.md` (referee gates committed first, 57dbbd7). Referee: `docs/audit/136/referee.md`.
+
+- **Document (optional, no schema bump):** `obstructions` holds `self_shading`, neighbour `blocks` (extruded footprints with bottom and top heights) and `trees` (crowns with a stated summer and winter transmittance). A document without it gives bit-identical results in the hourly run and the monthly estimate (test A5).
+- **Engine (`thermal/engine/obstructions.ts`):** the zones are placed as prisms, and so are the blocks and trees. Each outside surface gets a sunlit-fraction table on a 3° sun grid, interpolated bilinearly at each hour's sun. The table applies to the beam only. Sky diffuse is cut by the surface's sky view ratio (Perez isotropic and horizon parts), and so is the sky long-wave view. Ground-reflected light is not shaded. Used in the 15-minute and hourly runs and in the monthly estimate; in the monthly estimate the long-wave view is not cut, and this is labelled.
+- **EnergyPlus:** Shading:Site:Detailed and Shading:Building:Detailed are placed round each surface, using EnergyPlus's default shadow calculation. Each tree face gets √τ, from a Schedule:File.
+- **UI:** the results panel shows each facade's direct-sun % and sky % with the method label. Plan obstructions are drawn in the 3D view. There is no editor yet.
+- **Referee:**
+  - The hand calculation passes A1, A2, A4 and A5. A3 misses at 2 of 22 hours (grazing sun, 4.3° up).
+  - EnergyPlus passes every B1 gate.
+  - B2 (the L) and B3 (the tree) miss per window and per wall, because the window's position along the wall is not in the document; wall and window together agree. B2 main misses on Δcooling for the same reason. B3's sky ratio with a transmitting crown is an open item.
+  - Timing: +8 % on the engine run.
+- **Checks:** `vitest run src/thermal src/sim2` passes and the build is clean. The browser has not been checked.
+
 ## 🔧 Brief 127: the results explorer (Explore tab): IN REVIEW 19 Nov 2026 on `sim2/127-results-explorer`
 
 Linzie asked on 18 Nov at 12:34 and again on 19 Nov at 00:30 to "layer lots of different data points" at room level, IES-style, and to see load shapes to check the tool is working. Brief: `docs/briefs/active/127_results-explorer.md`. Plan page: https://claude.ai/artifact/39XRDnugLYCShBYXxRfiHF.

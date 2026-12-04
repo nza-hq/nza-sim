@@ -2,6 +2,7 @@
  * Engine 1's results for one zone (Brief 103 Part 4). Rule 11: each quantity has one place in `ZoneResults` and one
  * read helper below; nothing reads the fields directly outside this file and the engine's own tests.
  */
+import type { ObstructionResults } from './obstructions'
 import type { Bridging } from './bridging'
 import type { Infiltration } from './air'
 import type { ENGINE_CONSTANTS } from './constants'
@@ -146,6 +147,8 @@ export interface ModelResults {
   run_ms: number
   /** Brief 120: each heating or cooling system with a capacity, in the document's order (empty: none). */
   plants: PlantResults[]
+  /** Brief 136: overshading by neighbours, trees and the building's own zones; absent when the document states none. */
+  obstructions?: ObstructionResults
 }
 
 /**

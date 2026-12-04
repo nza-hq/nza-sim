@@ -25,6 +25,7 @@ import { siteTerrain } from '../../thermal/engine/airflow'
 import { rainInputs, skyInfrared } from '../../thermal/engine/outsideConvection'
 import { REFEREE_OPTIONS, runModel, UNMET_K, zoneSetpointHours, type RunOptions, type ZoneSetpointHours } from '../../thermal/engine/model'
 import { runMonthly, type MonthlyOptions, type MonthlyResults } from '../../thermal/engine/monthly'
+import type { ObstructionResults } from '../../thermal/engine/obstructions'
 import { zoneEmitters, zoneSizing, type ZoneSizing as EngineZoneSizing } from '../../thermal/engine/emitters'
 import { CATALOGUES, checkCatalogueRefs, suggestItem } from '../../thermal/catalogue'
 import { DesignError, designHeatLoss, systemRoomsDesignW, type DesignTerm } from '../../thermal/engine/designHeatLoss'
@@ -164,6 +165,8 @@ export interface Summary {
   weather: { file_name: string; station: string; sha256: string; label: string }
   /** Brief 125: how the run treated what is not in the model's inputs, in words (shown under its balance). */
   method_notes: string[]
+  /** Brief 136: overshading by neighbours, trees and the building's own wings, as the run worked it out; null when none is stated. */
+  obstructions: ObstructionResults | null
   building: { floor_m2: number; heating_kwh: number; cooling_kwh: number; peak_heating_w: number; peak_cooling_w: number; monthly: Monthly }
   /** `heated` / `cooled`: false where the zone has no setpoint for it (heated only, or cooled only). */
   zones: {
@@ -646,6 +649,7 @@ export function simulate(
     weather: { file_name: weather.file_name, station: weather.station, sha256: weather.sha256, label: weatherLabel(weather) },
     // Brief 139: a morphed year says how it was made, with the rest of the method.
     method_notes: [...methodNotes(doc, weather.weather, options), ...(weather.future?.kind === 'morphed' ? weather.future.notes.map((n) => `Future weather. ${n}`) : weather.future?.kind === 'stated' ? [`Future weather: a file stated to be ${weather.future.stated}; read as any EPW.`] : [])],
+    obstructions: results.obstructions ?? null,
     building: {
       floor_m2: readDocFloorM2(doc),
       heating_kwh: readBuildingHeatingKwh(results), cooling_kwh: readBuildingCoolingKwh(results),

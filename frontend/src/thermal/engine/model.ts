@@ -18,6 +18,7 @@ import { runNetwork } from './network'
 import type { BreakdownLine, ModelResults, PlantResults, ZoneResults } from './results'
 import { shadingFactor } from './shading'
 import { solarOnSurface, type SolarOptions } from './solar'
+import { obstructFace, siteShading } from './obstructions'
 import { simpleGlazingAngular, simpleGlazingOptics } from './glazing'
 import type { Weather } from './types'
 import { runZone } from './zone'
@@ -185,11 +186,13 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
   // optics, so each is computed once per run (per-storey documents repeat every facade on every storey). The cached
   // values are the ones each surface computed before; nothing changes but the repetition.
   const sunCache = new Map<string, ReturnType<typeof solarOnSurface>>()
-  const sunOn = (az: number, tilt: number) => {
+  // Brief 136: neighbours, trees and the building's own wings shade surface i (null without doc.obstructions: today's).
+  const shade = siteShading(doc, weather, options.solar)
+  const sunOn = (az: number, tilt: number, i: number) => {
     const k = `${az}|${tilt}`
     let v = sunCache.get(k)
     if (!v) { v = solarOnSurface(weather, az, tilt, options.solar); sunCache.set(k, v) }
-    return v
+    return shade ? shade.irradiance(i, v) : v
   }
   const opticalCache = new Map<string, { t: Float64Array; beam: Float64Array; a: Float64Array }>()
 
@@ -230,7 +233,7 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
       Z.envelopeArea += s.area_m2
       const solar = () => {
         if (s.tilt_deg > 90 + 1e-9) return new Float64Array(H)  // faces down: no sun reaches it in this model
-        return sunOn(s.azimuth_deg ?? 0, s.tilt_deg).total
+        return sunOn(s.azimuth_deg ?? 0, s.tilt_deg, i).total
       }
       if (s.kind === 'glazing') {
         if (s.zone_b !== 'outside') throw new ModelError('glazing must face outside', `${path}.zone_b`)
@@ -258,14 +261,15 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
           optics: ang ? { interior_transmitted: (1 - ff) * ang.t_dif, interior_absorbed: (1 - ff) * ang.a_dif + ff } : null,
         }))
         kinds.push(s.kind); surfaceOf.push(i); zoneA.push(za); zoneB.push(null)
+        if (shade) elements[elements.length - 1].f_sky *= shade.skyRatio(i)  // Brief 136: sky view past the obstructions
         const a = new Float64Array(H)
         absorbed.push(a)
-        const sun = s.tilt_deg > 90 + 1e-9 ? null : sunOn(s.azimuth_deg ?? 0, s.tilt_deg)
+        const sun = s.tilt_deg > 90 + 1e-9 ? null : sunOn(s.azimuth_deg ?? 0, s.tilt_deg, i)
         const w = new Float64Array(H)
         if (sun && ang) {
           // Optical: the beam at its own angle of incidence, sky and ground diffuse at the diffuse values (no F_W).
           // Per m² of glass, once per orientation, U and g.
-          const ok = `${s.azimuth_deg ?? 0}|${s.tilt_deg}|${u}|${g}`
+          const ok = `${s.azimuth_deg ?? 0}|${s.tilt_deg}|${u}|${g}|${shade?.key(i) ?? ''}`
           let o = opticalCache.get(ok)
           if (!o) {
             o = { t: new Float64Array(H), beam: new Float64Array(H), a: new Float64Array(H) }
@@ -311,6 +315,7 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
         inside_finish: finishLayers(s.inside_finish, library, `${path}.inside_finish`),
       }))
       kinds.push(s.kind); surfaceOf.push(i); zoneA.push(za); zoneB.push(null)
+      if (shade && outside) elements[elements.length - 1].f_sky *= shade.skyRatio(i)  // Brief 136
       const a = new Float64Array(H)
       if (outside) {
         const alpha = s.solar_absorptance
@@ -331,7 +336,7 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
       })
     }
   })
-  return { elements, kinds, surfaceOf, zoneA, zoneB, insideAlpha, insideAlphaB, absorbed, zones }
+  return { elements, kinds, surfaceOf, zoneA, zoneB, insideAlpha, insideAlphaB, absorbed, zones, shade }
 }
 
 /** One zone's run in a common shape, from either solver. */
@@ -620,7 +625,8 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
         if (e.boundary !== 'outside') return null
         const s = doc.surfaces[built.surfaceOf[k]]
         // Brief 126: the emissivity the element was built with (a window under EnergyPlus's model: its 0.84).
-        return outsideFace(outsideFaceZ(doc.zones[zoneA[k]], s.tilt_deg), terrain, s.azimuth_deg ?? 0, s.tilt_deg, e.kind === 'window', e.h_re / K.h_re_per_emissivity)
+        const f = outsideFace(outsideFaceZ(doc.zones[zoneA[k]], s.tilt_deg), terrain, s.azimuth_deg ?? 0, s.tilt_deg, e.kind === 'window', e.h_re / K.h_re_per_emissivity)
+        return built.shade ? obstructFace(f, built.shade.skyRatio(built.surfaceOf[k])) : f  // Brief 136
       }),
       weather: {
         wind_speed: weather.hours.wind_speed, wind_direction: weather.hours.wind_direction, w: wx.w, pressure: weather.hours.pressure, ...rainInputs(weather.hours),
@@ -904,7 +910,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       zones: p.zones.map(({ zone, share }, j) => ({ zone_id: doc.zones[zone].id, share, given_w: r.zone_w[j] })),
     }
   })
-  return { engine: network ? 'thermal-2' : 'thermal-1', zones, solver, run_ms, plants: plantResults }
+  return { engine: network ? 'thermal-2' : 'thermal-1', zones, solver, run_ms, plants: plantResults, ...(built.shade ? { obstructions: built.shade.results() } : {}) }
 }
 
 /**

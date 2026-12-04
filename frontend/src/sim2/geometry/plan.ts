@@ -426,6 +426,13 @@ export function profileOf(plan: Pick<Plan, 'own_profiles'>, key: string | null |
 /** A kind's profiles: the project's own, then the library's. */
 export const profilesOfKind = (plan: Pick<Plan, 'own_profiles'>, t: OwnProfile['schedule_type']) => [...(plan.own_profiles ?? []).filter((x) => x.schedule_type === t).map((x) => profileOf(plan, x.key)!), ...libProfilesFor(t)]
 
+/** Brief 136: the document's `obstructions`, as the plan holds them. */
+export type ObstructionsInput = {
+  self_shading: boolean
+  blocks: { id: string; label?: string; footprint: [number, number][]; bottom_m: number; top_m: number }[]
+  trees: { id: string; label?: string; footprint: [number, number][]; bottom_m: number; top_m: number; transmittance_summer: number; transmittance_winter: number; summer_months: number[] }[]
+}
+
 export type Plan = {
   /** Separate outlines, each anticlockwise. Blocks never touch or overlap (touching ones are joined). */
   blocks: XY[][]
@@ -451,6 +458,11 @@ export type Plan = {
   controls?: PlanControl[]
   /** Brief 131: carbon factors, tariffs and PV arrays (Systems, Carbon, cost, PV), as typed (geometry/energy.ts). */
   energy?: PlanEnergy
+  /**
+   * Brief 136: what shades the building (neighbouring blocks, trees, its own wings), in plan metres (x east, y north);
+   * carried to the document as `obstructions` unchanged (thermal/schema/model.ts Obstructions). No editor yet.
+   */
+  obstructions?: ObstructionsInput
   /** The project's own profiles (edited copies; see OwnProfile). */
   own_profiles?: OwnProfile[]
   /** Whole-building fabric inputs, typed (null: not stated). */
