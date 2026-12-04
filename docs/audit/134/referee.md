@@ -10,7 +10,7 @@ Curves at f = 0.25 / 0.5 / 0.75 / 1, from the published formula:
 |---|---|---|---|---|
 | Cube law (affinity, s = 0) | 0.015625 | 0.125 | 0.421875 | 1 |
 | Affinity, static setpoint s = 0.25 | 0.07421875 | 0.21875 | 0.50390625 | 1 |
-| EnergyPlus Fan:SystemModel VAV quartic | 0.0729591887 | 0.1845183269 | 0.4639129168 | 0.999618567 |
+| EnergyPlus VAV quartic (Fan:VariableVolume example) | 0.0729591887 | 0.1845183269 | 0.4639129168 | 0.999618567 |
 | ASHRAE 90.1 G3.1.3.15 | 0.095903125 | 0.299975 | 0.604159375 | 0.9991 |
 
 SFP = Δp/η: 600 Pa / 0.6 = 1.000 W per l/s (SFP3, EN 13779 Table 8); 450 / 0.5 = 0.900. CO₂: 3 people × 0.0052 l/s ÷ 600 ppm = 26 l/s (0.8667 of 30 l/s), 13 l/s at half presence; least share holds when empty.
@@ -69,3 +69,9 @@ EnergyPlus's CO₂ balance counts every outdoor air stream into the room as dilu
 - EnergyPlus was re-run unchanged (identical results). Against the gate set beforehand: outdoor air +2.6 % (gate 15 %), heating saving −0.9 % (gate 20 %): **pass**. The diagnosis run (EnergyPlus room without infiltration, against the balance without leakage) stays +4.1 %.
 
 Warnings: 7–9 per run, the same in every case (partition layer order, the 12 W activity is below the comfort-reporting range, the outdoor-air unit has no exhaust fan, two psychrometric out-of-range warnings in March); no severe errors.
+
+## Review of PR #93 (4 Dec)
+
+- The east-room bench has one fan (a ZoneHVAC:OutdoorAirUnit supply fan), so the engine side of that check is now an extract-only (`mev`) entry with its one fan's 600 Pa at 0.6. An MVHR now needs both its fans' pressure and efficiency (review M3); the numbers here are unchanged (0.000 %, same design power 30.0 W).
+- The VAV quartic's citation is the Fan:VariableVolume example in EnergyPlus's Engineering Reference (Air System Fans), review L7. Coefficients unchanged.
+- Weather-driven leakage inside each step is not in the CO₂ balance: open (review M4). The CO₂ airflow result (+2.6 %) is within its gate with this left out.

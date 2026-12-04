@@ -7,7 +7,7 @@
   "mvhr_hours": 6972,
   "mvhr_mean_flow": 1,
   "eui": 101.1,
-  "method": "SFP 1.8 W per l/s, stated; constant volume; Constant volume: design power while it runs. Fan heat into the air not counted."
+  "method": "SFP 1.8 W per l/s, stated (both fans, supply and extract); constant volume; Constant volume: design power while it runs. Fan heat into the air not counted."
  },
  "demand": {
   "heating_kwh": 15010,
@@ -16,7 +16,7 @@
   "mvhr_hours": 6972,
   "mvhr_mean_flow": 0.46,
   "eui": 98.3,
-  "method": "SFP 1.8 W per l/s, stated; flow on demand following the people present; Power in proportion to flow (constant SFP at every flow), as before Brief 134. Fan heat into the air not counted."
+  "method": "SFP 1.8 W per l/s, stated (both fans, supply and extract); flow on demand following the people present; Power in proportion to flow (constant SFP at every flow), as before Brief 134. Fan heat into the air not counted."
  },
  "demand_vav": {
   "heating_kwh": 15010,
@@ -25,7 +25,7 @@
   "mvhr_hours": 6972,
   "mvhr_mean_flow": 0.46,
   "eui": 96.8,
-  "method": "SFP = Δp/η = 600 Pa ÷ 0.6 = 1.00 W per l/s (CIBSE Guide B2 / BS EN 16798-3); flow on demand following the people present; Fan affinity laws with the duct static-pressure setpoint held at 25 % of the design pressure: P/P_d = f·(s + (1 − s)·f²). Fan heat into the air not counted."
+  "method": "SFP = Δp/η of both fans: supply 300 Pa ÷ 0.6 + extract 300 Pa ÷ 0.6 = 1.00 W per l/s (CIBSE Guide B2 / BS EN 16798-3); flow on demand following the people present; Fan affinity laws with the duct static-pressure setpoint held at 25 % of the design pressure: P/P_d = f·(s + (1 − s)·f²). Fan heat into the air not counted."
  },
  "demand_ashrae": {
   "heating_kwh": 15010,
@@ -34,7 +34,7 @@
   "mvhr_hours": 6972,
   "mvhr_mean_flow": 0.46,
   "eui": 96.9,
-  "method": "SFP = Δp/η = 600 Pa ÷ 0.6 = 1.00 W per l/s (CIBSE Guide B2 / BS EN 16798-3); flow on demand following the people present; ASHRAE 90.1 Appendix G, Table G3.1.3.15 VAV fan part-load: 0.0013 + 0.1470 f + 0.9506 f² − 0.0998 f³. Fan heat into the air not counted."
+  "method": "SFP = Δp/η of both fans: supply 300 Pa ÷ 0.6 + extract 300 Pa ÷ 0.6 = 1.00 W per l/s (CIBSE Guide B2 / BS EN 16798-3); flow on demand following the people present; ASHRAE 90.1 Appendix G, Table G3.1.3.15 VAV fan part-load: 0.0013 + 0.1470 f + 0.9506 f² − 0.0998 f³. Fan heat into the air not counted."
  },
  "co2": {
   "heating_kwh": 14906,
@@ -43,6 +43,6 @@
   "mvhr_hours": 6972,
   "mvhr_mean_flow": 0.3,
   "eui": 96.6,
-  "method": "SFP = Δp/η = 600 Pa ÷ 0.6 = 1.00 W per l/s (CIBSE Guide B2 / BS EN 16798-3); flow on demand from one steady-state CO₂ balance per room of the people present (EN 16798-1 Annex B), less the air the room already gets (its air leakage and vents, from the run, and its other ventilation); Fan affinity laws with the duct static-pressure setpoint held at 25 % of the design pressure: P/P_d = f·(s + (1 − s)·f²). Fan heat into the air not counted."
+  "method": "SFP = Δp/η of both fans: supply 300 Pa ÷ 0.6 + extract 300 Pa ÷ 0.6 = 1.00 W per l/s (CIBSE Guide B2 / BS EN 16798-3); flow on demand from one steady-state CO₂ balance per room of the people present (EN 16798-1 Annex B), less the air the room already gets (its air leakage and vents, from the run, and its other ventilation); Fan affinity laws with the duct static-pressure setpoint held at 25 % of the design pressure: P/P_d = f·(s + (1 − s)·f²). Fan heat into the air not counted."
  }
 }

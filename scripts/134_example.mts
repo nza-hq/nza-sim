@@ -4,7 +4,7 @@
  *
  *   as_drawn       the plan as committed (SFP from the template, on its schedule)
  *   demand         the MVHR on demand (people present, least share 0.3, inside its schedule), power in proportion to flow
- *   demand_vav     the same, fan stated as 600 Pa at 0.6 (SFP 1.0) with the fan laws, static pressure held at 25 %
+ *   demand_vav     the same, fans stated as supply and extract 300 Pa at 0.6 each (SFP 1.0) with the fan laws, static pressure held at 25 %
  *   demand_ashrae  the same with ASHRAE 90.1 Appendix G's curve
  *   co2            demand on CO₂ (1000 / 400 ppm, 0.0052 l/s a person), the fan laws as demand_vav
  *
@@ -22,7 +22,8 @@ const fx = JSON.parse(readFileSync(path.join(root, 'docs/examples/community_cent
 const [epw, outPath] = process.argv.slice(2)
 const weather = await weatherFromBytes(new Uint8Array(readFileSync(epw)), path.basename(epw), 'local')
 
-const VAV = { pressure_pa: 600, total_efficiency: 0.6, part_load: 'affinity', static_fraction: 0.25 }
+// An MVHR states both its fans (review M3): supply and extract 300 Pa at 0.6 each, SFP 1.0 W per l/s in all.
+const VAV = { pressure_pa: 300, total_efficiency: 0.6, extract_pressure_pa: 300, extract_total_efficiency: 0.6, part_load: 'affinity', static_fraction: 0.25 }
 const cases: Record<string, object | null> = {
   as_drawn: null,
   demand: { runs: 'demand', demand_min: 0.3 },

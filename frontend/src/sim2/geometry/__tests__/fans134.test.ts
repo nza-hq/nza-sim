@@ -25,13 +25,13 @@ describe('Brief 134: fans from the plan to the document', () => {
     const p: any = plan()
     const s = p.systems.find((x: any) => x.id.startsWith('y_mvhr') && x.service === 'ventilation')
     Object.assign(s, { runs: 'demand', demand_min: 0.3, schedule: 'always_on',
-      fan: { pressure_pa: 600, total_efficiency: 0.6, part_load: 'affinity', static_fraction: 0.25 },
+      fan: { pressure_pa: 300, total_efficiency: 0.6, extract_pressure_pa: 300, extract_total_efficiency: 0.6, part_load: 'affinity', static_fraction: 0.25 },
       demand_co2: { setpoint_ppm: 1000, outdoor_ppm: 400, l_s_per_person: 0.0052 } })
     const e = entries(p).filter((v) => v.id.startsWith(`${s.id}_vent`))
     expect(e.length).toBeGreaterThan(0)
     for (const v of e) {
       expect(v.sfp_w_per_l_s).toBeNull()
-      expect(v.fan).toEqual({ pressure_pa: 600, total_efficiency: 0.6, part_load: 'affinity', static_fraction: 0.25 })
+      expect(v.fan).toEqual({ pressure_pa: 300, total_efficiency: 0.6, extract_pressure_pa: 300, extract_total_efficiency: 0.6, part_load: 'affinity', static_fraction: 0.25 })
       expect(v.demand_co2).toEqual({ setpoint_ppm: 1000, outdoor_ppm: 400, l_s_per_person: 0.0052 })
     }
   })

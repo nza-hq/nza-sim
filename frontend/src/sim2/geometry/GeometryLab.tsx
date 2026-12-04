@@ -3116,20 +3116,29 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
                   // flow on demand; the year's figure and its method from the systems engine (fans.ts), labelled.
                   const fan: NonNullable<PlanSystem['fan']> = x.fan ?? { pressure_pa: null, total_efficiency: null, part_load: null, static_fraction: null }
                   const setFan = (q: Partial<typeof fan>) => setSys(x.id, { fan: { ...fan, ...q } })
-                  const byPressure = fan.pressure_pa != null || fan.total_efficiency != null
+                  const byPressure = fan.by === 'pressure' || fan.pressure_pa != null || fan.total_efficiency != null || fan.extract_pressure_pa != null || fan.extract_total_efficiency != null
                   const res = figs.now?.energy && figs.now.energy.ok ? figs.now.energy.fans.filter((f) => f.id.startsWith(`${x.id}_vent`)) : []
                   return <>
                     <h4>Fans</h4>
                     <div className="gl-row gl-librow"><span>Fan power from</span>
-                      <select className="gl-sel" aria-label="Fan power from" value={byPressure ? 'pressure' : 'sfp'} onChange={(e) => setFan(e.target.value === 'pressure' ? { pressure_pa: fan.pressure_pa ?? null, total_efficiency: fan.total_efficiency ?? null } : { pressure_pa: null, total_efficiency: null })}>
-                        <option value="sfp">The system's SFP{system(x.template)?.sfp != null ? ` (${system(x.template)?.sfp} W per l/s)` : ''}</option>
+                      <select className="gl-sel" aria-label="Fan power from" value={byPressure ? 'pressure' : 'sfp'} onChange={(e) => setFan(e.target.value === 'pressure' ? { by: 'pressure' } : { by: 'sfp', pressure_pa: null, total_efficiency: null, extract_pressure_pa: null, extract_total_efficiency: null })}>
+                        <option value="sfp">The system's SFP{system(x.template)?.sfp != null ? ` (${system(x.template)?.sfp} W per l/s${system(x.template)?.type === 'mvhr' ? ', both fans' : ''})` : ''}</option>
                         <option value="pressure">Pressure and efficiency (SFP = Δp/η)</option>
                       </select>
                     </div>
-                    {byPressure && <>
-                      <div className="gl-row gl-typed"><span>Total pressure</span><Num value={fan.pressure_pa ?? ''} unit="Pa" step={25} min={0} onCommit={(v) => { const n = Number.isFinite(v) && v > 0 ? v : null; if (n !== fan.pressure_pa) setFan({ pressure_pa: n }) }} /></div>
-                      <div className="gl-row gl-typed"><span>Fan × motor × drive efficiency</span><Num value={fan.total_efficiency ?? ''} step={0.05} min={0} max={1} onCommit={(v) => { const n = Number.isFinite(v) && v > 0 && v <= 1 ? v : null; if (n !== fan.total_efficiency) setFan({ total_efficiency: n }) }} /></div>
-                    </>}
+                    {byPressure && (() => {
+                      // Review M3: an MVHR has two fans, each with its own pressure and efficiency; extract only has one.
+                      const two = system(x.template)?.type === 'mvhr'
+                      const row = (label: string, pk: 'pressure_pa' | 'extract_pressure_pa', ek: 'total_efficiency' | 'extract_total_efficiency') => <>
+                        <div className="gl-row gl-typed"><span>{label}: pressure</span><Num value={fan[pk] ?? ''} unit="Pa" step={25} min={0} onCommit={(v) => { const n = Number.isFinite(v) && v > 0 ? v : null; if (n !== (fan[pk] ?? null)) setFan({ [pk]: n }) }} /></div>
+                        <div className="gl-row gl-typed"><span>{label}: efficiency</span><Num value={fan[ek] ?? ''} step={0.05} min={0} max={1} onCommit={(v) => { const n = Number.isFinite(v) && v > 0 && v <= 1 ? v : null; if (n !== (fan[ek] ?? null)) setFan({ [ek]: n }) }} /></div>
+                      </>
+                      return <>
+                        {row(two ? 'Supply fan' : 'Fan', 'pressure_pa', 'total_efficiency')}
+                        {two && row('Extract fan', 'extract_pressure_pa', 'extract_total_efficiency')}
+                        <p className="gl-hint">{two ? 'Each fan on its own: its total pressure and its fan × motor × drive efficiency. The SFP is the two fans\' pressure ÷ efficiency added.' : 'The extract fan: its total pressure and its fan × motor × drive efficiency. SFP = pressure ÷ efficiency.'}</p>
+                      </>
+                    })()}
                     <div className="gl-row gl-librow"><span>At part flow</span>
                       <select className="gl-sel" aria-label="Fan power at part flow" value={fan.part_load ?? ''} onChange={(e) => setFan({ part_load: (e.target.value || null) as typeof fan.part_load, static_fraction: e.target.value === 'affinity' ? fan.static_fraction : null })}>
                         <option value="">In proportion to flow (as before)</option>

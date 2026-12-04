@@ -44,7 +44,9 @@ function document(west: string, east: string) {
   if (wc.co2) westVent.demand_co2 = { setpoint_ppm: wc.co2.setpoint_ppm, outdoor_ppm: wc.co2.outdoor_ppm, l_s_per_person: (12 * 3.82e-7 * 1000) / r }
   const ef = S.east_fan, ec = ef.cases[east]
   const eastVent: any = {
-    id: 'east_mvhr', ...base, sfp_w_per_l_s: null, runs: ec.runs,
+    // EnergyPlus's bench has one fan, so the run's entry is a one-fan system (extract only, no recovery: the same air as
+    // the spec's MVHR at 0 %); an MVHR states both its fans (review M3).
+    id: 'east_mvhr', ...base, kind: 'mev', recovery_sensible_pct: null, sfp_w_per_l_s: null, runs: ec.runs,
     demand_min_fraction: ec.runs === 'demand' ? ef.demand_min_fraction : null, control_schedule_ref: ec.runs === 'demand' ? 'fan_hours' : 'always_on',
     fan: { pressure_pa: ef.pressure_pa, total_efficiency: ef.total_efficiency, part_load: ec.part_load, static_fraction: ec.static_fraction ?? null },
   }

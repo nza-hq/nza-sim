@@ -604,7 +604,7 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
       id: `${v.id}_vent${suffix}`, label: v.name, kind, enabled: true, share_pct: 100,
       flow_rate, flow_rate_basis,
       // Brief 134: a fan stated by pressure and efficiency replaces the template's SFP (one design power).
-      sfp_w_per_l_s: v.fan && (v.fan.pressure_pa != null || v.fan.total_efficiency != null) ? null : t.sfp, ...(v.fan ? { fan: v.fan } : {}), recovery_sensible_pct: t.heat_recovery != null ? r3(t.heat_recovery * 100) : null, legacy_v25: null,
+      sfp_w_per_l_s: v.fan && [v.fan.pressure_pa, v.fan.total_efficiency, v.fan.extract_pressure_pa, v.fan.extract_total_efficiency].some((x) => x != null) ? null : t.sfp, ...(v.fan ? { fan: (({ by: _by, ...f }) => f)(v.fan) } : {}), recovery_sensible_pct: t.heat_recovery != null ? r3(t.heat_recovery * 100) : null, legacy_v25: null,
       ...runs,
     })
     // 19 Nov 2026: the fresh air the space type needs (demand), counted its way; the engine reads each basis itself.

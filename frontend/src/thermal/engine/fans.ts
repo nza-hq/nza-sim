@@ -22,7 +22,8 @@
  *   not stated          c(f) = f: power in proportion to flow (constant SFP at every flow), as before Brief 134
  *   'affinity'          the fan laws with the duct static-pressure setpoint held, P ∝ Q·Δp with Δp = Δp_sp + (Δp_d −
  *                       Δp_sp)(Q/Q_d)²: c(f) = f·(s + (1 − s)·f²), s = `fan.static_fraction` (0: the cube law)
- *   'energyplus_vav'    EnergyPlus's Fan:SystemModel example VAV fan curve (Input Output Reference 25.2 §1.43.1; the
+ *   'energyplus_vav'    EnergyPlus's Fan:VariableVolume example VAV fan curve (Engineering Reference, air system
+ *                       fans; the same quartic the Fan:SystemModel example carries as a Curve:Quartic; the
  *                       Fan:VariableVolume form): 0.0407598940 + 0.08804497 f − 0.072926120 f² + 0.9437398230 f³
  *   'ashrae_90_1'       ASHRAE 90.1 Appendix G, Table G3.1.3.15 (VAV fan part-load, method 2): 0.0013 + 0.1470 f +
  *                       0.9506 f² − 0.0998 f³
@@ -44,7 +45,7 @@ const poly = (c: readonly number[], f: number) => c.reduce((s, k, i) => s + k * 
 
 export const PART_LOAD: Record<PartLoad, { label: (s: number | null) => string }> = {
   affinity: { label: (s) => s === 0 ? 'Fan affinity laws, pure cube law: P/P_d = (Q/Q_d)³' : `Fan affinity laws with the duct static-pressure setpoint held at ${+((s ?? 0) * 100).toFixed(1)} % of the design pressure: P/P_d = f·(s + (1 − s)·f²)` },
-  energyplus_vav: { label: () => 'EnergyPlus Fan:SystemModel example VAV fan curve (I/O Reference 25.2 §1.43.1): 0.04076 + 0.08804 f − 0.07293 f² + 0.94374 f³' },
+  energyplus_vav: { label: () => 'EnergyPlus Fan:VariableVolume example VAV fan curve (Engineering Reference, air system fans): 0.04076 + 0.08804 f − 0.07293 f² + 0.94374 f³' },
   ashrae_90_1: { label: () => 'ASHRAE 90.1 Appendix G, Table G3.1.3.15 VAV fan part-load: 0.0013 + 0.1470 f + 0.9506 f² − 0.0998 f³' },
 }
 export const PROPORTIONAL_LABEL = 'Power in proportion to flow (constant SFP at every flow), as before Brief 134'
@@ -146,8 +147,11 @@ export interface FanResult {
   zone_id: string
   sfp_w_per_l_s: number
   sfp_from: 'stated' | 'pressure'
+  /** The supply fan (MVHR) or the one fan (extract only); an MVHR's extract fan below. */
   pressure_pa: number | null
   total_efficiency: number | null
+  extract_pressure_pa: number | null
+  extract_total_efficiency: number | null
   /** EN 13779:2007 Table 8. */
   sfp_category: string
   design_flow_l_s: number
@@ -188,12 +192,22 @@ export function runFans(
       const p = `zones[${zi}].ventilation[${j}]`
       const f = e.fan ?? null
       const pa = f?.pressure_pa ?? null, eta = f?.total_efficiency ?? null
+      const epa = f?.extract_pressure_pa ?? null, eeta = f?.extract_total_efficiency ?? null
+      const mvhr = e.kind === 'mvhr'
+      // Review M3: an MVHR has two fans; its SFP is the supply's and the extract's Δp/η added. An extract-only system
+      // has one fan (pressure_pa, total_efficiency); extract fields stated on it are listed, not used.
+      const one = mvhr ? 'the supply fan' : 'the fan'
       let sfp: number
-      if (pa != null || eta != null) {
+      if (pa != null || eta != null || (mvhr && (epa != null || eeta != null))) {
         if (e.sfp_w_per_l_s != null) { miss(`${p}.sfp_w_per_l_s`, 'state the SFP or the fan\'s pressure and efficiency, not both'); continue }
-        if (pa == null || !(pa > 0)) { miss(`${p}.fan.pressure_pa`, 'required with the efficiency: the fans\' total pressure (Pa, above 0)'); continue }
-        if (eta == null || !(eta > 0 && eta <= 1)) { miss(`${p}.fan.total_efficiency`, 'required with the pressure: fan × motor × drive efficiency (above 0, at most 1)'); continue }
+        if (pa == null || !(pa > 0)) { miss(`${p}.fan.pressure_pa`, `required: ${one}'s total pressure (Pa, above 0)`); continue }
+        if (eta == null || !(eta > 0 && eta <= 1)) { miss(`${p}.fan.total_efficiency`, `required: ${one}'s fan × motor × drive efficiency (above 0, at most 1)`); continue }
         sfp = sfpFromPressure(pa, eta)
+        if (mvhr) {
+          if (epa == null || !(epa > 0)) { miss(`${p}.fan.extract_pressure_pa`, 'required: an MVHR has a supply and an extract fan; the extract fan\'s total pressure (Pa, above 0)'); continue }
+          if (eeta == null || !(eeta > 0 && eeta <= 1)) { miss(`${p}.fan.extract_total_efficiency`, 'required: the extract fan\'s fan × motor × drive efficiency (above 0, at most 1)'); continue }
+          sfp += sfpFromPressure(epa, eeta)
+        }
       } else {
         const s = e.sfp_w_per_l_s
         const sp = `${p}.sfp_w_per_l_s`
@@ -201,6 +215,7 @@ export function runFans(
         if (!(s >= 0)) { miss(sp, 'must be ≥ 0'); continue }
         sfp = s
       }
+      if (!mvhr && (epa != null || eeta != null)) notModelled.push({ path: `${p}.fan.extract_pressure_pa`, what: 'extract fan figures (an extract-only system has one fan: its pressure and efficiency)' })
       const demand = e.runs === 'demand'
       const curve = f?.part_load ?? null
       const sf = f?.static_fraction ?? null
@@ -228,14 +243,16 @@ export function runFans(
       for (let h = 0; h < H; h++) kwh += w[h]
       kwh /= 1000
       const flow: FanResult['flow'] = !demand ? 'constant' : e.demand_co2 != null ? 'demand_co2' : 'demand_occupancy'
-      const power = pa != null ? `SFP = Δp/η = ${pa} Pa ÷ ${eta} = ${sfp.toFixed(2)} W per l/s (CIBSE Guide B2 / BS EN 16798-3)` : `SFP ${sfp} W per l/s, stated`
+      const power = pa == null ? `SFP ${sfp} W per l/s, stated (${mvhr ? 'both fans, supply and extract' : 'the fan'})`
+        : mvhr ? `SFP = Δp/η of both fans: supply ${pa} Pa ÷ ${eta} + extract ${epa} Pa ÷ ${eeta} = ${sfp.toFixed(2)} W per l/s (CIBSE Guide B2 / BS EN 16798-3)`
+        : `SFP = Δp/η of its one fan: ${pa} Pa ÷ ${eta} = ${sfp.toFixed(2)} W per l/s (CIBSE Guide B2 / BS EN 16798-3)`
       const co2Words = leakage?.[zi] === 'counted' ? 'less the air the room already gets (its air leakage and vents, from the run, and its other ventilation)'
         : leakage?.[zi] === 'not_counted' ? 'less its other ventilation; its air leakage is not counted (weather-driven air works it out within each step), so the flow is on the high side'
         : 'less its other ventilation; no air leakage given'
       const flowWords = flow === 'constant' ? 'constant volume' : flow === 'demand_co2' ? `flow on demand from one steady-state CO₂ balance per room of the people present (EN 16798-1 Annex B), ${co2Words}` : 'flow on demand following the people present'
       const curveWords = flow === 'constant' ? CONSTANT_LABEL : curve ? PART_LOAD[curve].label(sf) : PROPORTIONAL_LABEL
       fans.push({
-        id: v.id, zone_id: doc.zones[zi].id, sfp_w_per_l_s: sfp, sfp_from: pa != null ? 'pressure' : 'stated', pressure_pa: pa, total_efficiency: eta,
+        id: v.id, zone_id: doc.zones[zi].id, sfp_w_per_l_s: sfp, sfp_from: pa != null ? 'pressure' : 'stated', pressure_pa: pa, total_efficiency: eta, extract_pressure_pa: mvhr ? epa : null, extract_total_efficiency: mvhr ? eeta : null,
         sfp_category: sfpCategory(sfp), design_flow_l_s: v.flow_m3s * 1000, design_w: watts, flow, part_load: demand ? curve : null, static_fraction: curve === 'affinity' ? sf : null,
         hours_run: hours, mean_flow_share: hours > 0 ? shareSum / hours : 0,
         method: `${power}; ${flowWords}; ${curveWords}. Fan heat into the air not counted.`,
