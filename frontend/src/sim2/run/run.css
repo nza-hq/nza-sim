@@ -178,3 +178,10 @@ button.rp-strip-msg { cursor: pointer; text-decoration: underline; text-underlin
   .ex-side { max-height: 240px; border-right: 0; border-bottom: 1px solid #E5E7EB; padding-bottom: 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); column-gap: 16px; align-content: start; }
   .ex-side > .ex-side-h, .ex-side > .ex-room, .ex-side > .ex-note { grid-column: 1 / -1; }
 }
+/* Brief 139: future weather */
+.rp-future { margin-top: 8px; padding-top: 8px; border-top: 1px solid #E4E1DA; display: flex; flex-direction: column; gap: 6px; }
+.rp-future-modes { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.rp-future-form { display: flex; flex-direction: column; gap: 4px; }
+.rp-future-form input, .rp-future-form textarea { font: inherit; font-size: 12px; width: 100%; box-sizing: border-box; }
+.rp-future-form textarea { font-family: ui-monospace, monospace; }
+.rp-future-form details { font-size: 12px; }

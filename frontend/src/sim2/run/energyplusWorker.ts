@@ -8,10 +8,10 @@
  */
 /// <reference lib="webworker" />
 import { simulate, type Level, type Missing, type Summary } from './seam'
-import { weatherFromBytes, type WeatherChoice } from './weather'
+import { weatherFromBytes, type FutureWeather, type WeatherChoice } from './weather'
 import { energyPlusInput, energyPlusSummary, runInEnergyPlus, type EnergyPlusSummary } from './energyplus'
 
-export type EpWorkerIn = { type: 'run'; id: number; doc: unknown; level: Level; fabric_heat_c: number | null; weather: { bytes: Uint8Array; file_name: string; source: WeatherChoice['source'] } }
+export type EpWorkerIn = { type: 'run'; id: number; doc: unknown; level: Level; fabric_heat_c: number | null; weather: { bytes: Uint8Array; file_name: string; source: WeatherChoice['source']; future?: FutureWeather | null } }
 export type EpWorkerOut =
   | { type: 'progress'; id: number; stage: 'preparing' | 'running'; elapsed_s: number }
   | { type: 'done'; id: number; ours: Summary; ep: EnergyPlusSummary }
@@ -26,7 +26,8 @@ self.onmessage = async (ev: MessageEvent<EpWorkerIn>) => {
   const id = m.id
   try {
     post({ type: 'progress', id, stage: 'preparing', elapsed_s: 0 })
-    const weather = await weatherFromBytes(m.weather.bytes, m.weather.file_name, m.weather.source)
+    // Brief 139: the bytes are the weather every tier reads (a morphed year's own EPW text), so EnergyPlus gets the same.
+    const weather = await weatherFromBytes(m.weather.bytes, m.weather.file_name, m.weather.source, m.weather.future ?? null)
     const ours = simulate(m.doc, { weather, level: m.level, fabric_heat_c: m.fabric_heat_c })
     if (!ours.ok) { post({ type: 'missing', id, missing: ours.missing }); return }
     const prep = energyPlusInput(m.doc, ours.results, { weather, level: m.level, fabric_heat_c: m.fabric_heat_c })
