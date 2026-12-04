@@ -638,6 +638,36 @@ export const PipeRun = z
   .strict()
 export type PipeRun = z.infer<typeof PipeRun>
 
+/**
+ * Optional (Brief 130, no schema bump): a heat pump's or chiller's performance curve, in place of one fixed SCOP / SEER.
+ * Worked out in thermal/engine/plantCurves.ts (its header gives the sources). Heating and cooling systems only.
+ * - 'heat_pump' (heating, source ambient_air or ambient_ground): `points` (rated points as in manufacturer data / BS EN
+ *   14511: source and flow temperature, COP, heat output kW; a full grid, bilinear) or a named `library` curve (COP
+ *   only; the system's capacity_kw is its output). Flow temperature: `flow_curve` (weather compensation, linear between
+ *   two outdoor points), else the system's design_flow_c. Source: outdoor air, or the stated `source_c` (ground / water).
+ * - 'chiller' (cooling: chiller, VRF, split): `points` of outdoor dry bulb, EER and cooling output kW.
+ * `delivers_to` sets the BS EN 14825 part-load formula; `min_modulation_ratio` the lowest continuous output (1 = on/off);
+ * `cd` the degradation coefficient (null: BS EN 14825's default for `delivers_to`, labelled).
+ */
+export const HEAT_PUMP_LIBRARY = ['ruhnau2019_ashp', 'ruhnau2019_gshp', 'ruhnau2019_wshp'] as const
+const PartLoad = { delivers_to: z.enum(['water', 'air']), min_modulation_ratio: finite, cd: finite.nullable().default(null) }
+export const PlantPerformance = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('heat_pump'),
+    points: z.array(z.object({ source_c: finite, flow_c: finite, cop: finite, capacity_kw: finite }).strict()).min(1).nullable().default(null),
+    library: z.enum(HEAT_PUMP_LIBRARY).nullable().default(null),
+    flow_curve: z.object({ outdoor_lo_c: finite, flow_at_lo_c: finite, outdoor_hi_c: finite, flow_at_hi_c: finite }).strict().nullable().default(null),
+    source_c: finite.nullable().default(null),
+    ...PartLoad,
+  }).strict(),
+  z.object({
+    kind: z.literal('chiller'),
+    points: z.array(z.object({ outdoor_c: finite, eer: finite, capacity_kw: finite }).strict()).min(1),
+    ...PartLoad,
+  }).strict(),
+])
+export type PlantPerformance = z.infer<typeof PlantPerformance>
+
 /** One installed system serving a service over a set of zones, with its share of that service's demand. */
 export const SystemGroup = z
   .object({
@@ -691,6 +721,8 @@ export const SystemGroup = z
     store_loss: StoreLoss.nullable().optional(),
     /** Brief 132: a heating or hot water system's pipework runs. Absent: none stated (no loss modelled, as before). */
     pipework: z.array(PipeRun).optional(),
+    /** Brief 130 (optional): a heat pump's or chiller's performance curve (PlantPerformance). Absent: the fixed efficiency_metric. */
+    performance: PlantPerformance.optional(),
   })
   .strict()
 export type SystemGroup = z.infer<typeof SystemGroup>
@@ -1138,7 +1170,7 @@ export const ModelDocument = z
         if (g.service !== 'heating') ctx.addIssue({ code: 'custom', path: at, message: `a ${g.service} system heats no hot water first; leave empty` })
         else if (!d) ctx.addIssue({ code: 'custom', path: at, message: `"${g.id}" heats hot water system "${g.dhw_priority_group_id}" first, which does not exist` })
         else if (d.service !== 'dhw') ctx.addIssue({ code: 'custom', path: at, message: `"${d.id}" is a ${d.service} system, not hot water` })
-        else if (g.capacity_kw == null) ctx.addIssue({ code: 'custom', path: ['system_groups', i, 'capacity_kw'], message: `"${g.id}" heats hot water first, so it needs its capacity (kW)` })
+        else if (g.capacity_kw == null && !(g.performance?.kind === 'heat_pump' && g.performance.points)) ctx.addIssue({ code: 'custom', path: ['system_groups', i, 'capacity_kw'], message: `"${g.id}" heats hot water first, so it needs its capacity (kW)` })
       }
       // Brief 120: a water heater's store is a hot water system's, and needs the heater's output to refill it.
       if (g.storage_litres != null) {

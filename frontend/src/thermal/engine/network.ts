@@ -197,6 +197,8 @@ export interface NetworkPlant {
   service: 'heating' | 'cooling'
   /** The plant's output, W (heat delivered, or sensible cooling). */
   cap_w: number
+  /** Brief 130: the output each hour, W, when it follows a heat pump's or chiller's curve; null or absent: `cap_w` every hour. */
+  cap_w_h?: ArrayLike<number> | null
   /** The zones it serves and its share of each one's heating (or cooling), 0 to 1. */
   zones: { zone: number; share: number }[]
   /** Each hour, W of the capacity taken first by something else (hot water with priority); null: none. */
@@ -293,6 +295,10 @@ function check(inp: NetworkInputs) {
     for (const { zone, share } of pl.zones) {
       if (!(zone >= 0 && zone < inp.zones.length)) throw new NetworkError(`no zone ${zone}`, `${p}.zones`)
       if (!(share >= 0 && share <= 1)) throw new NetworkError('a share must be 0 to 1', `${p}.zones`)
+    }
+    if (pl.cap_w_h) {
+      arr(pl.cap_w_h, `${p}.cap_w_h`)
+      for (let h = 0; h < H; h++) if (!(pl.cap_w_h[h] > 0)) throw new NetworkError(`hour ${h} must be above 0`, `${p}.cap_w_h`)
     }
     if (pl.reserved_w) {
       arr(pl.reserved_w, `${p}.reserved_w`)
@@ -1123,7 +1129,7 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
     for (let z = 0; z < Z; z++) { ask[z] = phi[z]; if (record && (mode[z] === 2 || mode[z] === -2)) zOwn[z][h] += w }
     let any = false
     for (let p = 0; p < PL; p++) {
-      avail[p] = Math.max(0, plants[p].cap_w - (plants[p].reserved_w ? plants[p].reserved_w![h] : 0))
+      avail[p] = Math.max(0, (plants[p].cap_w_h ? plants[p].cap_w_h![h] : plants[p].cap_w) - (plants[p].reserved_w ? plants[p].reserved_w![h] : 0))
       const a = drawOf(p, ask)
       frac[p] = a > avail[p] * (1 + 1e-9) + 1e-9 ? avail[p] / a : 1
       short[p] = frac[p] < 1 ? 1 : 0
