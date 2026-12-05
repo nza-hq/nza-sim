@@ -17,6 +17,7 @@ import { FutureWeatherPick } from './FutureWeatherPick'
 import type { CurveSummary, InstantEstimate, Level, Missing, Summary, WhatIf } from './seam'
 import { EmitterSizing } from './EmitterSizing'
 import { EnergyAccounts } from './EnergyAccounts'
+import { Overheating } from './Overheating'
 import { EnergyPlusButton, EnergyPlusCompare, useEnergyPlus } from './EnergyPlusCompare'
 // @ts-expect-error untyped JS from today's app (Brief 110b: reused, not redrawn)
 import LiveResultsStrip from '../../components/shared/LiveResultsStrip.jsx'
@@ -698,6 +699,7 @@ export function ResultsBody({ run, focusZone }: { run: Run; focusZone?: string |
           )}
 
           <EmitterSizing summary={s} whatIf={run.whatIf} onWhatIf={run.setWhatIf} />
+          <Overheating summary={s} />
 
           <h3>
             By zone <i>estimate</i>

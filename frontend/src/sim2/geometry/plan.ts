@@ -243,6 +243,15 @@ export type WindowRule = {
   hours: string | null
   /** Who opens them: by hand (manual), local controls or the BMS. */
   controller: Controller | null
+  /**
+   * Dec 2026 (BB101 school test): open less when it is cold outside, as EnergyPlus's venting opening factor does (the
+   * engine's `modulation`, Brief 115): fully at or below `full_open_below_dk` of inside − outside difference, only
+   * `min_fraction` of How far at or above `min_open_above_dk`, straight between. Temperature rule only. Null or absent:
+   * the same opening whatever the weather.
+   */
+  modulation?: { full_open_below_dk: number; min_open_above_dk: number; min_fraction: number } | null
+  /** Dec 2026: stay shut while it is colder outside than this, °C (temperature rule only). Null or absent: no limit. */
+  open_min_outdoor_c?: number | null
 }
 export const AIR_TERRAINS = [
   { key: 'open', name: 'Open country (flat, few obstructions)' },

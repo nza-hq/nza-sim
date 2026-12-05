@@ -23,6 +23,8 @@
  */
 import { capabilityWords } from './capabilityWords'
 import { siteTerrain } from '../../thermal/engine/airflow'
+import { assessAdaptive, mayToSeptember, type AdaptiveResult, type ComfortCategory } from '../../thermal/engine/comfort'
+import { zoneGains } from '../../thermal/engine/gains'
 import { rainInputs, skyInfrared } from '../../thermal/engine/outsideConvection'
 import { REFEREE_OPTIONS, runModel, UNMET_K, zoneSetpointHours, type RunOptions, type ZoneSetpointHours } from '../../thermal/engine/model'
 import { runMonthly, type MonthlyOptions, type MonthlyResults } from '../../thermal/engine/monthly'
@@ -65,6 +67,8 @@ export const QUARTER_HOUR_OPTIONS: RunOptions = {
   // its Simple Window Model's glass, and outdoor air's own heat capacity.
   surface_physics: { ...RUN_OPTIONS.surface_physics!, outside_convection: 'doe2', inside_convection: 'tarp', outside_longwave: 'energyplus', window: 'energyplus' },
   air_heat_capacity: 'outdoor',
+  // Dec 2026: window frames shade by the sun's position each hour (shading.ts), as EnergyPlus does with the same frame.
+  shading: 'geometric',
 }
 export function runOptionsFor(doc: ModelDocument): RunOptions {
   // Linzie 17 Nov 10:27, "Instant, 15 minutes, then Energy+": the monthly estimate is the instant tier (Brief 122), so
@@ -219,6 +223,14 @@ export interface Summary {
   series: SeriesSet | null
   /** Constructions used that are drafts awaiting review (not yet in the library), by display name. */
   drafts: string[]
+  /**
+   * Overheating by adaptive comfort (Dec 2026, Linzie 3 Dec: "BB101 criteria for a classroom"), from each zone's own
+   * operative temperature in this run: CIBSE TM52's three criteria (BB101 2018 takes them for free-running teaching
+   * spaces), for each comfort category, under both pass rules. A zone is listed when people are in it at some hour of
+   * 1 May to 30 September; occupied hours are those its occupancy profile is above zero. Null at 'fabric' (no people).
+   * The figures are comfort.ts's; nothing is worked out in the panel (Rule 11).
+   */
+  overheating: OverheatingSummary | null
   /** Brief 111: what this run includes, and for 'fabric' the temperature every zone was heated to. */
   level: Level
   fabric_heat_c: number | null
@@ -624,6 +636,52 @@ function methodNotes(doc: ModelDocument, w: Weather, options: RunOptions): strin
   return notes
 }
 
+/** One zone's adaptive-comfort result under one pass rule, without the hourly arrays. */
+export type OverheatingVerdict = Omit<AdaptiveResult, 'hourly_delta_k' | 'daily_running_mean_c' | 'daily_max_c' | 'period'>
+export interface OverheatingZone {
+  id: string; name: string
+  /** True where the zone has a cooling setpoint: TM52 and BB101's adaptive method is for free-running rooms only. */
+  cooled: boolean
+  occupied_hours: number
+  /** By comfort category, then pass rule. */
+  by_category: Record<ComfortCategory, { bb101: OverheatingVerdict; tm52: OverheatingVerdict }>
+}
+export interface OverheatingSummary {
+  period: { from_day: number; to_day: number }
+  /** Daily running mean outdoor temperature, °C (one per day of the weather year): the same for every zone. */
+  running_mean_c: number[]
+  zones: OverheatingZone[]
+}
+
+/** Every occupied zone's TM52 / BB101 criteria from the run's operative temperatures (see Summary.overheating). */
+export function overheatingOf(doc: ModelDocument, results: ModelResults, weather: Weather): OverheatingSummary | null {
+  const te = weather.hours.dry_bulb
+  const days = weather.hours.count / 24
+  const period = mayToSeptember(days)
+  let gains: ReturnType<typeof zoneGains>
+  try { gains = zoneGains(doc, weather.hours) } catch { return null }
+  const zones: OverheatingZone[] = []
+  let trm: number[] = []
+  results.zones.forEach((z, i) => {
+    const pres = gains[i]?.occupancy?.presence
+    if (!pres) return
+    const occ = Float64Array.from(pres, (x) => (x > 0 ? 1 : 0))
+    let any = false
+    for (let h = period.from_day * 24; h < (period.to_day + 1) * 24 && !any; h++) any = occ[h] > 0
+    if (!any) return
+    const strip = (a: AdaptiveResult): OverheatingVerdict => { const { hourly_delta_k: _h, daily_running_mean_c: _r, daily_max_c: _m, period: _p, ...v } = a; return v }
+    const by = {} as OverheatingZone['by_category']
+    for (const category of ['I', 'II', 'III'] as const) {
+      const one = (method: 'bb101' | 'tm52') => assessAdaptive({ operative_c: z.hourly.theta_operative_c, outdoor_c: te, occupied: occ, category, method })
+      const b = one('bb101')
+      if (!trm.length) trm = Array.from(b.daily_running_mean_c)
+      by[category] = { bb101: strip(b), tm52: strip(one('tm52')) }
+    }
+    zones.push({ id: z.zone_id, name: doc.zones[i].name, cooled: doc.zones[i].setpoints.cool_c != null, occupied_hours: by.II.bb101.occupied_hours, by_category: by })
+  })
+  return zones.length ? { period, running_mean_c: trm, zones } : null
+}
+
 export function simulate(
   input: unknown,
   deps: { weather: WeatherChoice | null; constructions?: readonly LibraryItem[]; options?: RunOptions; level?: Level; fabric_heat_c?: number | null; what_if?: WhatIf; hourly?: boolean; series?: boolean },
@@ -737,6 +795,7 @@ export function simulate(
     energy: level === 'systems' ? energyOf(doc, results, weather, kept) : null,
     emitters: null,
     design_heat_loss: null,
+    overheating: level === 'fabric' ? null : overheatingOf(doc, results, weather.weather),
   }
   summary.emitters = emitterSummary(doc, results, options, run, weather, deps.what_if ?? null)
   if (deps.series) summary.series = seriesCatalogue(doc, results, weather.weather, hoursOf, kept.systems ?? null)
