@@ -23,6 +23,8 @@
  */
 import { capabilityWords } from './capabilityWords'
 import { siteTerrain } from '../../thermal/engine/airflow'
+import { assessAdaptive, mayToSeptember, type AdaptiveResult, type ComfortCategory } from '../../thermal/engine/comfort'
+import { zoneGains } from '../../thermal/engine/gains'
 import { rainInputs, skyInfrared } from '../../thermal/engine/outsideConvection'
 import { REFEREE_OPTIONS, runModel, UNMET_K, zoneSetpointHours, type RunOptions, type ZoneSetpointHours } from '../../thermal/engine/model'
 import { runMonthly, type MonthlyOptions, type MonthlyResults } from '../../thermal/engine/monthly'
@@ -65,6 +67,8 @@ export const QUARTER_HOUR_OPTIONS: RunOptions = {
   // its Simple Window Model's glass, and outdoor air's own heat capacity.
   surface_physics: { ...RUN_OPTIONS.surface_physics!, outside_convection: 'doe2', inside_convection: 'tarp', outside_longwave: 'energyplus', window: 'energyplus' },
   air_heat_capacity: 'outdoor',
+  // Dec 2026: window frames shade by the sun's position each hour (shading.ts), as EnergyPlus does with the same frame.
+  shading: 'geometric',
 }
 export function runOptionsFor(doc: ModelDocument): RunOptions {
   // Linzie 17 Nov 10:27, "Instant, 15 minutes, then Energy+": the monthly estimate is the instant tier (Brief 122), so
@@ -143,7 +147,7 @@ export function levelDocument(doc: ModelDocument, level: Level, heatC: number | 
   d.controls = d.controls.filter((c) => c.target.kind !== 'window')
   // 17 Nov 2026 (example school): the control map names systems; at these levels the systems are gone, so their entries
   // go too (they are recorded only and change no number). Without this, any plan with a control map failed the instant
-  // estimate on Site, Shape and Fabric ("no heating, cooling, hot water or other system").
+  // estimate on Project, Shape and Fabric ("no heating, cooling, hot water or other system").
   const kept = new Set(d.zones.flatMap((z) => z.ventilation.map((v) => v.id)))
   d.controls = d.controls.filter((c) => c.target.kind === 'window' || (c.target.kind === 'ventilation' && kept.has(c.target.ref)))
   if (level === 'fabric') {
@@ -219,6 +223,14 @@ export interface Summary {
   series: SeriesSet | null
   /** Constructions used that are drafts awaiting review (not yet in the library), by display name. */
   drafts: string[]
+  /**
+   * Overheating by adaptive comfort (Dec 2026, Linzie 3 Dec: "BB101 criteria for a classroom"), from each zone's own
+   * operative temperature in this run: CIBSE TM52's three criteria (BB101 2018 takes them for free-running teaching
+   * spaces), for each comfort category, under both pass rules. A zone is listed when people are in it at some hour of
+   * 1 May to 30 September; occupied hours are those its occupancy profile is above zero. Null at 'fabric' (no people).
+   * The figures are comfort.ts's; nothing is worked out in the panel (Rule 11).
+   */
+  overheating: OverheatingSummary | null
   /** Brief 111: what this run includes, and for 'fabric' the temperature every zone was heated to. */
   level: Level
   fabric_heat_c: number | null
@@ -503,6 +515,11 @@ export function explain(path: string, message: string, doc: ModelDocument | null
     const owner = path.startsWith('zones') ? `Daylight in ${zoneName(doc, dl![1])}` : path.startsWith('system_groups') ? `The lighting system "${doc?.system_groups[Number(dl![1])]?.label || doc?.system_groups[Number(dl![1])]?.id}"` : dlp ? `The lighting "${profileLabel(doc, dlp[1])}"` : 'The weather file'
     return { path, what: `${owner} (${path.split('.').slice(1).join('.') || path}): ${message}.` }
   }
+  // 3 Dec 2026 (student tower): the engine names the zone by its id ("z9") and "the control map"; say the room and the step.
+  const ow = path.match(/^zones\[(\d+)\]$/)
+  if (ow && message.includes('has opening windows')) {
+    return { path, what: `The windows in ${zoneName(doc, ow[1])} open, but nothing says when. On Controls, give its space type a window rule (who opens them and when), or make its glazing type one that does not open.` }
+  }
   const dt = path.match(/^profiles\[(\d+)\]\.day_types\.(\w+)$/)
   if (dt) return { path, what: `The schedule "${profileLabel(doc, dt[1])}", ${message.replace(/^\w+ hour/, (x) => `${x.split(' ')[0]}, hour`)}.` }
   for (const [re, f] of WORDS) {
@@ -611,7 +628,7 @@ function methodNotes(doc: ModelDocument, w: Weather, options: RunOptions): strin
   const words = { Country: 'open country', Suburbs: 'suburbs', City: 'a city centre' }[terrain]
   const rain = rainInputs(w.hours)
   const notes = [
-    `Outside surfaces lose heat to the air as EnergyPlus works it out (its DOE-2 method): from the wind at each surface's height${stated ? `, for ${words}` : `, for ${words} (the site states no terrain; set it on Site)`}, and whether the wind is on that face.`
+    `Outside surfaces lose heat to the air as EnergyPlus works it out (its DOE-2 method): from the wind at each surface's height${stated ? `, for ${words}` : `, for ${words} (the site states no terrain; set it on Project)`}, and whether the wind is on that face.`
       + (rain.rain_code || rain.precipitation_mm ? ' Surfaces are wet while it rains, from the weather file.' : ' This weather file has no rain information, so surfaces are never wet.'),
   ]
   if (options.surface_physics?.outside_longwave === 'energyplus') {
@@ -622,6 +639,52 @@ function methodNotes(doc: ModelDocument, w: Weather, options: RunOptions): strin
   if (options.surface_physics?.window === 'energyplus') notes.push("Windows are modelled as EnergyPlus's simple glazing: the glass's own resistance from the stated U, and a glass emissivity of 0.84.")
   if (options.air_heat_capacity === 'outdoor') notes.push('Outdoor air coming in carries heat by its own density and humidity each quarter hour, as EnergyPlus does.')
   return notes
+}
+
+/** One zone's adaptive-comfort result under one pass rule, without the hourly arrays. */
+export type OverheatingVerdict = Omit<AdaptiveResult, 'hourly_delta_k' | 'daily_running_mean_c' | 'daily_max_c' | 'period'>
+export interface OverheatingZone {
+  id: string; name: string
+  /** True where the zone has a cooling setpoint: TM52 and BB101's adaptive method is for free-running rooms only. */
+  cooled: boolean
+  occupied_hours: number
+  /** By comfort category, then pass rule. */
+  by_category: Record<ComfortCategory, { bb101: OverheatingVerdict; tm52: OverheatingVerdict }>
+}
+export interface OverheatingSummary {
+  period: { from_day: number; to_day: number }
+  /** Daily running mean outdoor temperature, °C (one per day of the weather year): the same for every zone. */
+  running_mean_c: number[]
+  zones: OverheatingZone[]
+}
+
+/** Every occupied zone's TM52 / BB101 criteria from the run's operative temperatures (see Summary.overheating). */
+export function overheatingOf(doc: ModelDocument, results: ModelResults, weather: Weather): OverheatingSummary | null {
+  const te = weather.hours.dry_bulb
+  const days = weather.hours.count / 24
+  const period = mayToSeptember(days)
+  let gains: ReturnType<typeof zoneGains>
+  try { gains = zoneGains(doc, weather.hours) } catch { return null }
+  const zones: OverheatingZone[] = []
+  let trm: number[] = []
+  results.zones.forEach((z, i) => {
+    const pres = gains[i]?.occupancy?.presence
+    if (!pres) return
+    const occ = Float64Array.from(pres, (x) => (x > 0 ? 1 : 0))
+    let any = false
+    for (let h = period.from_day * 24; h < (period.to_day + 1) * 24 && !any; h++) any = occ[h] > 0
+    if (!any) return
+    const strip = (a: AdaptiveResult): OverheatingVerdict => { const { hourly_delta_k: _h, daily_running_mean_c: _r, daily_max_c: _m, period: _p, ...v } = a; return v }
+    const by = {} as OverheatingZone['by_category']
+    for (const category of ['I', 'II', 'III'] as const) {
+      const one = (method: 'bb101' | 'tm52') => assessAdaptive({ operative_c: z.hourly.theta_operative_c, outdoor_c: te, occupied: occ, category, method })
+      const b = one('bb101')
+      if (!trm.length) trm = Array.from(b.daily_running_mean_c)
+      by[category] = { bb101: strip(b), tm52: strip(one('tm52')) }
+    }
+    zones.push({ id: z.zone_id, name: doc.zones[i].name, cooled: doc.zones[i].setpoints.cool_c != null, occupied_hours: by.II.bb101.occupied_hours, by_category: by })
+  })
+  return zones.length ? { period, running_mean_c: trm, zones } : null
 }
 
 export function simulate(
@@ -737,6 +800,7 @@ export function simulate(
     energy: level === 'systems' ? energyOf(doc, results, weather, kept) : null,
     emitters: null,
     design_heat_loss: null,
+    overheating: level === 'fabric' ? null : overheatingOf(doc, results, weather.weather),
   }
   summary.emitters = emitterSummary(doc, results, options, run, weather, deps.what_if ?? null)
   if (deps.series) summary.series = seriesCatalogue(doc, results, weather.weather, hoursOf, kept.systems ?? null)
@@ -1106,7 +1170,7 @@ function accountsSummary(a: EnergyAccounts): AccountsSummary {
 
 
 /**
- * Brief 122 P3: the monthly estimate (static), the instant tier on Site, Shape and Fabric. Rule 7: a Static engine,
+ * Brief 122 P3: the monthly estimate (static), the instant tier on Project, Shape and Fabric. Rule 7: a Static engine,
  * labelled as such; Rule 11: its own result, never merged with the hourly run's `Summary`. The shapes mirror Summary's
  * so the workspace can reuse its balance rows and Monthly chart. The caller passes the document as the level it shows
  * (`levelDocument(doc, 'fabric', heatC)` on Fabric only): nothing is levelled here.

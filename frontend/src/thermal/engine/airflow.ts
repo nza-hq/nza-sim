@@ -40,7 +40,7 @@
  * 'temperature': open when the room (last step) is warmer than outside and than the threshold (`open_above_c`, or the
  * hour's value of the temperature profile `open_above_ref`), by `open_fraction` × the profile's value (× the
  * modulation, as EnergyPlus's: 1 at or below the lower difference, `min_fraction` at or above the upper, straight
- * between). 'timetable': open by `open_fraction` × the profile's value. A window's widest opening is its
+ * between), and not while it is colder outside than `open_min_outdoor_c` (when stated). 'timetable': open by `open_fraction` × the profile's value. A window's widest opening is its
  * `openable_fraction` × its style's angle factor (`windowEffectiveArea`).
  *
  * Single-sided turbulence (switchable, `building.air.single_sided_turbulence`; review F2): when every open window in a
@@ -188,6 +188,8 @@ export interface WindowRule {
   /** The opening profile, 0..1 per hour (× open_fraction; 0 shut); null: 1 every hour. */
   hours: Float64Array | null
   modulation: { lower_dk: number; upper_dk: number; min_fraction: number } | null
+  /** Shut while the outdoor air (this step) is below this, °C; null: no limit. */
+  min_outdoor_c: number | null
 }
 
 export interface ZoneAirModel {
@@ -274,7 +276,7 @@ export function zoneAirStep(m: ZoneAirModel, wx: AirWeather, h: number, room_c: 
     const prof = r.hours ? r.hours[h] : 1
     if (prof > 0) {
       if (r.rule === 'timetable') factor = r.open_fraction * prof
-      else if (room_c > te && room_c > (r.open_above_h ? r.open_above_h[h] : (r.open_above_c as number))) {
+      else if (room_c > te && room_c > (r.open_above_h ? r.open_above_h[h] : (r.open_above_c as number)) && !(r.min_outdoor_c != null && te < r.min_outdoor_c)) {
         let mult = 1
         const md = r.modulation
         if (md && md.min_fraction !== 1) {
@@ -433,7 +435,7 @@ interface DocLike {
   building: { air: { method: string; exponent: number | null; single_sided_turbulence: boolean | null }; site: { terrain?: string | null } }
   zones: { id: string; floor: number; storeys: number; height_m: number; infiltration_q50: number | null; infiltration_ach: number | null; conditioning?: string }[]
   surfaces: { id: string; kind: string; zone_a: string; zone_b: string; area_m2: number; azimuth_deg: number | null; tilt_deg: number; openings: any[] }[]
-  controls: { id: string; target: { kind: string; ref: string }; hours_ref?: string | null; rule: string | null; open_fraction: number | null; open_above_ref: string | null; open_above_c?: number | null; min_open_h: number | null; min_closed_h: number | null; modulation: { full_open_below_dk: number; min_open_above_dk: number; min_fraction: number } | null }[]
+  controls: { id: string; target: { kind: string; ref: string }; hours_ref?: string | null; rule: string | null; open_fraction: number | null; open_above_ref: string | null; open_above_c?: number | null; min_open_h: number | null; min_closed_h: number | null; modulation: { full_open_below_dk: number; min_open_above_dk: number; min_fraction: number } | null; open_min_outdoor_c?: number | null }[]
 }
 
 /**
@@ -526,12 +528,14 @@ export function buildAirModels(doc: DocLike, envelopeArea: number[], hoursOf: (r
       if (c.rule === 'temperature' && c.open_above_c == null && c.open_above_ref == null) throw new AirflowError('a window that opens by temperature needs the temperature it opens above (one figure, or a temperature profile)', `${cp}.open_above_c`)
       const hrs = c.hours_ref ?? null
       const md = c.modulation
+      if (c.open_min_outdoor_c != null && c.rule !== 'temperature') throw new AirflowError('an outdoor limit is for windows that open by temperature; a timetable opens by its hours', `${cp}.open_min_outdoor_c`)
       if (md && !(md.min_open_above_dk > md.full_open_below_dk)) throw new AirflowError('the upper difference must be above the lower', `${cp}.modulation`)
       rule = {
         rule: c.rule as 'temperature' | 'timetable', open_fraction: c.open_fraction, open_above_c: c.open_above_c ?? null,
         open_above_h: c.rule === 'temperature' && c.open_above_ref != null ? tempOf(c.open_above_ref, `${cp}.open_above_ref`) : null,
         hours: hrs != null ? openingProfile(hoursOf(hrs, `${cp}.hours_ref`), c.rule, `${cp}.hours_ref`) : null,
         modulation: md ? { lower_dk: md.full_open_below_dk, upper_dk: md.min_open_above_dk, min_fraction: md.min_fraction } : null,
+        min_outdoor_c: c.open_min_outdoor_c ?? null,
       }
     }
     return { n, cracks, vents, windows, rule, fixed_leakage: fixedLeakage, turbulence: air.single_sided_turbulence === true, cp: facades.map((a) => tables.get(a)!), wind10: windFactor(10, terrain) }

@@ -55,6 +55,26 @@ describe('EnergyPlus input (Brief 123)', () => {
     expect(Object.keys(ep['ZoneHVAC:IdealLoadsAirSystem'] ?? {})).toHaveLength(conditioned)
   })
 
+  it("long-wave view factors (Dec 2026): every room's surfaces, each row summing to 1, reciprocal by area, labelled", () => {
+    const vf = ep['ZoneProperty:UserViewFactors:BySurfaceName'] as Record<string, any>
+    expect(Object.keys(vf)).toHaveLength(doc.zones.length)
+    const zoneOf = new Map<string, string>()
+    for (const [n, o] of Object.entries(surfaces)) zoneOf.set(n, o.zone_name)
+    for (const [n, o] of Object.entries(windows)) zoneOf.set(n, zoneOf.get(o.building_surface_name)!)
+    for (const o of Object.values(vf)) {
+      const rows = new Map<string, number>()
+      const f = new Map<string, number>()
+      for (const v of o.view_factors) { rows.set(v.from_surface, (rows.get(v.from_surface) ?? 0) + v.view_factor); f.set(`${v.from_surface}|${v.to_surface}`, v.view_factor) }
+      // Every heat-transfer surface of the zone is in it.
+      const mine = [...zoneOf].filter(([, z]) => z === o.zone_or_zonelist_or_space_or_spacelist_name).map(([n]) => n)
+      expect([...rows.keys()].sort()).toEqual(mine.sort())
+      for (const t of rows.values()) expect(t).toBeCloseTo(1, 4)
+      // F_ij / F_ji = A_j / A_i, and F_ij = A_j / ΣA is the same for every i.
+      for (const i of mine) for (const j of mine) expect(f.get(`${i}|${j}`)).toBeCloseTo(f.get(`${mine[0]}|${j}`)!, 6)
+    }
+    expect(prep.input.notes.some((x) => /in proportion to their area/.test(x))).toBe(true)
+  })
+
   it('every window lies in its host and faces the same way', () => {
     for (const [name, w] of Object.entries(windows)) {
       const host = surfaces[w.building_surface_name]
@@ -164,7 +184,8 @@ describe('EnergyPlus input: overshading (Brief 136)', () => {
     if (!p.ok) throw new Error('prepare')
     const e = p.input.epjson as any
     expect(e['Shading:Site:Detailed']).toBeUndefined()
-    expect(e['Shading:Building:Detailed']).toBeUndefined()
+    // PR #87: a window's frame (overhang, sill, fins) is its own Shading:Building:Detailed; nothing else is.
+    expect(Object.keys(e['Shading:Building:Detailed'] ?? {}).every((k) => /_(overhang|sill|fin_left|fin_right)$/.test(k))).toBe(true)
     expect(e.ShadowCalculation).toBeUndefined()
   })
 

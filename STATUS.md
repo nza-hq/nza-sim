@@ -157,6 +157,66 @@ Brief: `docs/briefs/active/135_moisture-and-latent-loads.md`. Referee record: `d
     - The sensible run (`airflow.ts humidityRatio`) uses Magnus from the dew point, for air density, the wet bulb and the window films. The two differ by about 1e-4 kg/kg (mean absolute; bias +6e-5).
   - The moisture paths' air densities also use the Magnus value.
   - A brief of its own should move the sensible run to the one Hyland–Wexler read, with a regression note, because it moves existing numbers slightly.
+## 🔧 Brief 129 left pillar and working profiles — IN REVIEW 25 Nov 2026 on `sim2/four-areas` (PR #80)
+
+Linzie 25 Nov 10:32/10:35: a left pillar exactly like today's NZA Sim, nothing along the top; Site is "Project"; "Group by" just a dropdown; every profile type, window opening included, proven to work in the model; a design system next.
+- Pillar: Projects; Project, Building, Fabric, Profiles, Spaces, Systems, Controls; a line; Results; Library at the bottom (`Sidebar.jsx`, `steps.ts INPUT_STEPS/OUTPUT_STEPS`). The Building view tabs from Brief 128 are gone. Site is named Project and Shape is named Building (ids unchanged); on-screen hints follow.
+- The left list's grouping is one unlabelled dropdown.
+- Engine: hot water may follow a hot water profile (`thermal/engine/hotWater.ts`: `services.dhw.load_shape` may name a schedule profile; yearly total unchanged, shared out by its hours). Before this, the Hot water profile type was offered in the editor but ignored by the run. Systems > Hot water "Used" lists the hot water profiles; `toDocument` writes the profile. Test `hotWaterProfile.test.ts`.
+- Library: window opening template `general_window_opening_day` drafted in `docs/audit/102/library_additions.json` (pending Chris), snapshot regenerated.
+- Proof on the clubhouse (sample Chicago weather; `__tests__/profileProof.ts`, opt-in test `profileTypesProof.test.ts`, script `scripts/sim2_profile_proof.ts`): each type's template moves its figure (occupancy, lighting, equipment, hot water timing, heating and cooling setpoints, window opening, availability). Table in `/mnt/project-files/nza-sim/design-system/profile_proof.json`.
+- Design system proposal for Linzie: https://claude.ai/artifact/6qepSJFap8MVEJK8bhn5YP (not yet built into the code).
+- Checks: vitest 637 passed / 7 skipped; vite build clean; pillar checked in the browser at 1440×900.
+
+## 🔧 Brief 128 four areas and the building canvas — IN REVIEW 25 Nov 2026 on `sim2/four-areas` (off `sim2/phase1-cleanup`)
+
+Linzie 25 Nov 10:11 ("four areas is right … don't take the prototype's full look … NZA Sim"), from the ChatGPT/Codex design review. UI only; no engine, schema or Plan change. Brief `docs/briefs/active/128_four-areas-canvas.md`.
+- Four areas in the sidebar: Site, Building, Library, Results (`steps.ts AREAS/areaOf`, `Sidebar.jsx`); the bottom link is now "NZA library". Building reopens its last view (localStorage `nza-sim.building-view`). `?step=` addresses unchanged.
+- Building's five views (Shape, Fabric, Spaces, Systems, Controls) are a view switch over the canvas (`ModelWorkspace .mw-views`).
+- Results is a new step `results`: whole model, Heat flow / Monthly / Load profiles / Explore; left list "Results for" whole building or a zone. Load profiles and Explore left the Building views (`layout.ts STEP_TABS`, test updated).
+- Group by: the icon tabs are one list (`ApplyPanels.ChooseList .ap-groupby`).
+- Selection bar: what's chosen, Apply (Linzie's word kept, not "Assign"), Edit (opens the details), Clear, To the whole building (`ClearChoice` context).
+- Details lie over the drawing's edge instead of narrowing it (`.mw-over`).
+- 3D "Floors apart": floors lifted, roofs off, every floor's room colours (`Plan3D apart`).
+- Checks: vitest 635 passed / 6 skipped; vite build clean; browser on the clubhouse at 1440×900 (Systems, Results heat flow + load profiles, Spaces floors apart).
+
+## 🔧 Phase 1 clean-up — IN REVIEW 19 Nov 2026 on `sim2/phase1-cleanup` (off `sim2/explore-tab`)
+
+Linzie 19 Nov 19:16 ("Start building phase one"), from the close-out plan (https://claude.ai/artifact/SccdEWHkakPyyQxkhtFX38). UI only; no engine change.
+- No "Results include" switch: the step decides (Fabric the fabric alone, Spaces adds use, Systems/Controls the whole model). Fabric keeps "Rooms at __ °C" in the bar (`ResultsPanel.LevelSwitch`).
+- Status as one chip (`ResultsPanel.StatusChip`): "3 inputs to set", "No weather file", "Run failed"; it opens to the list and the way to fix it (Show on Heat flow, Go to Site).
+- The centre tabs are one "View" dropdown at the end of the results bar (`ModelWorkspace`), wrapping under it when the middle is narrow.
+- Details panel on demand: each step opens with it shut (Shape keeps it); choosing an item only shows it on the drawing; ⤢ beside an item opens its details (`ApplyPanels.ExpandDetails`). Choosing a thing whose rooms are all on another floor moves to that floor (`GeometryLab.toFloorOf`).
+- Flat 3D: no shadows, even light, unlit ground (`Plan3D`).
+- Saving and examples in one row; "Examples" is the one way to open an example (`ModelExamples`).
+- Drawing tool bar and its tip only on Shape; elsewhere Undo/Redo sit in the drawing's corner.
+- Check and Interventions hidden from the navigation until built (`steps.ts SHOWN_STEPS`); their addresses still open the placeholder.
+- Checked: `vitest run` 634 pass; build clean; browser on the clubhouse at 1280×800 (Systems, ⤢ details, 3D caretaker's combi jumps to the first floor, Fabric, Spaces, Site).
+
+## ✅ Merge day: #74, #75, #77, #76 into main — 19 Nov 2026
+
+Linzie 19 Nov 15:27: "merge everything that's been done so far". Merged in order #74 (clubhouse, stacked floors), #75 (step clean-up, saving without sign-in), #77 (inputs), #76 (Explore); 632 tests pass on the combination, build clean; Bridgewater 133.2 on IT15. Fix after the merge: #75's per-step tab lists (`workspace/layout.ts STEP_TABS`) had no 'explore', so the Explore tab showed nowhere; it is now on Systems and Controls beside Load profiles (`workspace/__tests__/layout.test.ts`).
+## 🔧 Overheating (BB101 2018 / TM52), the teaching block, window frames by sun position — IN REVIEW 3 Dec 2026 on `sim2/overheating-bb101`
+
+Linzie, 3 Dec 22:15 (overnight test builds): "can we calculate overheating … go with BB101 criteria for a classroom". Report: `/mnt/project-files/nza-sim/overnight-dec/school_bb101.md`.
+- **Adaptive comfort** (`thermal/engine/comfort.ts`, pure functions): running mean, θcomf = 0.33·θrm + 18.8, category I/II/III, TM52's three criteria and both pass rules (BB101: criterion 1 ≤ 40 h; TM52: two of three). 12 hand-checked tests.
+- **In the run** (`seam.ts summary.overheating`, `run/Overheating.tsx`): every free-running occupied room, all categories, both standards; the panel picks. Cooled rooms are listed as not assessed.
+- **"Open less when cold"** on a window rule (`plan.ts WindowRule.modulation` → the document's venting modulation, Controls step).
+- **Window frames by sun position** (`engine/shading.ts frameBeamFraction / frameDiffuseFactor`, `RunOptions.shading: 'geometric'` on the product run): the plan's shading (fins, overhang and sill round each window) now shades the beam each hour by the sun and the sky by the frame's view; ground-reflected unshaded, as EnergyPlus. Carried into EnergyPlus as shading surfaces round each window at its own size (`toEnergyPlus.ts`). The instant estimate, the referee options and overhangs or fins from today's tool (no window size) keep today's single factor, labelled. Teaching block, Gatwick: sun through framed windows 61.0 MWh vs EnergyPlus 62.3 (unframed 108.6 vs 108.3). 6 hand-calc tests.
+- **Teaching block example** (`docs/examples/teaching_block.plan.json`, from `scripts/example_teaching_block_plan.mts`): 3 storeys, L-shape, 84 rooms, 69 classrooms on four facades, BB101 gains and hours. Sweep: `scripts/overheating_school.mts`.
+- **Classroom referee** (`validation/energyplus/bb101_classroom_*`, `scripts/bb101_classroom_referee.mts`): one classroom against EnergyPlus's airflow network, four window cases; summer BB101 gates pass; winter heating own effect of full-width opening misses (Brief 115's known control-step gap), within 1 % with "open less when cold".
+- Checked: `vitest run src/thermal src/sim2` all pass bar one test updated for the frame; build clean. No change to Bridgewater's anchor (no frames there; the factor path is unchanged).
+- **Heating-season lock-out on window rules** (`ControlEntry.open_min_outdoor_c`, `airflow.ts`, Controls step "Shut below outdoor"): refereed on the classroom against EnergyPlus's airflow network (venting availability from the weather file): heating 1,079 vs 1,101 kWh. Teaching block at 12 °C: heating 17.6 vs EnergyPlus 18.2 MWh (109 without), 41 vs 37 classrooms fail.
+- **The 37 vs 30 gap, found and closed (EnergyPlus side):** the EnergyPlus translator lays every partition and interzone floor/ceiling out at azimuth 0, so in rooms with many partitions (the corridors) EnergyPlus's approximate view factors could not close ("FixViewFactors … unenclosed zone") and its inside long-wave leaked 7.9 MWh a year in four corridors, leaving EnergyPlus about 0.3 K cool. `toEnergyPlus.ts` now gives every zone `ZoneProperty:UserViewFactors:BySurfaceName` with F_ij = A_j/ΣA (the hourly run's own area-weighted star; reciprocal, rows sum to 1), labelled in the notes. Constant-weather gap 0.57 → 0.25 K; teaching block base case now 37 failing classrooms vs EnergyPlus 36 (was 30), heating 108.9 vs 103.2 MWh. This changes EnergyPlus figures for every building; the tower's 243-zone run had no such warning (bedroom peaks within 0.2 K). Remaining ~0.25 K not yet attributed (Rule 13).
+- Not done: DSY weather (CIBSE-licensed); bridging 4× too high on this block waits for PR #85. #86 (office: blinds) conflicts in the glazing loop; agreed #86 first, then #87 combined (frame shades first, blind closes on the shaded sun).
+## 🔧 Student tower stress test — IN REVIEW 3 Dec 2026 on `sim2/student-tower` (includes PR #85's bridging fix)
+
+- Shape: "Copy floor up" copies the active floor N times (new rooms, zones, windows; space types and systems kept).
+- `thermal/engine/tm59.ts`: TM59 Criteria A/B, mechanical 26 °C and corridor 28 °C tests over hourly results (not on screen yet). `comfort.ts` cherry-picked from `sim2/overheating-bb101`.
+- Fixes: false "no space type states hot water" note on stacked plans; the opening-windows-without-a-rule refusal names the room and Controls.
+- Example: `scripts/example_student_tower_plan.mts` (Calder Court, 243 zones), runner `student_tower_run.mts`, `student_tower_tm59.mts`; plan in `docs/examples/student_tower.plan.json`.
+- Checked: fabric 39.5 vs EnergyPlus 39.6 MWh; steady 0 °C within 0.4 %; bridging 235 vs 239 W/K by hand. Report: project files `nza-sim/overnight-dec/student_tower.md`.
+- Known issues: MVHR summer bypass refused by the engine; Spaces level has no fresh air for MVHR buildings; instant estimate omits mechanical ventilation and windows.
 
 ## 🔧 Brief 127: the results explorer (Explore tab): IN REVIEW 19 Nov 2026 on `sim2/127-results-explorer`
 

@@ -97,6 +97,10 @@ export type PlanSystem = {
   /** Brief 137: lighting, dimming to daylight and occupancy sensing (EN 15193-1 F_O, stated). */
   dimming?: PlanDimming | null
   occupancy_fo?: number | null
+  /** 3 Dec 2026 (student tower): ventilation, a heat recovery (0 to 1, MVHR only) and specific fan power (W per l/s)
+   * typed over the template's; null or absent: the template's. */
+  heat_recovery?: number | null
+  sfp?: number | null
 }
 /** Brief 114: a system's pumps as typed; each null is not stated. `default_from`: the source "Use defaults" filled them
  * from, cleared on any edit. `schedule`: a profile key, with runs 'schedule' only. */
@@ -212,6 +216,8 @@ export type FabricElement = 'wall' | 'glazing' | 'door' | 'roof' | 'floor' | 'pa
 export type FabricType = {
   id: string; element: FabricElement; name: string; construction: string | null; u: number | null
   /** Brief 118: the construction set it came from, until changed by hand. */ template?: string | null
+  /** 3 Dec 2026 (glazing only): a g-value the user typed over the construction's (0 to 1); null or absent: the construction's. */
+  g?: number | null
   /** Brief 115 (windows only): how the window opens. Null or left out: it does not open. Every figure typed; null not set. */
   opening?: WindowOpening | null
   /** Brief 115 (windows only): a trickle vent in each window's frame. Null or left out: none. */
@@ -243,6 +249,15 @@ export type WindowRule = {
   hours: string | null
   /** Who opens them: by hand (manual), local controls or the BMS. */
   controller: Controller | null
+  /**
+   * Dec 2026 (BB101 school test): open less when it is cold outside, as EnergyPlus's venting opening factor does (the
+   * engine's `modulation`, Brief 115): fully at or below `full_open_below_dk` of inside − outside difference, only
+   * `min_fraction` of How far at or above `min_open_above_dk`, straight between. Temperature rule only. Null or absent:
+   * the same opening whatever the weather.
+   */
+  modulation?: { full_open_below_dk: number; min_open_above_dk: number; min_fraction: number } | null
+  /** Dec 2026: stay shut while it is colder outside than this, °C (temperature rule only). Null or absent: no limit. */
+  open_min_outdoor_c?: number | null
 }
 export const AIR_TERRAINS = [
   { key: 'open', name: 'Open country (flat, few obstructions)' },
@@ -407,7 +422,7 @@ export type BuildingInputs = {
 }
 /** Hot water, for the whole building (the schema's service-level fields): stored, tap and cold-supply temperatures,
  * daily demand per person or per m² of floor, a circulation pump, and when it is used (shown as 'flat' until changed). Typed; null is not stated. */
-export type DhwInputs = { storage_c: number | null; tap_c: number | null; cold_c: number | null; basis: 'per_person' | 'per_m2' | null; litres: number | null; pump_w: number | null; shape?: 'flat' | 'follow_occupancy' | null }
+export type DhwInputs = { storage_c: number | null; tap_c: number | null; cold_c: number | null; basis: 'per_person' | 'per_m2' | null; litres: number | null; pump_w: number | null; /** Brief 129: or a hot water profile's key. */ shape?: 'flat' | 'follow_occupancy' | (string & {}) | null }
 export const noDhw = (): DhwInputs => ({ storage_c: null, tap_c: null, cold_c: null, basis: null, litres: null, pump_w: null, shape: 'flat' })
 export const noBuildingInputs = (): BuildingInputs => ({ q50: null, tb_multiplier: null, exposure: null })
 
@@ -511,7 +526,7 @@ export type Plan = {
   /** The floor being edited (index into `floors`, 0 = ground). */
   active_floor?: number
   /** 19 Nov 2026 (Linzie: Site is "site exposure, terrain, weather, and some metadata about the project"): the
-   * project's details, said on Site. Words only; nothing is worked out from them. */
+   * project's details, said on Project. Words only; nothing is worked out from them. */
   project_info?: ProjectInfo
   /** Next numbers, so names and ids are never reused within a plan. */
   next: { room: number; zone: number; system: number }
@@ -799,3 +814,41 @@ export function edgesOf(blocks: readonly (readonly XY[])[], pieces: readonly Pie
 }
 
 export const ringArea = (r: readonly XY[]) => area(r)
+
+/**
+ * 3 Dec 2026 (student tower stress test, Linzie: "different geometry, numbers of storeys"): copies of floor `from`
+ * stacked on top of the building, `count` of them, each its outline, rooms, windows and wall types as drawn, so a tower
+ * of repeated floors is drawn once. Every copied room is new, in a new zone named after the original with its floor
+ * ("Bedroom A1 (Third floor)"), and keeps its roof and floor types, space type, systems, emitters and luminaires.
+ * A pitched roof is not copied (a floor under another is flat), its roof parts neither. The plan then edits the top copy.
+ */
+export function copyFloor(plan: Plan, from: number, count = 1): Plan {
+  const fs = floorsOf(plan)
+  const src = fs[from]
+  if (!src || count < 1) return plan
+  let out: Plan = { ...plan, floors: fs, active_floor: plan.active_floor ?? 0 }
+  // Past every id in use, whatever `next` says (a plan put together outside the editor may not keep it).
+  const top = (xs: string[], pre: string) => xs.reduce((m, id) => { const k = new RegExp(`^${pre}(\\d+)$`).exec(id); return k ? Math.max(m, Number(k[1])) : m }, 0)
+  const next = { ...plan.next, room: Math.max(plan.next.room, top(fs.flatMap((f) => f.rooms.map((r) => r.id)), 'r') + 1), zone: Math.max(plan.next.zone, top(plan.zones.map((z) => z.id), 'z') + 1) }
+  let wn = 0
+  const winIds = new Set(fs.flatMap((f) => f.windows.map((w) => w.id)))
+  const newWin = () => { let id: string; do id = `w${++wn}`; while (winIds.has(id)); winIds.add(id); return id }
+  const zones = [...plan.zones]
+  const floors = [...fs]
+  for (let c = 0; c < count; c++) {
+    const k = floors.length
+    const name = FLOOR_NAMES[k] ?? `Floor ${k}`
+    const zoneMap = new Map<string, string>()
+    for (const zid of new Set(src.rooms.map((r) => r.zone))) {
+      const z = zones.find((x) => x.id === zid) ?? blankZone(next.zone)
+      const id = `z${next.zone++}`
+      const base = z.name.replace(/ \((Ground|First|Second|Third|Fourth|Fifth) floor\)$| \(Floor \d+\)$/, '')
+      zones.push({ ...z, id, name: `${base} (${name})` })
+      zoneMap.set(zid, id)
+    }
+    const rooms = src.rooms.map((r) => ({ ...r, id: `r${next.room++}`, zone: zoneMap.get(r.zone)!, name: r.name.replace(/ \((Ground|First|Second|Third|Fourth|Fifth) floor\)$| \(Floor \d+\)$/, '') }))
+    floors.push({ name, blocks: src.blocks.map((b) => b.map((p) => [p[0], p[1]] as XY)), rooms, windows: src.windows.map((w) => ({ ...w, id: newWin() })), wall_spans: src.wall_spans.map((s) => ({ ...s })) })
+  }
+  out = { ...out, floors, zones, next }
+  return onFloor(out, floors.length - 1)
+}

@@ -11,14 +11,14 @@ import { infiltration, ventCoefficient, ventConductance, type Vent } from './air
 import { AIR_LINES, AirflowError, airWeather, buildAirModels, siteTerrain, zoneAirStep, type ZoneAirModel } from './airflow'
 import { outsideFace, outsideFaceZ, rainInputs, skyInfrared, windowLayout } from './outsideConvection'
 import { ScheduleError, scheduleFractions, temperatureHours } from './pumps'
-import { computeBridging } from './bridging'
+import { computeBridging, exposedOutline } from './bridging'
 import { ENGINE_CONSTANTS as K } from './constants'
 import { ElementError, innerElement, layerFaceNode, layerSegments, opaqueElement, windowElement, type ConstructionBody, type Element, type Layer } from './elements'
 import { GroundError, groundHours, groundPlan, type GroundResult } from './ground'
 import { runNetwork } from './network'
 import type { BreakdownLine, DistributionResult, ModelResults, PlantResults, ZoneResults } from './results'
-import { shadingFactor } from './shading'
-import { solarOnSurface, type SolarOptions } from './solar'
+import { checkFrame, frameBeamFraction, frameDiffuseFactor, shadingFactor } from './shading'
+import { solarOnSurface, sunTrack, type SolarOptions } from './solar'
 import { obstructFace, siteShading } from './obstructions'
 import { simpleGlazingAngular, simpleGlazingOptics } from './glazing'
 import type { Weather } from './types'
@@ -111,6 +111,13 @@ export interface RunOptions {
    */
   glazing_solar?: 'g_value' | 'optical'
   /**
+   * How window shading is worked out (Dec 2026). Absent or 'factor': today's tool's correlation, one factor all year by
+   * facade (shading.ts shadingFactor). 'geometric': a window frame (shading.frame) shades the beam by the sun's position
+   * each hour and the sky by the frame's view of it (shading.ts frameBeamFraction / frameDiffuseFactor). Today's
+   * tool's overhang and fins state no window size, so they keep the factor under either.
+   */
+  shading?: 'factor' | 'geometric'
+  /**
    * Share of transmitted solar given straight to the air node (Brief 104 Part 1b). Absent: ISO 52016-1 Annex B's
    * default, ENGINE_CONSTANTS.solar_convective_fraction (0.1). EnergyPlus gives none to the air: all of it lands on
    * the inside surfaces, which pass it on by convection and radiation.
@@ -158,6 +165,11 @@ interface ZoneBuild {
   hasGround: boolean
   /** Floors and ceilings shared with another zone. */
   sharedSlabs: number
+  /** 3 Dec 2026: the slab above and the slab below shared with another zone (a level counts once, however many zones share it). */
+  slabAbove: boolean
+  slabBelow: boolean
+  /** Per glazing surface: its window count, when the document states it (sim2 documents do). */
+  glazingCounts: (number | null)[]
 }
 
 /**
@@ -186,7 +198,7 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
   const surfaceOf: number[] = []  // per element: its surface's index in doc.surfaces (Brief 125)
   const zones: ZoneBuild[] = doc.zones.map(() => ({
     transmittedBySurface: [], solarTransmitted: new Float64Array(H), solarBeam: new Float64Array(H), vents: [], glazingInfo: [],
-    glazingAreas: [], glazingGroups: [], envelopeArea: 0, hasRoof: false, hasGround: false, sharedSlabs: 0,
+    glazingAreas: [], glazingGroups: [], envelopeArea: 0, hasRoof: false, hasGround: false, sharedSlabs: 0, slabAbove: false, slabBelow: false, glazingCounts: [],
   }))
   const seen = new Set<string>()
   // Surfaces with the same orientation see the same sun, and windows with the same orientation, U and g the same
@@ -234,7 +246,14 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
         // loft's eaves), and its area is in the room's envelope for leakage: the air barrier is at the ceiling (P4.2).
         const loftA = doc.zones[za].conditioning === 'unconditioned', loftB = doc.zones[zbZone].conditioning === 'unconditioned'
         if (loftA !== loftB) zones[loftA ? zbZone : za].envelopeArea += s.area_m2
-        else if ((s.kind === 'floor' || s.kind === 'ceiling') && zbZone !== za) { Z.sharedSlabs++; zones[zbZone].sharedSlabs++ }
+        else if ((s.kind === 'floor' || s.kind === 'ceiling') && zbZone !== za) {
+          // 3 Dec 2026 (office and tower stress tests): a level counts once. A room under six rooms has one slab above,
+          // not six; counting surfaces gave it six half-perimeters of intermediate-floor junction.
+          const up = s.kind === 'ceiling'
+          if (up) { Z.slabAbove = true; zones[zbZone].slabBelow = true } else { Z.slabBelow = true; zones[zbZone].slabAbove = true }
+          Z.sharedSlabs = +Z.slabAbove + +Z.slabBelow
+          zones[zbZone].sharedSlabs = +zones[zbZone].slabAbove + +zones[zbZone].slabBelow
+        }
         continue
       }
       Z.envelopeArea += s.area_m2
@@ -252,9 +271,26 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
         const ff = s.frame_fraction
         if (ff == null) throw new ModelError('required', `${path}.frame_fraction`)
         const facade = s.facade
-        const hasShading = !!(s.shading?.overhang?.depth_m || s.shading?.fins?.left_depth_m || s.shading?.fins?.right_depth_m)
-        if (hasShading && facade == null) throw new ModelError('shading needs the facade label', `${path}.facade`)
-        const sf = facade ? shadingFactor(facade, s.shading) : 1
+        const hasShading = !!(s.shading?.overhang?.depth_m || s.shading?.fins?.left_depth_m || s.shading?.fins?.right_depth_m || s.shading?.frame?.depth_m)
+        if (options.shading != null && options.shading !== 'factor' && options.shading !== 'geometric') throw new ModelError("'factor' or 'geometric'", 'options.shading')
+        const geometric = options.shading === 'geometric'
+        const fr = geometric && s.shading?.frame?.depth_m ? s.shading.frame : null
+        if (fr && (s.shading?.overhang?.depth_m || s.shading?.fins?.left_depth_m || s.shading?.fins?.right_depth_m)) {
+          throw new ModelError('a window frame and an overhang or fins on one surface would shade it twice', `${path}.shading`)
+        }
+        if (hasShading && !fr && facade == null) throw new ModelError('shading needs the facade label', `${path}.facade`)
+        if (fr) { try { checkFrame(fr, `${path}.shading.frame`) } catch (e) { throw new ModelError((e as Error).message, `${path}.shading.frame`) } }
+        // Geometric: beam by the sun's position each hour, the sky by the frame's view of it; ground-reflected unshaded
+        // (shading.ts says why).
+        let fb: Float64Array | null = null, fd = 1
+        if (fr && s.tilt_deg <= 90 + 1e-9) {
+          const tr = sunTrack(weather, options.solar)
+          fb = new Float64Array(H)
+          const gs = ((s.azimuth_deg ?? 0) * Math.PI) / 180
+          for (let h = 0; h < H; h++) if (tr.up[h]) fb[h] = frameBeamFraction(fr, tr.sinAlt[h], tr.cosAlt[h], tr.az[h] - gs)
+          fd = frameDiffuseFactor(fr)
+        }
+        let sf = fr ? 1 : facade ? shadingFactor(facade, s.shading) : 1
         const optical = options.glazing_solar === 'optical'
         if (options.glazing_solar != null && options.glazing_solar !== 'g_value' && !optical) throw new ModelError("'g_value' or 'optical'", 'options.glazing_solar')
         const op = optical ? simpleGlazingOptics(u, g, path) : null
@@ -289,13 +325,40 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
             opticalCache.set(ok, o)
           }
           const share = (1 - ff) * sf
-          for (let h = 0; h < H; h++) {
-            w[h] = o.t[h] * share * s.area_m2
-            Z.solarTransmitted[h] += w[h]
-            if (sp?.beam_on_floor) Z.solarBeam[h] += o.beam[h] * share * s.area_m2
-            // Absorbed in the pane, per m² of window: the glass share of the opening only (the frame takes no solar here).
-            a[h] = o.a[h] * share
+          if (fb) {
+            // Shaded by the frame: the beam's transmitted and absorbed parts by the sunlit share, diffuse by the view.
+            let shaded = 0, open = 0
+            for (let h = 0; h < H; h++) {
+              const dif = sun.diffuse[h] + sun.reflected[h], difS = sun.diffuse[h] * fd + sun.reflected[h]
+              const tb = o.beam[h], ab = o.a[h] - dif * ang.a_dif
+              const t = tb * fb[h] + difS * ang.t_dif
+              w[h] = t * share * s.area_m2
+              Z.solarTransmitted[h] += w[h]
+              if (sp?.beam_on_floor) Z.solarBeam[h] += tb * fb[h] * share * s.area_m2
+              a[h] = (ab * fb[h] + difS * ang.a_dif) * share
+              shaded += t; open += o.t[h]
+            }
+            sf = open > 0 ? shaded / open : 1
+          } else {
+            for (let h = 0; h < H; h++) {
+              w[h] = o.t[h] * share * s.area_m2
+              Z.solarTransmitted[h] += w[h]
+              if (sp?.beam_on_floor) Z.solarBeam[h] += o.beam[h] * share * s.area_m2
+              // Absorbed in the pane, per m² of window: the glass share of the opening only (the frame takes no solar here).
+              a[h] = o.a[h] * share
+            }
           }
+        } else if (sun && fb) {
+          const f = g * fw * (1 - ff) * s.area_m2
+          let shaded = 0, open = 0
+          for (let h = 0; h < H; h++) {
+            const beam = sun.direct[h] * fb[h]
+            const t = beam + sun.diffuse[h] * fd + sun.reflected[h]
+            w[h] = t * f; Z.solarTransmitted[h] += w[h]
+            if (sp?.beam_on_floor) Z.solarBeam[h] += Math.min(beam * f, w[h])
+            shaded += t; open += sun.total[h]
+          }
+          sf = open > 0 ? shaded / open : 1
         } else if (sun) {
           const f = g * fw * (1 - ff) * sf * s.area_m2
           for (let h = 0; h < H; h++) { w[h] = sun.total[h] * f; Z.solarTransmitted[h] += w[h] }
@@ -304,6 +367,8 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
         Z.transmittedBySurface.push({ id: s.id, w })
         Z.glazingInfo.push({ surface_id: s.id, g_value: g, frame_fraction: ff, shading_factor: sf })
         Z.glazingAreas.push(s.area_m2)
+        // The schema's window_count is across the facade on each storey: the surface has that many on each of its zone's storeys.
+        Z.glazingCounts.push(s.window_count != null && s.window_count > 0 ? s.window_count * doc.zones[za].storeys : null)
         Z.glazingGroups.push(`${facade ?? ''}|${s.azimuth_deg ?? ''}|${s.tilt_deg}`)
         continue
       }
@@ -445,7 +510,10 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
   const facadeArea = new Map<string, number>()
   for (const Z of built.zones) Z.glazingGroups.forEach((g, j) => facadeArea.set(g, (facadeArea.get(g) ?? 0) + Z.glazingAreas[j]))
   const windowPerimeter = (Z: ZoneBuild) => Z.glazingGroups.reduce((s, g, j) => {
-    const A = facadeArea.get(g)!, a = Z.glazingAreas[j]
+    const A = facadeArea.get(g)!, a = Z.glazingAreas[j], n = Z.glazingCounts[j]
+    // 3 Dec 2026 (tower and office stress tests): a surface that states its windows' count has n windows of a/n m²
+    // each, 4·√(n·a) m of window edge; 4·√A per facade counted a facade of 130 punched windows as one big window.
+    if (n != null && a > 0) return s + 4 * Math.sqrt(n * a)
     return s + (A > 0 && a > 0 ? 4 * Math.sqrt(A) * (a / A) : 0)
   }, 0)
 
@@ -500,6 +568,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
   const makeUp = doc.zones.map((_, zi) => izAir?.make_up.filter((m) => m.zone === zi) ?? [])
   // Air, bridging and ground, per zone.
   const tg = groundTemperature(weather)
+  const exposed = exposedOutline(doc.zones)
   const air = doc.zones.map((zone, zi) => {
     const Z = built.zones[zi]
     const { volume, inf, ventH } = leak[zi]
@@ -515,8 +584,8 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
     const areaUA = elements.reduce((s, e, k) => s + (zoneA[k] === zi && e.boundary !== 'zone' ? e.u_w_per_m2k * e.area_m2 : 0), 0)
     const bridging = computeBridging({
       tb: doc.building.thermal_bridging, polygon: zone.polygon, storeys: zone.storeys, storey_height_m: zone.height_m,
-      glazing_areas_m2: Z.glazingAreas, area_ua_w_per_k: areaUA,
-      ...(network ? { zone_share: { has_roof: Z.hasRoof, has_ground: Z.hasGround, shared_slabs: Z.sharedSlabs, window_perimeter_m: windowPerimeter(Z) } } : {}),
+      glazing_areas_m2: Z.glazingAreas, glazing_counts: Z.glazingCounts, area_ua_w_per_k: areaUA,
+      ...(network ? { zone_share: { has_roof: Z.hasRoof, has_ground: Z.hasGround, shared_slabs: Z.sharedSlabs, window_perimeter_m: windowPerimeter(Z), ...(exposed[zi] ? { exposed: exposed[zi]! } : {}) } } : {}),
     })
     return { volume, inf, ventH, Hve, bridging }
   })
@@ -568,7 +637,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       const d = doc.system_groups.find((x) => x.id === g.dhw_priority_group_id)!
       reserved = new Float64Array(H)
       if (d.enabled) {
-        const a = zoneHotWater(doc, gains, H)
+        const a = zoneHotWater(doc, gains, H, weather.hours)
         if (!a.ok) throw new ModelError(`${a.issues[0].message} (hot water heated first by "${g.id}")`, a.issues[0].path)
         if (a.hw) for (const zid of d.zones) {
           const z = a.hw.zones[zIdx.get(zid)!]
