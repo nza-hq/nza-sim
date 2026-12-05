@@ -184,7 +184,8 @@ describe('EnergyPlus input: overshading (Brief 136)', () => {
     if (!p.ok) throw new Error('prepare')
     const e = p.input.epjson as any
     expect(e['Shading:Site:Detailed']).toBeUndefined()
-    expect(e['Shading:Building:Detailed']).toBeUndefined()
+    // PR #87: a window's frame (overhang, sill, fins) is its own Shading:Building:Detailed; nothing else is.
+    expect(Object.keys(e['Shading:Building:Detailed'] ?? {}).every((k) => /_(overhang|sill|fin_left|fin_right)$/.test(k))).toBe(true)
     expect(e.ShadowCalculation).toBeUndefined()
   })
 
