@@ -29,7 +29,7 @@ const MAX = SLOTS.length
 const OUTDOOR = 'weather.dry_bulb'
 const fmt = (v: number, d = 1) => (Number.isFinite(v) ? (Math.abs(v) < 1e-9 ? 0 : v).toLocaleString('en-GB', { minimumFractionDigits: 0, maximumFractionDigits: d }) : '–')
 const dayLabel = (set: SeriesSet, d: number) => { const h = d * 24; return `${DOW[set.day_of_week[h]!]} ${set.day_of_month[h]} ${MONTHS[set.month[h]! - 1]}` }
-const UNIT_WORDS: Record<SeriesUnit, string> = { kW: 'kW', kWh: 'kWh', '°C': '°C', 'W/m²': 'W/m²', 'm/s': 'm/s', '%': '%', 'kg/h': 'kg/h', 'in use': 'in use (100 = yes)' }
+const UNIT_WORDS: Record<SeriesUnit, string> = { kW: 'kW', kWh: 'kWh', '°C': '°C', 'W/m²': 'W/m²', 'm/s': 'm/s', '%': '%', 'kg/h': 'kg/h', 'in use': 'in use (100 = yes)', COP: 'COP / EER' }
 
 function niceStep(span: number) { const p = 10 ** Math.floor(Math.log10(span / 4 || 1)); for (const m of [1, 2, 2.5, 5, 10]) if (span / (m * p) <= 5) return m * p; return 10 * p }
 function extent(arrs: ArrayLike<number>[], zero: boolean): [number, number] {
@@ -64,6 +64,46 @@ function defaults(set: SeriesSet, zone: string | null): string[] {
   return ids.filter(has)
 }
 
+/**
+ * "See the impact of…" (results views, 5 Dec 2026; Linzie: "see the impact of what we're doing"): ready-made sets that
+ * put a result beside what drives it. Built from what this run holds, so a preset never names a dataset that is not
+ * there. Nothing is worked out but which week to start on (the coldest or warmest week of the weather file).
+ */
+interface Preset { key: string; label: string; ids: string[]; view: View; start?: 'cold' | 'warm' }
+export function presets(set: SeriesSet, room: string | null): Preset[] {
+  const has = (id: string) => set.series.some((s) => s.id === id)
+  const only = (ids: string[]) => ids.filter(has)
+  const out: Preset[] = []
+  const systems = new Map<string, string>()
+  for (const s of set.series) if (s.scope === 'system' && s.owner) systems.set(s.owner, s.owner_name ?? s.owner)
+  for (const [id, name] of systems) {
+    if (!has(`system.${id}.cop`)) continue
+    const eer = set.series.find((s) => s.id === `system.${id}.cop`)!.label.startsWith('EER')
+    out.push({ key: `curve-${id}`, label: `${name}: ${eer ? 'cooling' : 'heat'} given, electricity drawn and ${eer ? 'EER' : 'COP'}`, ids: only([OUTDOOR, `system.${id}.given`, `system.${id}.fuel`, `system.${id}.cop`]), view: 'lines', start: eer ? 'warm' : 'cold' })
+    out.push({ key: `curve-out-${id}`, label: `${name}: ${eer ? 'EER' : 'COP'} against outdoor temperature`, ids: only([OUTDOOR, `system.${id}.cop`]), view: 'outdoor' })
+    if (has(`system.${id}.given`)) out.push({ key: `curve-dur-${id}`, label: `${name}: hours at each output`, ids: only([`system.${id}.given`]), view: 'duration' })
+  }
+  if (room) {
+    const r = (k: string) => `room.${room}.${k}`
+    const name = set.series.find((s) => s.owner === room)?.owner_name ?? room
+    if (has(r('windows_open'))) out.push({ key: `vent-${room}`, label: `${name}: windows, outdoor air and temperature`, ids: only([OUTDOOR, r('operative'), r('windows_open'), r('air_in')]), view: 'lines', start: 'warm' })
+    if (has(r('windows_open'))) out.push({ key: `vent-carpet-${room}`, label: `${name}: when the windows open, across the year`, ids: only([r('windows_open')]), view: 'carpet' })
+    if (has(r('rh'))) out.push({ key: `rh-${room}`, label: `${name}: humidity, drying and humidifying`, ids: only([r('rh'), 'weather.relative_humidity', r('latent'), r('humidify')]), view: 'lines', start: 'cold' })
+    if (has(r('heating'))) out.push({ key: `temp-${room}`, label: `${name}: temperature against its setpoints`, ids: only([OUTDOOR, r('operative'), r('heat_setpoint'), r('cool_setpoint')]), view: 'lines', start: 'warm' })
+  }
+  if (has('building.pv.generated')) out.push({ key: 'pv', label: 'Solar PV against the building\'s electricity', ids: only(['building.pv.generated', 'building.pv.self', 'building.fuel.electricity']), view: 'typical' })
+  const given = [...systems.keys()].filter((id) => has(`system.${id}.given`)).map((id) => `system.${id}.given`)
+  if (has('building.heating')) out.push({ key: 'demand', label: 'Heating demand and what each system gave, by the hour', ids: only(['building.heating', ...given]).slice(0, MAX), view: 'duration' })
+  return out.filter((p) => p.ids.length > 0)
+}
+export function weekOf(set: SeriesSet, warm: boolean): number {
+  const t = set.series.find((s) => s.id === OUTDOOR)?.values
+  if (!t) return 14
+  let best = 0, bv = warm ? -Infinity : Infinity
+  for (let d = 0; d + 7 <= Math.floor(set.hours / 24); d++) { let m = 0; for (let h = d * 24; h < (d + 7) * 24; h++) m += t[h]!; if (warm ? m > bv : m < bv) { bv = m; best = d } }
+  return best
+}
+
 export function Explore({ set, focusZone }: { set: SeriesSet; focusZone: string | null }) {
   const byId = useMemo(() => new Map(set.series.map((s) => [s.id, s])), [set])
   const [picked, setPicked] = useState<string[]>(() => defaults(set, focusZone))
@@ -78,9 +118,20 @@ export function Explore({ set, focusZone }: { set: SeriesSet; focusZone: string 
   // The chosen room on the left drives the defaults; the person's own picks are kept while they are still in the run.
   useEffect(() => { setRoom(focusZone); setPicked(defaults(set, focusZone)) }, [focusZone])
   useEffect(() => { setPicked((p) => { const k = p.filter((id) => byId.has(id)); return k.length ? k : defaults(set, focusZone) }) }, [byId])
+  const [preset, setPreset] = useState('')
+  const pre = useMemo(() => presets(set, room), [set, room])
+  const usePreset = (key: string) => {
+    setPreset(key)
+    const p = pre.find((x) => x.key === key)
+    if (!p) return
+    setPicked(p.ids); setView(p.view)
+    if (p.start) { setPeriod('week'); setStartDay(weekOf(set, p.start === 'warm')) }
+    if (p.view === 'outdoor') setDaily(false)
+    if (p.view === 'carpet') setCarpetId(p.ids[0] ?? null)
+  }
   const sel = picked.map((id) => byId.get(id)).filter((s): s is Series => !!s)
   const colour = (id: string) => SLOTS[picked.indexOf(id) % MAX]!
-  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= MAX ? p : [...p, id]))
+  const toggle = (id: string) => { setPreset(''); setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= MAX ? p : [...p, id])) }
   const rooms = useMemo(() => { const m = new Map<string, string>(); for (const s of set.series) if (s.scope === 'room' && s.owner) m.set(s.owner, s.owner_name ?? s.owner); return [...m] }, [set])
   const systems = useMemo(() => { const m = new Map<string, string>(); for (const s of set.series) if (s.scope === 'system' && s.owner) m.set(s.owner, s.owner_name ?? s.owner); return [...m] }, [set])
   const groups: [string, Series[]][] = [
@@ -114,8 +165,16 @@ export function Explore({ set, focusZone }: { set: SeriesSet; focusZone: string 
         <p className="ex-note">Up to {MAX} at once. Hover a name for where its numbers come from.</p>
       </aside>
       <div className="ex-main">
+        {pre.length > 0 && (
+          <label className="ex-preset">See the impact of{' '}
+            <select value={preset} onChange={(e) => usePreset(e.target.value)} aria-label="See the impact of">
+              <option value="">Choose…</option>
+              {pre.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+            </select>
+          </label>
+        )}
         <div className="lp-fuels" role="group" aria-label="View">
-          {VIEWS.map(([v, l]) => <button key={v} type="button" className={`lp-chip${view === v ? ' on' : ''}`} aria-pressed={view === v} onClick={() => setView(v)}>{l}</button>)}
+          {VIEWS.map(([v, l]) => <button key={v} type="button" className={`lp-chip${view === v ? ' on' : ''}`} aria-pressed={view === v} onClick={() => { setPreset(''); setView(v) }}>{l}</button>)}
         </div>
         <div className="ex-legend">{sel.map((s) => (
           <button key={s.id} type="button" className="ex-tag" onClick={() => toggle(s.id)} title={`Remove · ${s.from}`}>

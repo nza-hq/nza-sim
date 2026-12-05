@@ -11,12 +11,12 @@
  */
 import { readBuildingHourlyW, type ModelResults } from '../../thermal/engine/results'
 import type { SystemsResults } from '../../thermal/engine/systems'
-import { hourlyEndUseLines } from '../../thermal/engine/accounts'
+import { hourlyEndUseLines, type EnergyAccounts } from '../../thermal/engine/accounts'
 import type { ZoneSetpointHours } from '../../thermal/engine/model'
 import type { ModelDocument } from '../../thermal/schema/model'
 import type { Weather } from '../../thermal/engine/types'
 
-export type SeriesUnit = 'kW' | 'kWh' | '°C' | 'W/m²' | 'm/s' | '%' | 'kg/h' | 'in use'
+export type SeriesUnit = 'kW' | 'kWh' | '°C' | 'W/m²' | 'm/s' | '%' | 'kg/h' | 'in use' | 'COP'
 export type SeriesScope = 'weather' | 'building' | 'system' | 'room'
 
 export interface Series {
@@ -56,7 +56,7 @@ const END_USE_WORDS: Record<string, string> = {
 const FUEL_WORDS: Record<string, string> = { electricity: 'electricity', gas: 'gas', oil: 'oil', biomass: 'biomass', district_heating: 'district heat', district_cooling: 'district cooling' }
 const SERVICE_WORDS: Record<string, string> = { heating: 'Heating', cooling: 'Cooling', dhw: 'Hot water', lighting: 'Lighting', small_power: 'Small power', ventilation: 'Ventilation' }
 
-export function seriesCatalogue(doc: ModelDocument, results: ModelResults, weather: Weather, setpoints: (ZoneSetpointHours | null)[], systems: SystemsResults | null): SeriesSet {
+export function seriesCatalogue(doc: ModelDocument, results: ModelResults, weather: Weather, setpoints: (ZoneSetpointHours | null)[], systems: SystemsResults | null, accounts: EnergyAccounts | null = null): SeriesSet {
   const w = weather.hours, H = results.zones[0]?.hourly.heating_w.length ?? w.count
   const month = new Uint8Array(H), day = new Uint8Array(H), hour = new Uint8Array(H), dow = new Uint8Array(H)
   for (let h = 0; h < H; h++) { month[h] = w.month[h]!; day[h] = w.day[h]!; hour[h] = w.hour[h]! - 1; dow[h] = (CUM_DAYS[w.month[h]! - 1]! + w.day[h]! - 1) % 7 }
@@ -87,11 +87,25 @@ export function seriesCatalogue(doc: ModelDocument, results: ModelResults, weath
     }
   }
 
+  // Brief 131 (results views, 5 Dec 2026): the PV arrays' output and where it went, as the accounts worked it out.
+  const pv = accounts?.pv?.ok ? accounts.pv.value : null
+  if (pv) {
+    const b = (id: string, label: string, from: string, v: Float32Array) => add({ id: `building.pv.${id}`, scope: 'building', owner: null, owner_name: null, label, unit: 'kW', agg: 'energy', from }, v)
+    b('generated', 'Solar PV generated', `Every array's AC output (${pv.method})`, kw(pv.ac_w))
+    b('self', 'Solar PV used in the building', 'Each hour, PV up to the building\'s electricity that hour (the accounts\' split)', kw(pv.use.self_w))
+    b('export', 'Solar PV exported', 'Each hour, PV above the building\'s electricity that hour (the accounts\' split)', kw(pv.use.export_w))
+  }
+
   // Systems: what each draws, what a system with a capacity gave its rooms, its pumps.
   const sysName = (id: string) => { const g = doc.system_groups.find((x) => x.id === id); return g?.label || `${SERVICE_WORDS[g?.service ?? ''] ?? 'A'} system` }
   if (systems) for (const g of systems.groups) {
     add({ id: `system.${g.id}.fuel`, scope: 'system', owner: g.id, owner_name: sysName(g.id), label: `${FUEL_WORDS[g.fuel] ? FUEL_WORDS[g.fuel]!.replace(/^./, (c) => c.toUpperCase()) : g.fuel} drawn`, unit: 'kW', agg: 'energy', from: 'The systems engine\'s energy drawn (fuel_w)' }, kw(g.fuel_w))
   }
+  // Brief 130: a heat pump's or chiller's COP (EER) each hour from its curve, part load included; blank where it gave nothing.
+  if (systems) for (const c of systems.curves)
+    add({ id: `system.${c.id}.cop`, scope: 'system', owner: c.id, owner_name: sysName(c.id), label: c.kind === 'chiller' ? 'EER each hour' : 'COP each hour', unit: 'COP', agg: 'mean', from: `The systems engine's hourly ${c.kind === 'chiller' ? 'EER' : 'COP'} (${c.method})` }, f32(c.cop_h))
+  for (const p of results.plants) if (p.flow_c_h)
+    add({ id: `system.${p.id}.flow_c`, scope: 'system', owner: p.id, owner_name: sysName(p.id), label: 'Flow temperature', unit: '°C', agg: 'mean', from: 'The run\'s flow temperature each hour (its curve\'s COP is read there)' }, f32(p.flow_c_h))
   for (const p of results.plants) {
     const a = new Float64Array(H)
     for (const z of p.zones) for (let h = 0; h < H; h++) a[h] += z.given_w[h]!
@@ -122,6 +136,12 @@ export function seriesCatalogue(doc: ModelDocument, results: ModelResults, weath
       r('air_in', 'Outdoor air in', 'kg/h', 'mean', 'The run\'s weather-driven air', f32(z.air.inflow_kg_per_h))
       const open = new Float32Array(H); for (let h = 0; h < H; h++) open[h] = z.air.window_open_fraction[h]! * 100
       r('windows_open', 'Windows open', '%', 'mean', 'The run\'s window opening, % of the widest', open)
+    }
+    // Brief 135: the room's moisture balance, when it states one.
+    if (z.moisture) {
+      r('rh', 'Relative humidity', '%', 'mean', `The run's moisture balance (${z.moisture.method})`, f32(z.moisture.hourly.rh_pct))
+      if (z.moisture.hourly.latent_cooling_w.some((v) => v > 0)) r('latent', 'Drying the air (latent cooling)', 'kW', 'energy', 'The moisture balance\'s dehumidification', kw(z.moisture.hourly.latent_cooling_w))
+      if (z.moisture.hourly.humidification_w.some((v) => v > 0)) r('humidify', 'Humidifying', 'kW', 'energy', 'The moisture balance\'s humidification', kw(z.moisture.hourly.humidification_w))
     }
     for (const p of results.plants) {
       const g = p.zones.find((x) => x.zone_id === z.zone_id)
