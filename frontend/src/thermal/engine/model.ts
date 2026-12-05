@@ -13,12 +13,14 @@ import { outsideFace, outsideFaceZ, rainInputs, skyInfrared, windowLayout } from
 import { ScheduleError, scheduleFractions, temperatureHours } from './pumps'
 import { computeBridging, exposedOutline } from './bridging'
 import { ENGINE_CONSTANTS as K } from './constants'
-import { ElementError, innerElement, layerFaceNode, opaqueElement, windowElement, type ConstructionBody, type Element, type Layer } from './elements'
+import { ElementError, innerElement, layerFaceNode, layerSegments, opaqueElement, windowElement, type ConstructionBody, type Element, type Layer } from './elements'
+import { GroundError, groundHours, groundPlan, type GroundResult } from './ground'
 import { runNetwork } from './network'
-import type { BreakdownLine, ModelResults, PlantResults, ZoneResults } from './results'
-import { shadingFactor } from './shading'
+import type { BreakdownLine, DistributionResult, ModelResults, PlantResults, ZoneResults } from './results'
+import { checkFrame, frameBeamFraction, frameDiffuseFactor, shadingFactor } from './shading'
+import { solarOnSurface, sunTrack, type SolarOptions } from './solar'
+import { obstructFace, siteShading } from './obstructions'
 import { BlindError, blindClosed, blindOptics, checkBlind } from './blinds'
-import { solarOnSurface, type SolarOptions } from './solar'
 import { simpleGlazingAngular, simpleGlazingOptics } from './glazing'
 import type { Weather } from './types'
 import { runZone } from './zone'
@@ -27,7 +29,12 @@ import { calendar, GainsError, zoneGains, type ZoneGains } from './gains'
 import { VentilationError, zoneVentilation, type ZoneVentilation } from './ventilation'
 import { EmitterError, zoneCooling, zoneEmitters, type ZoneCooling, type ZoneEmitters } from './emitters'
 import { zoneHotWater } from './hotWater'
+import { resolveCurve } from './plantCurves'
 import type { NetworkPlant } from './network'
+import { buildInterzoneAir, INTERZONE_METHOD, InterzoneError, type InterzoneAir } from './interzone'
+import { DistributionError, distributionEntries, lossHeat, zoneSources, type LossEntry } from './distribution'
+import { MoistureError, zoneMoisture, type MoisturePath } from './moisture'
+import { rhoAir } from './airflow'
 
 export class ModelError extends Error {
   constructor(message: string, readonly path: string) { super(`${path}: ${message}`); this.name = 'ModelError' }
@@ -105,6 +112,13 @@ export interface RunOptions {
    */
   glazing_solar?: 'g_value' | 'optical'
   /**
+   * How window shading is worked out (Dec 2026). Absent or 'factor': today's tool's correlation, one factor all year by
+   * facade (shading.ts shadingFactor). 'geometric': a window frame (shading.frame) shades the beam by the sun's position
+   * each hour and the sky by the frame's view of it (shading.ts frameBeamFraction / frameDiffuseFactor). Today's
+   * tool's overhang and fins state no window size, so they keep the factor under either.
+   */
+  shading?: 'factor' | 'geometric'
+  /**
    * Share of transmitted solar given straight to the air node (Brief 104 Part 1b). Absent: ISO 52016-1 Annex B's
    * default, ENGINE_CONSTANTS.solar_convective_fraction (0.1). EnergyPlus gives none to the air: all of it lands on
    * the inside surfaces, which pass it on by convection and radiation.
@@ -163,7 +177,9 @@ interface ZoneBuild {
  * Every surface of the document as an element, once (an element between two zones is listed by both), in the order
  * the zones list them. Shared by the one-zone and the network paths, so the two cannot drift (Rule 14's spirit).
  */
-function buildElements(doc: ModelDocument, weather: Weather, library: Record<string, ConstructionBody>, options: RunOptions) {
+function buildElements(doc: ModelDocument, weather: Weather, library: Record<string, ConstructionBody>, options: RunOptions, ground: GroundResult | null = null) {
+  // Brief 133: ISO 13370's equivalent construction for each ground floor (null: today's method).
+  const groundOuter = new Map((ground?.floors ?? []).map((f) => [f.surface_id, f.outer_layers]))
   const H = weather.hours.count
   const zIndex = new Map(doc.zones.map((z, i) => [z.id, i]))
   const body = (key: string, path: string): ConstructionBody => {
@@ -190,11 +206,13 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
   // optics, so each is computed once per run (per-storey documents repeat every facade on every storey). The cached
   // values are the ones each surface computed before; nothing changes but the repetition.
   const sunCache = new Map<string, ReturnType<typeof solarOnSurface>>()
-  const sunOn = (az: number, tilt: number) => {
+  // Brief 136: neighbours, trees and the building's own wings shade surface i (null without doc.obstructions: today's).
+  const shade = siteShading(doc, weather, options.solar)
+  const sunOn = (az: number, tilt: number, i: number) => {
     const k = `${az}|${tilt}`
     let v = sunCache.get(k)
     if (!v) { v = solarOnSurface(weather, az, tilt, options.solar); sunCache.set(k, v) }
-    return v
+    return shade ? shade.irradiance(i, v) : v
   }
   const opticalCache = new Map<string, { t: Float64Array; beam: Float64Array; a: Float64Array }>()
 
@@ -242,7 +260,7 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
       Z.envelopeArea += s.area_m2
       const solar = () => {
         if (s.tilt_deg > 90 + 1e-9) return new Float64Array(H)  // faces down: no sun reaches it in this model
-        return sunOn(s.azimuth_deg ?? 0, s.tilt_deg).total
+        return sunOn(s.azimuth_deg ?? 0, s.tilt_deg, i).total
       }
       if (s.kind === 'glazing') {
         if (s.zone_b !== 'outside') throw new ModelError('glazing must face outside', `${path}.zone_b`)
@@ -254,9 +272,26 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
         const ff = s.frame_fraction
         if (ff == null) throw new ModelError('required', `${path}.frame_fraction`)
         const facade = s.facade
-        const hasShading = !!(s.shading?.overhang?.depth_m || s.shading?.fins?.left_depth_m || s.shading?.fins?.right_depth_m)
-        if (hasShading && facade == null) throw new ModelError('shading needs the facade label', `${path}.facade`)
-        const sf = facade ? shadingFactor(facade, s.shading) : 1
+        const hasShading = !!(s.shading?.overhang?.depth_m || s.shading?.fins?.left_depth_m || s.shading?.fins?.right_depth_m || s.shading?.frame?.depth_m)
+        if (options.shading != null && options.shading !== 'factor' && options.shading !== 'geometric') throw new ModelError("'factor' or 'geometric'", 'options.shading')
+        const geometric = options.shading === 'geometric'
+        const fr = geometric && s.shading?.frame?.depth_m ? s.shading.frame : null
+        if (fr && (s.shading?.overhang?.depth_m || s.shading?.fins?.left_depth_m || s.shading?.fins?.right_depth_m)) {
+          throw new ModelError('a window frame and an overhang or fins on one surface would shade it twice', `${path}.shading`)
+        }
+        if (hasShading && !fr && facade == null) throw new ModelError('shading needs the facade label', `${path}.facade`)
+        if (fr) { try { checkFrame(fr, `${path}.shading.frame`) } catch (e) { throw new ModelError((e as Error).message, `${path}.shading.frame`) } }
+        // Geometric: beam by the sun's position each hour, the sky by the frame's view of it; ground-reflected unshaded
+        // (shading.ts says why).
+        let fb: Float64Array | null = null, fd = 1
+        if (fr && s.tilt_deg <= 90 + 1e-9) {
+          const tr = sunTrack(weather, options.solar)
+          fb = new Float64Array(H)
+          const gs = ((s.azimuth_deg ?? 0) * Math.PI) / 180
+          for (let h = 0; h < H; h++) if (tr.up[h]) fb[h] = frameBeamFraction(fr, tr.sinAlt[h], tr.cosAlt[h], tr.az[h] - gs)
+          fd = frameDiffuseFactor(fr)
+        }
+        let sf = fr ? 1 : facade ? shadingFactor(facade, s.shading) : 1
         const blind = s.blind ?? null
         let blindHours = 0
         if (blind) { try { checkBlind(blind, `${path}.blind`) } catch (e) { if (e instanceof BlindError) throw new ModelError(e.message.slice(e.path.length + 2), e.path); throw e } }
@@ -273,14 +308,15 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
           optics: ang ? { interior_transmitted: (1 - ff) * ang.t_dif, interior_absorbed: (1 - ff) * ang.a_dif + ff } : null,
         }))
         kinds.push(s.kind); surfaceOf.push(i); zoneA.push(za); zoneB.push(null)
+        if (shade) elements[elements.length - 1].f_sky *= shade.skyRatio(i)  // Brief 136: sky view past the obstructions
         const a = new Float64Array(H)
         absorbed.push(a)
-        const sun = s.tilt_deg > 90 + 1e-9 ? null : sunOn(s.azimuth_deg ?? 0, s.tilt_deg)
+        const sun = s.tilt_deg > 90 + 1e-9 ? null : sunOn(s.azimuth_deg ?? 0, s.tilt_deg, i)
         const w = new Float64Array(H)
         if (sun && ang) {
           // Optical: the beam at its own angle of incidence, sky and ground diffuse at the diffuse values (no F_W).
           // Per m² of glass, once per orientation, U and g.
-          const ok = `${s.azimuth_deg ?? 0}|${s.tilt_deg}|${u}|${g}`
+          const ok = `${s.azimuth_deg ?? 0}|${s.tilt_deg}|${u}|${g}|${shade?.key(i) ?? ''}`
           let o = opticalCache.get(ok)
           if (!o) {
             o = { t: new Float64Array(H), beam: new Float64Array(H), a: new Float64Array(H) }
@@ -294,18 +330,42 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
           }
           const share = (1 - ff) * sf
           // A blind people close (blinds.ts): in an hour it is closed, part of the sun through the glass goes back out
-          // and part into the glass; the rest stays in the room as diffuse (no beam on the floor).
+          // and part into the glass; the rest stays in the room as diffuse (no beam on the floor). With a frame
+          // (geometric shading), the frame shades first and the blind closes on the sun that reaches the glass.
           const bo = blind ? blindOptics(blind, ang) : null
+          let shaded = 0, open = 0
           for (let h = 0; h < H; h++) {
-            const closed = blind != null && blindClosed(blind, sun.total[h] * sf)
-            const through = o.t[h] * share
+            let t: number, beamT: number, aa: number, incident: number
+            if (fb) {
+              // Shaded by the frame: the beam's transmitted and absorbed parts by the sunlit share, diffuse by the view.
+              const dif = sun.diffuse[h] + sun.reflected[h], difS = sun.diffuse[h] * fd + sun.reflected[h]
+              const tb = o.beam[h], ab = o.a[h] - dif * ang.a_dif
+              t = tb * fb[h] + difS * ang.t_dif; beamT = tb * fb[h]; aa = ab * fb[h] + difS * ang.a_dif
+              incident = sun.direct[h] * fb[h] + difS
+              shaded += t; open += o.t[h]
+            } else { t = o.t[h]; beamT = o.beam[h]; aa = o.a[h]; incident = sun.total[h] * sf }
+            const closed = blind != null && blindClosed(blind, incident)
+            const through = t * share
             w[h] = through * s.area_m2 * (closed ? 1 - bo!.out - bo!.glass : 1)
             Z.solarTransmitted[h] += w[h]
-            if (sp?.beam_on_floor && !closed) Z.solarBeam[h] += o.beam[h] * share * s.area_m2
+            if (sp?.beam_on_floor && !closed) Z.solarBeam[h] += beamT * share * s.area_m2
             // Absorbed in the pane, per m² of window: the glass share of the opening only (the frame takes no solar here).
-            a[h] = o.a[h] * share + (closed ? through * bo!.glass : 0)
+            a[h] = aa * share + (closed ? through * bo!.glass : 0)
             if (closed && sun.total[h] > 0) blindHours++
           }
+          if (fb) sf = open > 0 ? shaded / open : 1
+        } else if (sun && fb) {
+          if (blind) throw new ModelError("a blind needs the optical window model (glazing_solar 'optical')", `${path}.blind`)
+          const f = g * fw * (1 - ff) * s.area_m2
+          let shaded = 0, open = 0
+          for (let h = 0; h < H; h++) {
+            const beam = sun.direct[h] * fb[h]
+            const t = beam + sun.diffuse[h] * fd + sun.reflected[h]
+            w[h] = t * f; Z.solarTransmitted[h] += w[h]
+            if (sp?.beam_on_floor) Z.solarBeam[h] += Math.min(beam * f, w[h])
+            shaded += t; open += sun.total[h]
+          }
+          sf = open > 0 ? shaded / open : 1
         } else if (sun) {
           if (blind) throw new ModelError("a blind needs the optical window model (glazing_solar 'optical')", `${path}.blind`)
           const f = g * fw * (1 - ff) * sf * s.area_m2
@@ -333,8 +393,10 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
         id: s.id, area_m2: s.area_m2, tilt_deg: s.tilt_deg, boundary: ground ? 'ground' : 'outside',
         layers: b.layers ?? [], stated_u: stated, emissivity: ground ? null : s.thermal_emissivity, path,
         inside_finish: finishLayers(s.inside_finish, library, `${path}.inside_finish`),
+        ...(ground && groundOuter.has(s.id) ? { outer_layers: groundOuter.get(s.id) } : {}),
       }))
       kinds.push(s.kind); surfaceOf.push(i); zoneA.push(za); zoneB.push(null)
+      if (shade && outside) elements[elements.length - 1].f_sky *= shade.skyRatio(i)  // Brief 136
       const a = new Float64Array(H)
       if (outside) {
         const alpha = s.solar_absorptance
@@ -355,7 +417,7 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
       })
     }
   })
-  return { elements, kinds, surfaceOf, zoneA, zoneB, insideAlpha, insideAlphaB, absorbed, zones }
+  return { elements, kinds, surfaceOf, zoneA, zoneB, insideAlpha, insideAlphaB, absorbed, zones, shade }
 }
 
 /** One zone's run in a common shape, from either solver. */
@@ -368,8 +430,12 @@ interface Solved {
   closure_wh: Float64Array
   /** Brief 115: each weather-driven air line's heat, W (AIR_LINES order). */
   air_lines_w?: Float64Array[]
+  /** Brief 132: the stores' and pipes' heat into the room's air, W (network only). */
+  source_w?: Float64Array
   /** Heat into the zone from the others per hour, W (zeros on Engine 1's solver: one zone). */
   interzone_w: Float64Array
+  /** Brief 138: per interzone_air link (InterzoneAir.links), the heat into its `to` zone each hour, W. */
+  interzone_air_link_w?: Float64Array[]
   /** Per element of the model: its outside terms over the run, kWh (null when not this zone's). */
   element: (k: number) => { boundary_kwh: number; solar_absorbed_kwh: number; sky_kwh: number } | null
   /** Per element: heat into this zone across it from another zone over the run, kWh (null when not shared by this zone and another). */
@@ -405,21 +471,45 @@ export function surfaceLayers(s: Pick<Surface, 'construction_ref' | 'inside_fini
 export function runModel(doc: ModelDocument, weather: Weather, library: Record<string, ConstructionBody>, options: RunOptions): ModelResults {
   const t0 = now()
   const H = weather.hours.count
-  const built = buildElements(doc, weather, library, options)
+  // Brief 133: the ground by ISO 13370 (null under 'annual_mean_outdoor': today's run, unchanged).
+  let ground: GroundResult | null
+  try { ground = groundPlan(doc, weather, library, (ref, p) => finishLayers(ref, library, p)) } catch (e) {
+    if (e instanceof GroundError || e instanceof ElementError) throw new ModelError(e.message.slice(e.path.length + 2), e.path)
+    throw e
+  }
+  const built = buildElements(doc, weather, library, options, ground)
+  const groundEl = ground ? groundHours(ground, weather, built.elements.map((e) => e.id), built.elements.map((e) => e.boundary)) : null
   const { elements, zoneA, zoneB, insideAlpha, insideAlphaB, absorbed } = built
   const sp = options.surface_physics ?? null
   const Zn = doc.zones.length
   // Brief 120: each enabled heating or cooling system with a stated capacity limits its zones (decision 3: only where
   // stated). 'none' lifts it with the emitters' limits. A stated capacity of 0 or less is refused by name.
   const plantGroups = options.emitter_limit === 'none' ? [] : doc.system_groups.map((g, i) => ({ g, i }))
-    .filter(({ g }) => g.enabled && (g.service === 'heating' || g.service === 'cooling') && g.capacity_kw != null)
-  for (const { g, i } of plantGroups) if (!(g.capacity_kw! > 0)) throw new ModelError('must be above 0 (kW), or left empty for no limit', `system_groups[${i}].capacity_kw`)
+    .filter(({ g }) => g.enabled && (g.service === 'heating' || g.service === 'cooling') && (g.capacity_kw != null || g.performance != null))
+  for (const { g, i } of plantGroups) if (g.capacity_kw != null && !(g.capacity_kw > 0)) throw new ModelError('must be above 0 (kW), or left empty for no limit', `system_groups[${i}].capacity_kw`)
+  // Brief 130: a heat pump's or chiller's curve gives its output each hour (plantCurves.ts); one with a library curve
+  // keeps its capacity_kw. A curve that does not read is refused by its first issue's path.
+  const curveCap = new Map<number, Float64Array | null>()
+  for (const { g, i } of plantGroups) {
+    if (g.performance == null) continue
+    const a = resolveCurve(doc, i, weather.hours)
+    if (!a.ok) throw new ModelError(a.issues[0].message, a.issues[0].path)
+    curveCap.set(i, a.curve.cap_w)
+  }
   // Sub-hourly steps and TARP convection run on the network solver (one zone is a network of one: multizone.test (c)).
   // Underfloor heating in a floor (Brief 109) is Engine 2's: its heat enters a node inside the element. So are
   // system capacities (Brief 120): their limits are shared among zones within the step.
   // Brief 115: weather-driven air is worked out every step from the room's temperature, on the network solver.
   const weatherAir = doc.building.air.method === 'weather_driven'
-  const network = weatherAir || plantGroups.length > 0 || Zn > 1 || elements.some((e) => e.boundary === 'zone') || (options.time_step?.steps_per_hour ?? 1) > 1
+  // Brief 132: hot water store and pipework losses stated on the systems; a loss in a room is a held-temperature source
+  // in the room's air, solved with it (network.ts `source`), so it runs on the network solver.
+  let losses: LossEntry[]
+  try { losses = distributionEntries(doc, weather.hours) } catch (e) {
+    if (e instanceof DistributionError) throw new ModelError(e.message.slice(e.path.length + 2), e.path)
+    throw e
+  }
+  const sources = zoneSources(losses, Zn, H)
+  const network = sources.some((x) => x != null) || weatherAir || plantGroups.length > 0 || Zn > 1 || elements.some((e) => e.boundary === 'zone') || (options.time_step?.steps_per_hour ?? 1) > 1
     || options.surface_physics?.inside_convection === 'tarp' || options.surface_physics?.outside_convection === 'doe2' || options.air_heat_capacity === 'outdoor' || doc.zones.some((z) => z.emitters.some((e) => e.kind === 'underfloor'))
 
   // The window junction over several zones: 4√A per facade (all its glazing, every zone), shared out by area. On one
@@ -435,17 +525,6 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
     return s + (A > 0 && a > 0 ? 4 * Math.sqrt(A) * (a / A) : 0)
   }, 0)
 
-  // Mechanical and natural ventilation per zone (Brief 105 Part 3).
-  let mech: ZoneVentilation[][] = doc.zones.map(() => [])
-  if (options.ventilation === 'document') {
-    try { mech = zoneVentilation(doc, weather.hours) } catch (e) {
-      if (e instanceof VentilationError) throw new ModelError(e.message.slice(e.path.length + 2), e.path)
-      throw e
-    }
-  } else if (options.ventilation != null && options.ventilation !== 'none') {
-    throw new ModelError(`unknown value ${JSON.stringify(options.ventilation)} ('none' or 'document')`, 'options.ventilation')
-  }
-
   // Brief 115: weather-driven air, per zone (built before the conductances: a room with no outside wall keeps today's
   // leakage, review F4).
   let airModels: ZoneAirModel[] | null = null
@@ -457,24 +536,56 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       throw e
     }
   }
-  // Review F3/F4: an extract fan is in the room's air balance when the room has outside paths (leakage on its walls,
-  // vents, windows); an inner room with none keeps today's leakage and its fan's own conductance, as before.
-  const mevInBalance = doc.zones.map((_, zi) => !!airModels && airModels[zi].cracks.length + airModels[zi].vents.length + airModels[zi].windows.length > 0)
-  // Air, bridging and ground, per zone.
-  const tg = groundTemperature(weather)
-  const exposed = exposedOutline(doc.zones)
-  const air = doc.zones.map((zone, zi) => {
+  // Each zone's air leakage and vents, worked out once: its conductance below, and (Brief 134) the outdoor air a CO₂
+  // balance counts as already diluting the room. Under weather-driven air the leakage is worked out each step (airAt)
+  // and is not known here, so a CO₂ balance there counts no leakage (said in the fans' method).
+  const leak = doc.zones.map((zone, zi) => {
     const Z = built.zones[zi]
     const path = `zones[${zi}]`
     const volume = zone.area_m2 * zone.height_m
     // Brief 115: under weather-driven air, leakage and vents are worked out each step (airAt below), not here.
     const inf = weatherAir && !airModels![zi].fixed_leakage ? { source: 'q50' as const, ach: 0, h_w_per_k: 0 } : infiltration({ q50: zone.infiltration_q50, ach: zone.infiltration_ach, envelope_area_m2: Z.envelopeArea, volume_m3: volume, path })
     const ventH = ventConductance(Z.vents.map((v) => v.m3s_per_ms), weather.hours.wind_speed, H)
+    return { volume, inf, ventH }
+  })
+  const co2Air = doc.zones.map((z, zi) => (z.ventilation.some((v) => v.enabled && v.runs === 'demand' && v.demand_co2 != null)
+    ? { m3s: Float64Array.from({ length: H }, (_, h) => (leak[zi].inf.h_w_per_k + leak[zi].ventH[h]) / K.rho_c_air), leakage: weatherAir && !airModels![zi].fixed_leakage ? 'not_counted' as const : 'counted' as const }
+    : null))
+
+  // Mechanical and natural ventilation per zone (Brief 105 Part 3).
+  let mech: ZoneVentilation[][] = doc.zones.map(() => [])
+  if (options.ventilation === 'document') {
+    try { mech = zoneVentilation(doc, weather.hours, co2Air.map((a) => a?.m3s ?? null)) } catch (e) {
+      if (e instanceof VentilationError) throw new ModelError(e.message.slice(e.path.length + 2), e.path)
+      throw e
+    }
+  } else if (options.ventilation != null && options.ventilation !== 'none') {
+    throw new ModelError(`unknown value ${JSON.stringify(options.ventilation)} ('none' or 'document')`, 'options.ventilation')
+  }
+
+  // Review F3/F4: an extract fan is in the room's air balance when the room has outside paths (leakage on its walls,
+  // vents, windows); an inner room with none keeps today's leakage and its fan's own conductance, as before.
+  const mevInBalance = doc.zones.map((_, zi) => !!airModels && airModels[zi].cracks.length + airModels[zi].vents.length + airModels[zi].windows.length > 0)
+  // Brief 138: air between rooms (interzone.ts). Review M2: a transfer drawn by an extract fan moves that much of the
+  // fan's make-up air from the receiving room to the source room (their own lines, in the conductance to outdoor air).
+  let izAir: InterzoneAir | null = null
+  try { izAir = buildInterzoneAir(doc, weather, { mech: options.ventilation === 'document' ? mech : null, weather_driven: weatherAir }) } catch (e) {
+    if (e instanceof InterzoneError) throw new ModelError(e.message.slice(e.path.length + 2), e.path)
+    throw e
+  }
+  const makeUp = doc.zones.map((_, zi) => izAir?.make_up.filter((m) => m.zone === zi) ?? [])
+  // Air, bridging and ground, per zone.
+  const tg = groundTemperature(weather)
+  const exposed = exposedOutline(doc.zones)
+  const air = doc.zones.map((zone, zi) => {
+    const Z = built.zones[zi]
+    const { volume, inf, ventH } = leak[zi]
     const Hve = new Float64Array(H)
     for (let h = 0; h < H; h++) {
       let m = 0
       // Review F3: under weather-driven air an extract fan is in the pressure balance instead (airAt), not here.
       for (const v of mech[zi]) if (!(mevInBalance[zi] && v.kind === 'mev')) m += v.h_w_per_k[h]
+      for (const mu of makeUp[zi]) m += mu.w_per_k[h]
       Hve[h] = inf.h_w_per_k + ventH[h] + m
     }
     // Σ U·A of the zone's envelope (the legacy α bridging mode only): elements facing outside or the ground.
@@ -519,7 +630,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
   let gains: (ZoneGains | null)[] = doc.zones.map(() => null)
   if (options.internal_gains === 'profiles') {
     if (options.other_gains) throw new ModelError('give internal gains from the document or reference-case other gains, not both', 'options.other_gains')
-    try { gains = zoneGains(doc, weather.hours) } catch (e) {
+    try { gains = zoneGains(doc, weather.hours, weather.header) } catch (e) {
       if (e instanceof GainsError) throw new ModelError(e.message.slice(e.path.length + 2), e.path)
       throw e
     }
@@ -534,7 +645,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       const d = doc.system_groups.find((x) => x.id === g.dhw_priority_group_id)!
       reserved = new Float64Array(H)
       if (d.enabled) {
-        const a = zoneHotWater(doc, gains, H)
+        const a = zoneHotWater(doc, gains, H, weather.hours)
         if (!a.ok) throw new ModelError(`${a.issues[0].message} (hot water heated first by "${g.id}")`, a.issues[0].path)
         if (a.hw) for (const zid of d.zones) {
           const z = a.hw.zones[zIdx.get(zid)!]
@@ -546,11 +657,14 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
     // Review F6: hot water heated first takes at most the plant's capacity; above it, the taps get that hour's share
     // `hw_frac` (Systems serves only that, and the rest is shown short). The rooms then get nothing that hour.
     let hwFrac: Float64Array | null = null
+    const capH = curveCap.get(i) ?? null  // Brief 130: the curve's output each hour, else capacity_kw
+    const capW = capH ? capH.reduce((a, b) => Math.max(a, b), 0) : g.capacity_kw! * 1000
     if (reserved) {
-      const cap = g.capacity_kw! * 1000
-      for (let h = 0; h < H; h++) if (reserved[h] > cap) { hwFrac ??= new Float64Array(H).fill(1); hwFrac[h] = cap / reserved[h]; reserved[h] = cap }
+      for (let h = 0; h < H; h++) if (reserved[h] > (capH ? capH[h] : capW)) {
+        const cap = capH ? capH[h] : capW
+        hwFrac ??= new Float64Array(H).fill(1); hwFrac[h] = cap / reserved[h]; reserved[h] = cap }
     }
-    return { id: g.id, service: g.service as 'heating' | 'cooling', cap_w: g.capacity_kw! * 1000, zones: g.zones.map((z) => ({ zone: zIdx.get(z)!, share: g.share_pct / 100 })), reserved_w: reserved, flow: null, hw_group: g.dhw_priority_group_id ?? null, hw_frac: hwFrac }
+    return { id: g.id, service: g.service as 'heating' | 'cooling', cap_w: capW, cap_w_h: capH, zones: g.zones.map((z) => ({ zone: zIdx.get(z)!, share: g.share_pct / 100 })), reserved_w: reserved, flow: null, hw_group: g.dhw_priority_group_id ?? null, hw_frac: hwFrac }
   })
   // Review F1 (Linzie, 16 Nov 19:48): each zone's share of heating (cooling) on enabled systems with no capacity; they
   // top up a short plant's deficit in the zone.
@@ -623,6 +737,9 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       if (e instanceof ElementError) throw new ModelError(e.message.slice(e.path.length + 2), p)
       throw e
     }
+    // Brief 133: ISO 13370's soil and virtual layer sit outside the construction, so its nodes come after theirs.
+    const gOuter = ground?.floors.find((f) => f.surface_id === s.id)?.outer_layers
+    if (gOuter && el.boundary === 'ground') node += layerSegments(gOuter, p).length
     if (el.boundary === 'zone') {
       // A floor between two zones: its layers run from zone_b's face to zone_a's, and each half's heat is its zone's.
       const mid = Math.floor((el.c.length - 2) / 2)
@@ -646,7 +763,8 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
         if (e.boundary !== 'outside') return null
         const s = doc.surfaces[built.surfaceOf[k]]
         // Brief 126: the emissivity the element was built with (a window under EnergyPlus's model: its 0.84).
-        return outsideFace(outsideFaceZ(doc.zones[zoneA[k]], s.tilt_deg), terrain, s.azimuth_deg ?? 0, s.tilt_deg, e.kind === 'window', e.h_re / K.h_re_per_emissivity)
+        const f = outsideFace(outsideFaceZ(doc.zones[zoneA[k]], s.tilt_deg), terrain, s.azimuth_deg ?? 0, s.tilt_deg, e.kind === 'window', e.h_re / K.h_re_per_emissivity)
+        return built.shade ? obstructFace(f, built.shade.skyRatio(built.surfaceOf[k])) : f  // Brief 136
       }),
       weather: {
         wind_speed: weather.hours.wind_speed, wind_direction: weather.hours.wind_direction, w: wx.w, pressure: weather.hours.pressure, ...rainInputs(weather.hours),
@@ -675,7 +793,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
     const zone = doc.zones[0], Z = built.zones[0], a = air[0]
     const run = runZone({
       elements, air_capacity_j_per_k: K.rho_c_air * a.volume + zone.internal_heat_capacity_j_per_k_m2 * zone.area_m2,
-      bridging_w_per_k: a.bridging.total_w_per_k, hours: H, theta_e: weather.hours.dry_bulb, theta_ground: tg,
+      bridging_w_per_k: a.bridging.total_w_per_k, hours: H, theta_e: weather.hours.dry_bulb, theta_ground: tg, ...(groundEl ? { theta_ground_by_element: groundEl } : {}),
       ventilation_w_per_k: a.Hve, solar_absorbed_w_per_m2: absorbed, solar_transmitted_w: Z.solarTransmitted,
       inside_solar_absorptance: insideAlpha, solar_convective_fraction: options.solar_convective_fraction,
       other_gains: options.other_gains ?? gainsIn(0), setpoints: { heat_c: zone.setpoints.heat_c, cool_c: zone.setpoints.cool_c }, setpoint_hours: hoursOf[0]?.hourly ?? null,
@@ -712,6 +830,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
         initial_c: zone.setpoints.heat_c ?? weather.hours.dry_bulb[0],
         heating_cap_w: capOf(zi), heating_cap_at: capAtOf(zi), heating_convective_fraction: hcfHeatOf(zi), cooling_cap_w: coolCapOf(zi),
         heating_source: sourceOf(zi),
+        ...(sources[zi] ? { source: sources[zi] } : {}),
         ...(weatherAir ? { air_at: airAtOf(zi), air_lines: AIR_LINES.length } : {}),
       })),
       elements: elements.map((element, k) => ({
@@ -719,7 +838,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
         inside_solar_absorptance: insideAlpha[k], inside_solar_absorptance_b: insideAlphaB[k],
         window_height_m: element.kind === 'window' ? windowHeightOf(k) : null,
       })),
-      hours: H, theta_e: weather.hours.dry_bulb, theta_ground: tg, control: options.control,
+      hours: H, theta_e: weather.hours.dry_bulb, theta_ground: tg, ...(groundEl ? { theta_ground_by_element: groundEl } : {}), control: options.control,
       hc_convective_fraction: options.hc_convective_fraction, solar_convective_fraction: options.solar_convective_fraction,
       warmup_days: options.warmup_days,
       steps_per_hour: options.time_step?.steps_per_hour, theta_e_between: options.time_step?.theta_e_between,
@@ -728,6 +847,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       outdoor_air: options.air_heat_capacity === 'outdoor' ? { pressure: weather.hours.pressure, w: airWeather(weather.hours, weather.header.elevation).w } : null,
       outside_convection: sp?.outside_convection === 'doe2' ? outsideFilm() : null,
       plants, plant_free_share: plants.length ? freeShare : null,
+      interzone_air: izAir ? { links: izAir.links, at: izAir.at } : null,
     })
     plantRun = run.plants
     plantLimited = run.zones.map((z) => z.plant_limited ?? null)
@@ -738,6 +858,8 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       bridging_w: z.terms.bridging_w, ventilation_w: z.terms.ventilation_w, solar_lost_w: z.terms.solar_lost_w,
       other_gains_w: z.terms.other_gains_w, storage_w: z.terms.storage_w, closure_wh: z.closure_wh, interzone_w: z.terms.interzone_w,
       air_lines_w: z.terms.air_lines_w,
+      interzone_air_link_w: run.interzone_air_w,
+      source_w: z.terms.source_w,
       // The network sums the hours in the same order as kwhOf, so the values are the same sums.
       element: (k) => {
         if (zoneA[k] !== zi || elements[k].boundary === 'zone') return null
@@ -764,6 +886,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
     // Mechanical ventilation shares it too, one line per entry (Brief 105 Part 3).
     let infW = 0, ventW = 0
     const mechW = mech[zi].map(() => 0)
+    const muW = makeUp[zi].map(() => 0)
     const al = run.air_lines_w
     for (let h = 0; h < H; h++) {
       // Brief 115: weather-driven air reports its own lines; the rest of the ventilation is the mechanical entries'.
@@ -773,6 +896,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       if (tot > 0) {
         infW += (v * a.inf.h_w_per_k) / tot; ventW += (v * a.ventH[h]) / tot
         mech[zi].forEach((m, j) => { if (!(mevInBalance[zi] && m.kind === 'mev')) mechW[j] += (v * m.h_w_per_k[h]) / tot })
+        makeUp[zi].forEach((m, j) => { muW[j] += (v * m.w_per_k[h]) / tot })
       }
     }
     if (al) { infW += kwh(al[0]) * 1000; ventW += kwh(al[1]) * 1000 }
@@ -805,6 +929,21 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
     if (options.other_gains) lines.push({ term: 'other_gains', surface_id: null, kwh: kwh(run.other_gains_w) })
     // One line per gain profile (Rule 9): their sum is the gain the solver took (the closure checks the integrand).
     for (const g of gains[zi]?.gains ?? []) lines.push({ term: `${g.kind}_gains`, surface_id: null, profile_id: g.profile_id, kwh: kwh(g.w) })
+    // Brief 138: air from other rooms, one line per opening into this zone (its links' heat summed).
+    const izOpen: NonNullable<ZoneResults['interzone_air']>['openings'] = []
+    if (izAir) {
+      const rep = izAir.report()
+      izAir.openings.forEach((o, i) => {
+        if (o.zone_a !== zi && o.zone_b !== zi) return
+        let q = 0
+        izAir!.links.forEach((l, j) => { if (l.opening === i && l.to === zi) q += kwh(run.interzone_air_link_w![j]) })
+        lines.push({ term: 'interzone_air', surface_id: null, opening_id: o.id, kwh: q })
+        makeUp[zi].forEach((m, j) => { if (m.opening === i) lines.push({ term: 'transfer_make_up', surface_id: null, opening_id: o.id, kwh: muW[j] / 1000 }) })
+        izOpen.push({ id: o.id, kind: o.kind, other_zone_id: doc.zones[o.zone_a === zi ? o.zone_b : o.zone_a].id, mean_flow_m3_per_h: rep[i].mean_flow_m3_per_h, hours_open: rep[i].hours_open })
+      })
+    }
+    // Brief 132: one line per hot water store or pipe run in the room, from the room's own air (their sum is the run's source_w).
+    for (const e of losses) if (e.zone_index === zi) lines.push({ term: e.kind === 'store' ? 'store_loss_gains' : 'pipework_gains', surface_id: null, loss_id: `${e.group_id}/${e.id}`, kwh: kwh(lossHeat(e, run.theta_air)) })
     lines.push({ term: 'storage', surface_id: null, kwh: -kwh(run.storage_w) })
 
     let mn = Infinity, mx = -Infinity, mean = 0, maxClosure = 0
@@ -854,6 +993,36 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       if (e instanceof ModelError && Zn > 1) throw new ModelError(e.message, `zones[${zi}].${e.path}`)
       throw e
     }
+    // Brief 135: the room's moisture balance (moisture.ts), when it states one, on the outdoor air the run used.
+    let moisture: ZoneResults['moisture']
+    if (zone.moisture) {
+      const wOut = airWeather(weather.hours, weather.header.elevation).w
+      const rho = Float64Array.from({ length: H }, (_, h) => rhoAir(weather.hours.pressure[h], weather.hours.dry_bulb[h], wOut[h]))
+      const kg = (m3s: (h: number) => number) => Float64Array.from({ length: H }, (_, h) => m3s(h) * rho[h])
+      const paths: MoisturePath[] = []
+      if (a.inf.h_w_per_k > 0) paths.push({ line: 'infiltration', id: null, kg_s: kg(() => a.inf.h_w_per_k / K.rho_c_air), recovery: 0 })
+      if (Z.vents.length) paths.push({ line: 'permanent_vents', id: null, kg_s: kg((h) => a.ventH[h] / K.rho_c_air), recovery: 0 })
+      mech[zi].forEach((m) => {
+        if (mevInBalance[zi] && m.kind === 'mev') return
+        const j = zone.ventilation.findIndex((v) => v.id === m.id)
+        const lr = m.kind === 'mvhr' ? zone.ventilation[j].recovery_latent_pct ?? 0 : 0
+        if (!(lr >= 0 && lr <= 100)) throw new ModelError('must be 0 to 100', `zones[${zi}].ventilation[${j}].recovery_latent_pct`)
+        paths.push({ line: 'mechanical_ventilation', id: m.id, kg_s: kg((h) => m.flow_m3s * m.running[h]), recovery: lr / 100 })
+      })
+      if (weatherAir && !airModels![zi].fixed_leakage) paths.push({ line: 'weather_driven_air', id: null, kg_s: Float64Array.from(airInflow[zi], (x) => x / 3600), recovery: 0 })
+      try {
+        moisture = zoneMoisture({
+          doc, zi, weather, steps_per_hour: options.time_step?.steps_per_hour ?? 1, between: options.time_step?.theta_e_between ?? 'hold', warmup_days: options.warmup_days,
+          theta_air: run.theta_air, cooling_w: run.cooling_w, paths, occupancy: gains[zi]?.occupancy ?? null, gains_on: options.internal_gains === 'profiles',
+          setpoint_hours: sh, schedule: (ref, p) => scheduleFractions(doc, ref, weather.hours, p),
+        }) ?? undefined
+      } catch (e) {
+        if (e instanceof MoistureError || e instanceof ScheduleError) throw new ModelError(e.message.slice(e.path.length + 2), e.path)
+        throw e
+      }
+      // Integration (Briefs 135 × 138): air from other rooms carries heat in the run but no moisture in this balance; said.
+      if (moisture && izAir?.openings.some((o) => o.zone_a === zi || o.zone_b === zi)) moisture.assumes.push('air from other rooms through doors, grilles or transfers (interzone_air) carries their heat in the run, but no moisture in this balance; a fan-drawn transfer\'s outdoor make-up air stays with the extract fan\'s room here (not moved to the source room as in the heat balance) (not modelled)')
+    }
     const r: ZoneResults = {
       engine: network ? 'thermal-2' : 'thermal-1', zone_id: zone.id, constants: K,
       conductances: {
@@ -879,7 +1048,10 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       },
       emitters: em ? { cap_w: em.cap_w, radiant_fraction: em.radiant_fraction, hours_at_cap: atCap, emitters: em.emitters, slab: em.slab } : null,
       cooling_units: cu ? { cap_w: cu.cap_w, hours_at_cap: atCoolCap, units: cu.units } : null,
+      ...(co2Air[zi] ? { co2_air: co2Air[zi]! } : {}),
       ...(weatherAir ? { air: { inflow_kg_per_h: airInflow[zi], window_open_fraction: airOpen[zi], hours_windows_open: airOpen[zi].reduce((t, x) => t + (x > 0 ? 1 : 0), 0), extract_in_balance: mevInBalance[zi], leakage: airModels![zi].fixed_leakage ? 'q50_over_20' as const : 'weather' as const } } : {}),
+      ...(izOpen.length ? { interzone_air: { method: { buoyancy: INTERZONE_METHOD.buoyancy, transfer: INTERZONE_METHOD.transfer, air: INTERZONE_METHOD.air, make_up: INTERZONE_METHOD.make_up }, openings: izOpen } } : {}),
+      ...(moisture ? { moisture } : {}),
       breakdown: lines,
       closure,
       run_ms,
@@ -906,15 +1078,30 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       id: p.id, service: p.service, cap_w: p.cap_w, peak_ask_w: peak, hours_short: hrs, ask_kwh: ask / 1000, delivered_kwh: del / 1000,
       asked_not_given_step_sum_kwh: byMonth.reduce((a, b) => a + b, 0), reserved_kwh: res / 1000, peak_reserved_w: resPeak, asked_not_given_step_sum_kwh_by_month: byMonth,
       min_flow_c: r.flow_c ? minFlow : null,
+      flow_c_h: r.flow_c && curveCap.has(plantGroups[k].i) ? r.flow_c : null,
       zones: p.zones.map(({ zone, share }, j) => ({ zone_id: doc.zones[zone].id, share, given_w: r.zone_w[j] })),
     }
   })
-  return { engine: network ? 'thermal-2' : 'thermal-1', zones, solver, run_ms, plants: plantResults }
+  // Brief 132: each store and pipe run over the year, from the air of the room it is in (or its stated or outdoor air).
+  const distribution: DistributionResult[] = losses.map((e) => {
+    const amb = e.location.kind === 'zone' ? solved[e.zone_index!].theta_air : e.location.kind === 'outdoor' ? weather.hours.dry_bulb : new Float64Array(H).fill(e.location.ambient_c)
+    const w = lossHeat(e, amb)
+    let useful = 0
+    if (e.zone_index != null) { const hw = solved[e.zone_index].heating_w; for (let h = 0; h < H; h++) if (hw[h] > 0) useful += w[h] }
+    const kwhAll = kwhOf(w)
+    return {
+      group_id: e.group_id, kind: e.kind, id: e.id, label: e.label, end_use: e.end_use, zone_id: e.zone_index == null ? null : doc.zones[e.zone_index].id,
+      location: e.location.kind, water_c: e.water_c, coefficient_w_per_k: e.coefficient_w_per_k, w_per_m_k: e.w_per_m_k, length_m: e.length_m,
+      hours_hot: e.hours_hot, heat_w: w, kwh: kwhAll, into_room_kwh: e.zone_index == null ? 0 : kwhAll, useful_kwh: useful / 1000, method: e.method, default_from: e.default_from,
+    }
+  })
+  return { engine: network ? 'thermal-2' : 'thermal-1', zones, solver, run_ms, plants: plantResults, ...(built.shade ? { obstructions: built.shade.results() } : {}), ...(ground ? { ground } : {}), ...(distribution.length ? { distribution } : {}) }
 }
 
 /**
- * The ground's boundary temperature, °C: building.site.ground.method 'annual_mean_outdoor' (the only method the schema
- * allows), the weather file's mean dry bulb. The one place it is worked out (Rule 11): the year's run and the design
+ * The ground's boundary temperature, °C: building.site.ground.method 'annual_mean_outdoor', the weather file's mean dry
+ * bulb (Brief 133: under 'iso13370' each ground floor has its own monthly virtual temperature instead, ground.ts, whose
+ * annual mean is this one). The one place it is worked out (Rule 11): the year's run and the design
  * heat loss (Brief 117) both read it here.
  */
 export function groundTemperature(weather: Weather): number {

@@ -13,14 +13,16 @@ type Energy = Extract<NonNullable<Summary['energy']>, { ok: true }>
 
 /** Today's load-profile colours where an end use matches (FullYearView ALL_SERIES), the rest from the Sankey's. */
 const COLOUR: Record<string, string> = {
-  heating: '#DC2626', cooling: '#00AEEF', lighting: '#ECB01F', small_power: '#8B5CF6', dhw: '#EC4899', fans: '#7C3AED',
+  heating: '#DC2626', cooling: '#00AEEF', cooling_latent: '#0E7490', humidification: '#B45309', lighting: '#ECB01F', small_power: '#8B5CF6', dhw: '#EC4899', fans: '#7C3AED',
   pumps: '#14B8A6', dhw_circulation: '#F472B6', auxiliary: '#4B5563',
+  dhw_storage_loss: '#9D174D', dhw_distribution_loss: '#DB2777', heating_distribution_loss: '#B91C1C',
 }
 /** An end use met by two fuels (a heat pump beside a boiler): the electric line in a second shade, so the two read apart. */
 const SECOND: Record<string, string> = { heating: '#F97316', cooling: '#2563EB', dhw: '#BE185D' }
 const WORDS: Record<string, string> = {
-  heating: 'Heating', cooling: 'Cooling', dhw: 'Hot water', dhw_circulation: 'Hot water pump', pumps: 'Pumps', fans: 'Fans',
+  heating: 'Heating', cooling: 'Cooling', cooling_latent: 'Cooling: drying the air', humidification: 'Humidifying', dhw: 'Hot water', dhw_circulation: 'Hot water pump', pumps: 'Pumps', fans: 'Fans',
   lighting: 'Lighting', small_power: 'Small power', auxiliary: 'Other electrical',
+  dhw_storage_loss: 'Hot water store loss', dhw_distribution_loss: 'Hot water circulation loss', heating_distribution_loss: 'Heating pipework loss',
 }
 const FUEL_WORDS: Record<string, string> = { electricity: 'electricity', gas: 'gas', oil: 'oil', biomass: 'biomass', district_heating: 'district heat', district_cooling: 'district cooling' }
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']

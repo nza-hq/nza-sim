@@ -94,7 +94,7 @@ describe('Brief 115: one room, one step', () => {
     expect(turbulenceFlow(1)).toBeCloseTo(0.05, 12)                 // ½·1·√0.01
     const Hh = 1.2, Wd = 0.8, cd = 0.6
     const win = { z_ref: 1, wind: 1, facade: 0, cd, width: Wd, height: Hh, max_factor: 1 }
-    const rule = { rule: 'timetable' as const, open_fraction: 1, open_above_c: null, open_above_h: null, hours: null, modulation: null }
+    const rule = { rule: 'timetable' as const, open_fraction: 1, open_above_c: null, open_above_h: null, hours: null, modulation: null, min_outdoor_c: null }
     // Still and isothermal: the windows carry nothing, so the line is the turbulence alone, ρ·½·A·√C₃.
     const o0 = new Float64Array(4)
     const s0 = zoneAirStep(box({ windows: [win], rule, turbulence: true }), wx(20), 0, 20, 20, o0)
@@ -127,7 +127,7 @@ describe('Brief 115: one room, one step', () => {
   it('temperature rule: shut below open-above or when colder than outside; EnergyPlus\'s modulation between', () => {
     const m = box({
       windows: [{ z_ref: 1, wind: 1, facade: 0, cd: 0.6, width: 1, height: 1, max_factor: 1 }],
-      rule: { rule: 'temperature', open_fraction: 0.8, open_above_c: 22, open_above_h: null, hours: null, modulation: { lower_dk: 5, upper_dk: 15, min_fraction: 0.2 } },
+      rule: { rule: 'temperature', open_fraction: 0.8, open_above_c: 22, open_above_h: null, hours: null, modulation: { lower_dk: 5, upper_dk: 15, min_fraction: 0.2 }, min_outdoor_c: null },
     })
     const f = (room: number, te: number) => zoneAirStep(m, wx(te), 0, room, te, new Float64Array(4)).open_factor
     expect(f(21, 10)).toBe(0)
@@ -141,6 +141,16 @@ describe('Brief 115: one room, one step', () => {
     m.rule!.open_above_h = new Float64Array([26])    // a temperature profile's hour in place of open_above_c
     expect(f(25, 22)).toBe(0)
     expect(f(27, 22)).toBeCloseTo(0.8, 12)
+  })
+  it('temperature rule with an outdoor limit (Dec 2026): shut while colder outside than it, as before at or above', () => {
+    const m = box({
+      windows: [{ z_ref: 1, wind: 1, facade: 0, cd: 0.6, width: 1, height: 1, max_factor: 1 }],
+      rule: { rule: 'temperature', open_fraction: 0.8, open_above_c: 22, open_above_h: null, hours: null, modulation: null, min_outdoor_c: 12 },
+    })
+    const f = (room: number, te: number) => zoneAirStep(m, wx(te), 0, room, te, new Float64Array(4)).open_factor
+    expect(f(25, 11.9)).toBe(0)
+    expect(f(25, 12)).toBeCloseTo(0.8, 12)
+    expect(f(25, 18)).toBeCloseTo(0.8, 12)
   })
 })
 

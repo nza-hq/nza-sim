@@ -37,6 +37,9 @@ import { zoneGains } from '../engine/gains'
 import { zoneVentilation } from '../engine/ventilation'
 import { zoneCooling, zoneEmitters } from '../engine/emitters'
 import { airWeather, rhoAir } from '../engine/airflow'
+import { buildInterzoneAir, InterzoneError } from '../engine/interzone'
+import { shadingCopies, siteGeometry } from '../engine/obstructions'
+import { DistributionError, distributionEntries } from '../engine/distribution'
 
 export class EnergyPlusInputError extends Error {
   constructor(message: string, readonly path: string) { super(`${path}: ${message}`); this.name = 'EnergyPlusInputError' }
@@ -209,11 +212,27 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
     use_weather_file_rain_indicators: 'Yes', use_weather_file_snow_indicators: 'Yes',
   })
   // The ground: the document's method, the weather file's mean dry bulb all year (as the hourly run takes it).
-  if (doc.building.site.ground.method !== 'annual_mean_outdoor') throw new EnergyPlusInputError('only the annual mean outdoor ground temperature is carried', 'building.site.ground.method')
-  const tg = r6(groundTemperature(weather))
-  put('Site:GroundTemperature:BuildingSurface', 'Ground', Object.fromEntries(
-    ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'].map((m) => [`${m}_ground_temperature`, tg]),
-  ))
+  // Brief 133: under ISO 13370 each ground floor is the run's equivalent construction (virtual layer, soil, the floor)
+  // with its outer face held at the run's monthly virtual temperature (OtherSideCoefficients, zero film), below.
+  const gIso = doc.building.site.ground.method === 'iso13370'
+  if (gIso && !ours.ground) throw new EnergyPlusInputError('the hourly run has no ISO 13370 ground (run it again)', 'building.site.ground.method')
+  const gFloor = new Map((ours.ground?.floors ?? []).map((f) => [f.surface_id, f]))
+  if (!gIso) {
+    const tg = r6(groundTemperature(weather))
+    put('Site:GroundTemperature:BuildingSurface', 'Ground', Object.fromEntries(
+      ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'].map((m) => [`${m}_ground_temperature`, tg]),
+    ))
+  } else {
+    // The soil behind ISO 13370's virtual layer settles over weeks to months (τ = (R_vi + R_soil/2)·C_soil), longer than
+    // EnergyPlus's usual warm-up; the run starts it on its steady line instead (ground.ts groundStartProfile). Here the
+    // first day is repeated for 2.3 τ (the start offset down to a tenth), at least the usual 25 days, at most a year.
+    const tau = Math.max(...ours.ground!.floors.map((f) => { const soil = f.outer_layers.find((l) => l.kind !== 'Material:NoMass'); return soil ? (f.r_virtual_m2k_per_w + (soil.thickness! / soil.conductivity!) / 2) * soil.thickness! * soil.density! * soil.specific_heat! / 86400 : 0 }))
+    const days = Math.min(365, Math.max(25, Math.ceil(2.3 * tau)))
+    const b = Object.values(ep.Building)[0]
+    b.minimum_number_of_warmup_days = days; b.maximum_number_of_warmup_days = days
+    if (days > 25) note(`Ground floors: EnergyPlus warms up for ${days} days (the ISO 13370 soil layer's settling time), not its usual 25 at most.`)
+  }
+  if (gIso) note(`Ground floors: ${ours.ground!.label}. Each is the hourly run's equivalent construction (ISO 13370 Annex F: its layers, the soil and a virtual layer) with its outer face held at the run's virtual ground temperature for each month, so EnergyPlus conducts and stores the heat through it with its own method.`)
   put('ScheduleTypeLimits', 'Any Number', {})
   put('Schedule:Constant', 'Always On', { schedule_type_limits_name: 'Any Number', hourly_value: 1 })
   put('Schedule:Constant', 'Always Off', { schedule_type_limits_name: 'Any Number', hourly_value: 0 })
@@ -237,6 +256,14 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
    * inside face; EnergyPlus reads a material's absorptance on whichever face is exposed. A middle layer keeps 0.9 / 0.7
    * (never exposed). Long-wave inside: 0.9.
    */
+  /** Brief 133: an ISO 13370 floor's outer face held at its monthly virtual temperature (zero film: the face is at the schedule). */
+  const groundOsc = (sname: string, theta: number[]): string => {
+    const sch = `${sname}_ground_c`, osc = `${sname}_ground`
+    const ends = ['01/31', '02/28', '03/31', '04/30', '05/31', '06/30', '07/31', '08/31', '09/30', '10/31', '11/30', '12/31']
+    put('Schedule:Compact', sch, { schedule_type_limits_name: 'Any Number', data: ends.flatMap((d, m) => [{ field: `Through: ${d}` }, { field: 'For: AllDays' }, { field: 'Until: 24:00' }, { field: r6(theta[m]) }]) })
+    put('SurfaceProperty:OtherSideCoefficients', osc, { combined_convective_radiative_film_coefficient: 0, constant_temperature: 0, constant_temperature_coefficient: 1, constant_temperature_schedule_name: sch })
+    return osc
+  }
   const construction = (layers: Layer[], outside: { solar: number; thermal: number } | null, insideSolar: number, path: string, label: string): string => {
     if (layers.length === 0) throw new EnergyPlusInputError('needs at least one layer', path)
     if (layers.length > 10) throw new EnergyPlusInputError('EnergyPlus takes at most 10 layers', path)
@@ -303,12 +330,60 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
     for (const v of c.vents) ventsRan.set(v.surface_id, [...(ventsRan.get(v.surface_id) ?? []), v.m3s_per_ms])  // in the openings' order
   }
 
+  // ── Brief 136: obstructions, copied round each outside surface's rectangle where the surface really is (EnergyPlus
+  // works out the shadows: neighbours and trees as Shading:Site:Detailed, the building's own zones as
+  // Shading:Building:Detailed; obstructions.ts shadingCopies).
+  let obstruct: ((i: number, sname: string, o: Vec, f: { right: Vec; up: Vec }, w: number, h: number) => void) | null = null
+  if (doc.obstructions) {
+    const geo = siteGeometry(doc)
+    const trees = doc.obstructions.trees
+    const treeSched = trees.map((t) => {
+      const sn = epName(`tree_${t.id}_transmittance`)
+      // A ray through a crown crosses two of its faces (in and out; the crown is drawn as a closed solid), and
+      // EnergyPlus applies a shading surface's transmittance at each, so each face takes √τ: τ through the crown,
+      // as the run takes it (obstructions.ts: τ per crossing of the crown).
+      put('Schedule:File', sn, cols.add(sn, Float64Array.from(weather.hours.month, (m) => Math.sqrt(t.summer_months.includes(m) ? t.transmittance_summer : t.transmittance_winter)), 6))
+      return sn
+    })
+    // EnergyPlus's default shadow calculation (PolygonClipping, every 20 days, simple sky diffuse modelling). Its
+    // detailed sky modelling would follow the trees' changing transmittance for the sky but then leaves the sky
+    // long-wave view unshaded (seen in the Brief 136 referee, case B3), which the run shades.
+    let nShade = 0
+    obstruct = (i, sname, o, f, w, h) => {
+      for (const c of shadingCopies(geo, i, o, f.right, f.up, w, h)) {
+        c.faces.forEach((pts, k) => {
+          const type = c.kind === 'zone' ? 'Shading:Building:Detailed' : 'Shading:Site:Detailed'
+          nShade++
+          put(type, `${sname.slice(0, 60)}_shade${nShade}_${epName(c.id).slice(0, 20)}_${k + 1}`, { ...(c.tree >= 0 ? { transmittance_schedule_name: treeSched[c.tree] } : {}), number_of_vertices: pts.length, vertices: vertices(pts) })
+        })
+      }
+    }
+    for (const np of geo.not_placed) note(`Overshading: ${np.what} (${np.path}).`)
+    note(`Overshading (Brief 136): the neighbouring blocks${trees.length ? ', trees (their stated transmittance by month)' : ''}${doc.obstructions.self_shading ? ' and the building\'s own zones' : ''} are copied round each outside surface where it sits on its zone's outline, and EnergyPlus works out the shadows (polygon clipping). A wall on more than one edge of its zone is placed on its longest.`)
+  }
+
   // ── Zones, their surfaces, and where each rectangle goes ──────────────────────────────────────────────────────
   let slot = 0
   const place = (zFloor: number): Vec => { slot++; return [slot * 400, slot * 400, zFloor] }
   const zones: EnergyPlusInput['zones'] = []
-  const gainsAll = zoneGains(doc, weather.hours)
-  const ventAll = zoneVentilation(doc, weather.hours)
+  const gainsAll = zoneGains(doc, weather.hours, weather.header)
+  const ventAll = zoneVentilation(doc, weather.hours, ours.zones.map((z) => z.co2_air?.m3s ?? null))  // Brief 134: the run's CO₂ balance
+  // Brief 138: air between rooms, read here so a transfer drawn by an extract fan (review M2) can move that much of the
+  // fan's outdoor air to the source room below (the openings themselves are written after the zones).
+  let iz: ReturnType<typeof buildInterzoneAir> = null
+  try { iz = buildInterzoneAir(doc, weather, { mech: ventAll, weather_driven: weatherAir }) } catch (e) {
+    if (e instanceof InterzoneError) throw new EnergyPlusInputError(e.message.slice(e.path.length + 2), e.path)
+    throw e
+  }
+  const drawnInto = (zi: number): Float64Array | null => {
+    let d: Float64Array | null = null
+    for (const o of iz?.openings ?? []) {
+      if (o.transfer?.balance !== 'receiver_extract' || o.transfer.to !== zi) continue
+      d ??= new Float64Array(H)
+      for (let h = 0; h < H; h++) d[h] += o.transfer.q_m3s[h]
+    }
+    return d
+  }
   const spAll = zoneSetpointHours(doc, weather.hours)
   const emAll = zoneEmitters(doc)
   let singleRoomCap = false
@@ -387,7 +462,10 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
       const boundary = ground ? 'ground' : 'outside'
       let u = uRan.get(s.id)
       if (u == null) throw new EnergyPlusInputError('the hourly run has no U for this surface (run it again)', p)
-      layers = layersForU(layers, s.tilt_deg, boundary, u, p)
+      const gf = ground && gIso ? gFloor.get(s.id) : undefined
+      if (ground && gIso && !gf) throw new EnergyPlusInputError('the hourly run has no ISO 13370 floor for this surface (run it again)', p)
+      // Brief 133: the floor's own layers at its own U, then ISO 13370's soil and virtual layer outside them.
+      layers = gf ? [...gf.outer_layers, ...layersForU(layers, s.tilt_deg, boundary, gf.u_layers_w_per_m2k, p)] : layersForU(layers, s.tilt_deg, boundary, u, p)
       const outsideOptics = outside ? { solar: s.solar_absorptance!, thermal: s.thermal_emissivity! } : null
       const cons = construction(layers, outsideOptics, s.inside_solar_absorptance!, p, b.name ?? s.construction_ref.key)
       const az = s.azimuth_deg ?? 0
@@ -404,28 +482,48 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
       const type = s.kind === 'wall' ? 'Wall' : s.kind === 'roof' ? 'Roof' : 'Floor'
       const sname = epName(s.id)
       put('BuildingSurface:Detailed', sname, {
-        surface_type: type, construction_name: cons, zone_name: zn, outside_boundary_condition: ground ? 'Ground' : 'Outdoors',
+        surface_type: type, construction_name: cons, zone_name: zn, outside_boundary_condition: gf ? 'OtherSideCoefficients' : ground ? 'Ground' : 'Outdoors',
+        ...(gf ? { outside_boundary_condition_object: groundOsc(sname, gf.theta_virtual_c) } : {}),
         sun_exposure: ground ? 'NoSun' : 'SunExposed', wind_exposure: ground ? 'NoWind' : 'WindExposed', number_of_vertices: 4, vertices: vertices(rect(o, f, 0, 0, w, h)),
       })
+      if (obstruct && !ground) obstruct(i, sname, o, f, w, h)  // Brief 136
       if (hosted.length) {
-        // A row of windows with small gaps; each split into glass and frame (Brief 104 Part 1b).
+        // A row of windows with small gaps; each split into glass and frame (Brief 104 Part 1b). Dec 2026: a glazing
+        // surface with a window frame (shading.frame) is laid out as its windows at their own size, each centred in the
+        // wall's height and boxed by its frame (overhang, fins and sill, as shading surfaces); the others fill the wall's
+        // height less a margin, as before.
         const m = windowMargin(h)
         const hw = h - 2 * m
-        const widths = hosted.map((x) => x.s.area_m2 / hw)
-        const gap = (w - widths.reduce((a, c) => a + c, 0)) / (hosted.length + 1)
+        type Pane = { k: number; j: number; w: number; y: number; hh: number; frame: { depth_m: number } | null }
+        const panes: Pane[] = []
+        hosted.forEach(({ s: g, i: gi }, k) => {
+          const fr = g.shading?.frame
+          if (fr && fr.depth_m > 0) {
+            const n = g.window_count ?? 0
+            if (!(n >= 1) || Math.abs(n * fr.window_width_m * fr.window_height_m - g.area_m2) > 0.01 * g.area_m2 + 1e-6) {
+              throw new EnergyPlusInputError(`the window frame's window size times the window count (${n}) is not the surface's area`, `surfaces[${gi}].shading.frame`)
+            }
+            if (fr.window_height_m > h - 0.02) throw new EnergyPlusInputError('the framed windows are taller than their wall', `surfaces[${gi}].shading.frame`)
+            for (let j = 0; j < n; j++) panes.push({ k, j, w: fr.window_width_m, y: (h - fr.window_height_m) / 2, hh: fr.window_height_m, frame: fr })
+          } else panes.push({ k, j: 0, w: g.area_m2 / hw, y: m, hh: hw, frame: null })
+        })
+        const gap = (w - panes.reduce((a, c) => a + c.w, 0)) / (panes.length + 1)
         if (!(gap > 0.001)) throw new EnergyPlusInputError(`the windows on "${s.id}" fill it completely; EnergyPlus needs a little wall around them`, p)
         let x = gap
-        hosted.forEach(({ s: g, i: gi }, k) => {
+        const nf = normal(az, s.tilt_deg)
+        const pt = (px: number, py: number, out: number): Vec => add(o, add(add(mul(f.right, px), mul(f.up, py)), mul(nf, out)))
+        for (const pane of panes) {
+          const { s: g, i: gi } = hosted[pane.k]
           const gp = `surfaces[${gi}]`, gb = bodyOf(g, gp)
           const gu = num(g.construction_ref.u_value_override) ?? num(gb.u_value_W_per_m2K)
           const gg = num(g.construction_ref.g_value_override) ?? num(g.g_value) ?? num(gb.g_value)
           if (gu == null) throw new EnergyPlusInputError('glazing needs a U', `${gp}.construction_ref`)
           if (gg == null) throw new EnergyPlusInputError('glazing needs a g-value', `${gp}.g_value`)
           const ff = g.frame_fraction ?? 0
-          const wg = widths[k] * (1 - ff), wf = widths[k] * ff
-          const gn = epName(g.id)
-          put('FenestrationSurface:Detailed', gn, { surface_type: 'Window', construction_name: glazing(gu, gg), building_surface_name: sname, multiplier: 1, ...windowVertices(rect(o, f, x, m, wg, hw)) })
-          if (wf > 0) put('FenestrationSurface:Detailed', `${gn}_frame`, { surface_type: 'Window', construction_name: glazing(gu, 0.0001), building_surface_name: sname, multiplier: 1, ...windowVertices(rect(o, f, x + wg, m, wf, hw)) })
+          const wg = pane.w * (1 - ff), wf = pane.w * ff
+          const gn = epName(pane.j === 0 ? g.id : `${g.id}_w${pane.j + 1}`)
+          put('FenestrationSurface:Detailed', gn, { surface_type: 'Window', construction_name: glazing(gu, gg), building_surface_name: sname, multiplier: 1, ...windowVertices(rect(o, f, x, pane.y, wg, pane.hh)) })
+          if (wf > 0) put('FenestrationSurface:Detailed', `${gn}_frame`, { surface_type: 'Window', construction_name: glazing(gu, 0.0001), building_surface_name: sname, multiplier: 1, ...windowVertices(rect(o, f, x + wg, pane.y, wf, pane.hh)) })
           // 3 Dec 2026: a blind people close (blinds.ts) as EnergyPlus's InteriorShade, closed when the sun on the
           // window is above the stated W/m² (OnIfHighSolarOnWindow). The frame strip takes none.
           if (g.blind) {
@@ -442,11 +540,18 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
             blindControls.set(key, c)
             note('Blinds: each closes as EnergyPlus\'s interior shade (WindowShadingControl, OnIfHighSolarOnWindow at the stated W/m²); EnergyPlus also works the blind\'s own temperature and the air behind it, which the run does not.')
           }
-          if (g.shading?.overhang?.depth_m || g.shading?.fins?.left_depth_m || g.shading?.fins?.right_depth_m) {
-            shaded.push(g.id)
+          if (pane.frame) {
+            const d = pane.frame.depth_m, x0 = x, x1 = x + pane.w, y0 = pane.y, y1 = pane.y + pane.hh
+            const piece = (name: string, pts: Vec[]) => put('Shading:Building:Detailed', `${gn}_${name}`, { number_of_vertices: 4, vertices: vertices(pts) })
+            piece('overhang', [pt(x0, y1, d), pt(x0, y1, 0), pt(x1, y1, 0), pt(x1, y1, d)])
+            piece('sill', [pt(x0, y0, 0), pt(x0, y0, d), pt(x1, y0, d), pt(x1, y0, 0)])
+            piece('fin_left', [pt(x0, y1, 0), pt(x0, y1, d), pt(x0, y0, d), pt(x0, y0, 0)])
+            piece('fin_right', [pt(x1, y1, d), pt(x1, y1, 0), pt(x1, y0, 0), pt(x1, y0, d)])
+          } else if (g.shading?.overhang?.depth_m || g.shading?.fins?.left_depth_m || g.shading?.fins?.right_depth_m) {
+            if (!shaded.includes(g.id)) shaded.push(g.id)
           }
-          x += widths[k] + gap
-        })
+          x += pane.w + gap
+        }
       }
       // Permanent vents: the flow per unit wind the document states (its cd, flow mode and the site exposure: the same
       // CIBSE / EN 16798-7 coefficient the hourly run takes, air.ts ventCoefficient, read from the run), on EnergyPlus's
@@ -500,6 +605,22 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
       }
       note('Air: the building uses weather-driven air, which EnergyPlus is not given its own way yet (its AirflowNetwork). Each room takes the outdoor air the hourly run worked out for it, hour by hour (leakage, vents, windows opened by their rule, an extract fan\'s make-up air), so EnergyPlus checks the fabric, sun, mass, gains and setpoints but not the air.')
     }
+    // Review M2: the outdoor make-up air a source room takes for transfers drawn by another room's extract fans.
+    const mu = new Float64Array(H)
+    let muPeak = 0
+    for (const o of iz?.openings ?? []) {
+      if (o.transfer?.balance !== 'receiver_extract' || o.transfer.from !== zi) continue
+      for (let h = 0; h < H; h++) { mu[h] += o.transfer.q_m3s[h]; muPeak = Math.max(muPeak, mu[h]) }
+    }
+    if (muPeak > 0) {
+      const mn = epName(`${zn}_transfer_make_up`)
+      put('Schedule:File', mn, cols.add(mn, Float64Array.from(mu, (v) => v / muPeak)))
+      put('ZoneInfiltration:DesignFlowRate', `${zn} transfer make-up`, {
+        zone_or_zonelist_or_space_or_spacelist_name: zn, schedule_name: mn, design_flow_rate_calculation_method: 'Flow/Zone', design_flow_rate: r6(muPeak),
+        constant_term_coefficient: 1, temperature_term_coefficient: 0, velocity_term_coefficient: 0, velocity_squared_term_coefficient: 0,
+      })
+      note('Air between rooms: a transfer drawn by an extract fan takes its air from the source room, so the receiving room\'s fan draws that much less from outdoors (its ZoneVentilation schedule) and the source room takes it from outdoors (ZoneInfiltration "transfer make-up"), as the hourly run does.')
+    }
     const ach = za ? 0 : readZoneConductances(r).infiltration.ach
     if (ach > 0) put('ZoneInfiltration:DesignFlowRate', `${zn} leakage`, {
       zone_or_zonelist_or_space_or_spacelist_name: zn, schedule_name: 'Always On', design_flow_rate_calculation_method: 'AirChanges/Hour', air_changes_per_hour: r6(ach),
@@ -543,6 +664,9 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
     // ── Ventilation entries ─────────────────────────────────────────────────────────────────────────────────────
     let oaFlow = 0
     const oaRun = new Float64Array(H)
+    // Review M2: the transfers this room's extract fans draw come from their source rooms, not outdoors: taken off the
+    // fans' outdoor air in their order (the engine checked they draw at least that much every hour).
+    const drawn = drawnInto(zi)
     for (const v of ventAll[zi]) {
       if (v.kind === 'mvhr') {
         // MVHR: the ideal loads' outdoor air at its flow × (1 − recovery), with no heat exchanger: the same heat as the
@@ -557,7 +681,15 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
       // except in a room with no outside paths, where the run keeps the fan's own air (3 Dec 2026: an inner WC had none).
       if (v.kind === 'mev' && airOf(zi) && ours.zones[zi].air!.extract_in_balance !== false) continue
       const vn = epName(`${zn}_${v.id}`)
-      put('Schedule:File', vn, cols.add(vn, v.running))
+      let running = v.running
+      if (drawn && v.kind === 'mev' && v.flow_m3s > 0) {
+        running = Float64Array.from(v.running, (f, h) => {
+          const take = Math.min(v.flow_m3s * f, drawn[h])
+          drawn[h] -= take
+          return Math.max(0, (v.flow_m3s * f - take) / v.flow_m3s)
+        })
+      }
+      put('Schedule:File', vn, cols.add(vn, running))
       put('ZoneVentilation:DesignFlowRate', vn, {
         zone_or_zonelist_or_space_or_spacelist_name: zn, schedule_name: vn, design_flow_rate_calculation_method: 'Flow/Zone', design_flow_rate: r6(v.flow_m3s),
         ventilation_type: v.kind === 'mev' ? 'Exhaust' : 'Natural', fan_pressure_rise: 0, fan_total_efficiency: 1,
@@ -635,11 +767,89 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
   })
 
   if (anyMass) note('Internal mass: a surface with both faces in its room, as the hourly run has it.')
+
+  // ── Brief 138: air between rooms ────────────────────────────────────────────────────────────────────────────────
+  // Doors, grilles and open-plan links: EnergyPlus's own density-driven two-way flow (ZoneRefrigerationDoorMixing,
+  // Gosney and Olama 1975), area and height as stated, open the share of each hour the run takes (open fraction ×
+  // schedule). Its flow formula has its own coefficient (0.221 and a density factor) and a doorway flow factor F_Flow
+  // of 1.1 (0.8 above 11 K; ZoneEquipmentManager.cc), not the stated Cd: about 20 % more air than ours at Cd 0.6
+  // (measured 1.204, docs/audit/138/referee.md). Stated transfers: ZoneMixing into the receiving room, or
+  // ZoneCrossMixing when the same flow returns.
+  for (const o of iz?.openings ?? []) {
+    const src = doc.interzone_air!.find((x) => x.id === o.id)!
+    if (o.buoyancy) {
+      const area = o.kind === 'grille' ? src.free_area_m2! : src.width_m! * o.buoyancy.height_m
+      const k0 = o.buoyancy.k_per_hour.reduce((m, v) => Math.max(m, v), 0)
+      // The share open each hour: k_per_hour ∝ open fraction × schedule; EnergyPlus's schedule carries both.
+      const full = src.cd! * ((o.kind === 'grille' ? src.free_area_m2! / o.buoyancy.height_m : src.width_m!) / 3) * Math.sqrt(9.80665 * o.buoyancy.height_m ** 3)
+      const n = epName(`${o.id}_door`)
+      if (k0 > 0) {
+        put('Schedule:File', n, cols.add(n, Float64Array.from(o.buoyancy.k_per_hour, (k) => k / full)))
+        put('ZoneRefrigerationDoorMixing', n, { zone_or_space_name_1: Z[o.zone_a], zone_or_space_name_2: Z[o.zone_b], schedule_name: n, door_height: r6(o.buoyancy.height_m), door_area: r6(area), door_protection_type: 'None' })
+      }
+      note('Air between rooms: doors, grilles and open-plan links use EnergyPlus\'s own two-way flow by air density (ZoneRefrigerationDoorMixing, Gosney and Olama), not the stated discharge coefficient; at Cd 0.6 it moves about 20 % more air than NZA Sim\'s formula (Brown and Solvason, CIBSE AM10) at the same temperature difference: its 0.221 coefficient with the density factor is about 10 % more, and its doorway flow factor F_Flow (1.1; 0.8 above 11 K) about 10 % more again (measured 1.20).')
+    }
+    if (o.transfer) {
+      const q = o.transfer.q_m3s, peak = q.reduce((m, v) => Math.max(m, v), 0)
+      const n = epName(`${o.id}_transfer`)
+      if (peak > 0) {
+        put('Schedule:File', n, cols.add(n, Float64Array.from(q, (v) => v / peak)))
+        const fields = { zone_or_space_name: Z[o.transfer.to], schedule_name: n, design_flow_rate_calculation_method: 'Flow/Zone', design_flow_rate: r6(peak), source_zone_or_space_name: Z[o.transfer.from] }
+        put(o.transfer.balance === 'returns' ? 'ZoneCrossMixing' : 'ZoneMixing', n, fields)
+      }
+      note(o.transfer.balance === 'returns'
+        ? 'Air between rooms: a stated transfer that returns the other way is ZoneCrossMixing (the same flow each way), as in NZA Sim.'
+        : 'Air between rooms: a stated transfer drawn by an extract fan is one-way mixing into the receiving room (ZoneMixing), as in NZA Sim.')
+    }
+  }
+  // ── Brief 132: hot water stores and pipe runs in a room, each as EnergyPlus's own stand-alone WaterHeater:Mixed held
+  // at the water's temperature (a modulating heater), all its loss UA·(T − T_zone) to the zone. ───────────────────
+  let losses: ReturnType<typeof distributionEntries> = []
+  try { losses = distributionEntries(doc, weather.hours) } catch (e) {
+    if (e instanceof DistributionError) throw new EnergyPlusInputError(e.message.slice(e.path.length + 2), e.path)
+    throw e
+  }
+  for (const e of losses) {
+    if (e.zone_index == null) continue
+    const zn = zones.find((z) => z.zone_id === doc.zones[e.zone_index!].id)!.ep_name
+    const wn = epName(`${zn}_${e.kind}_${e.group_id}_${e.id}`)
+    const full = e.g_w_per_k.every((g) => Math.abs(g - e.coefficient_w_per_k) <= 1e-9 * (e.coefficient_w_per_k + 1))
+    let sp = `${wn} setpoint`
+    if (full) put('Schedule:Constant', sp, { schedule_type_limits_name: 'Any Number', hourly_value: e.water_c })
+    else {
+      // Off hours: the setpoint drops, the heater stops and the small tank falls to the room. Part hours (a schedule's
+      // fraction) count as on when at least half on.
+      const col = Float64Array.from(e.g_w_per_k, (g) => (g >= 0.5 * e.coefficient_w_per_k && g > 0 ? e.water_c : 5))
+      put('Schedule:File', sp, cols.add(sp, col))
+      if (e.g_w_per_k.some((g) => g > 0 && Math.abs(g - e.coefficient_w_per_k) > 1e-9 * (e.coefficient_w_per_k + 1))) note(`"${e.id}": hot for part of some hours in the hourly run; EnergyPlus has it hot those hours when it is hot for at least half of them.`)
+      note(`"${e.id}": off its hours EnergyPlus lets its small tank fall to the room, so a little heat is still exchanged then.`)
+    }
+    void sp
+    put('WaterHeater:Mixed', wn, {
+      tank_volume: 0.001, setpoint_temperature_schedule_name: sp, deadband_temperature_difference: 0, maximum_temperature_limit: 99,
+      heater_control_type: 'Modulate', heater_maximum_capacity: r6(Math.max(1000, 10 * e.coefficient_w_per_k * Math.abs(e.water_c) + 1000)), heater_minimum_capacity: 0,
+      heater_fuel_type: 'Electricity', heater_thermal_efficiency: 1,
+      off_cycle_parasitic_fuel_consumption_rate: 0, off_cycle_parasitic_fuel_type: 'Electricity', off_cycle_parasitic_heat_fraction_to_tank: 0,
+      on_cycle_parasitic_fuel_consumption_rate: 0, on_cycle_parasitic_fuel_type: 'Electricity', on_cycle_parasitic_heat_fraction_to_tank: 0,
+      ambient_temperature_indicator: 'Zone', ambient_temperature_zone_name: zn,
+      off_cycle_loss_coefficient_to_ambient_temperature: r6(e.coefficient_w_per_k), off_cycle_loss_fraction_to_zone: 1,
+      on_cycle_loss_coefficient_to_ambient_temperature: r6(e.coefficient_w_per_k), on_cycle_loss_fraction_to_zone: 1,
+      peak_use_flow_rate: 0,
+    })
+  }
+  if (losses.some((e) => e.zone_index != null)) note('Hot water stores and pipework: each in its room as EnergyPlus\'s own water heater (WaterHeater:Mixed, stand-alone) held at the water\'s temperature, with its loss coefficient to the room and all of the loss to the room\'s air, as the hourly run has it. Its heating energy is the loss.')
+  if (losses.some((e) => e.zone_index == null)) note('Hot water stores and pipework outside the rooms (a stated or outdoor temperature) warm no room, so EnergyPlus is not given them; their loss is the hourly run\'s.')
   if (singleRoomCap) note('System capacity (kW): a system that is the only heating or cooling in one room limits that room in EnergyPlus as in the hourly run.')
   if (doc.system_groups.some((g) => g.enabled && (g.service === 'heating' || g.service === 'cooling') && g.capacity_kw != null && g.zones.length > 1)) {
     note('System capacity (kW) of a system serving several rooms is not given to EnergyPlus yet: those rooms are limited only by their own emitters and units.')
   }
-  note('Energy: EnergyPlus gives each room\'s heating and cooling; the fuel and electricity come from those through the systems\' stated efficiencies, the same conversion the hourly run uses. Lighting, equipment, hot water, pumps and fans are the same inputs in both.')
+  // Brief 130 (review M1): a performance curve's hour-by-hour output is not carried either; said by name, never silent.
+  for (const g of doc.system_groups) {
+    if (!g.enabled || g.performance == null || (g.service !== 'heating' && g.service !== 'cooling')) continue
+    const what = g.performance.kind === 'heat_pump' ? 'heat pump' : 'chiller'
+    note(`"${g.label || g.id}" follows a ${what} performance curve: its hour-by-hour output (capacity) is not given to EnergyPlus, so its rooms are not held short when it cannot keep up. Its electricity is still worked out from the curve's COP (EER) each hour on EnergyPlus's room loads, at its stated flow temperature; hours whose load is above the curve's output are counted at full output.`)
+  }
+  note('Energy: EnergyPlus gives each room\'s heating and cooling; the fuel and electricity come from those through the systems\' stated efficiencies or performance curves, the same conversion the hourly run uses. Lighting, equipment, hot water, pumps and fans are the same inputs in both.')
 
   // ── Outputs ───────────────────────────────────────────────────────────────────────────────────────────────────
   put('OutputControl:Files', 'OutputControl:Files 1', {
@@ -651,6 +861,7 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
   })
   put('Output:JSON', 'Output:JSON 1', { option_type: 'TimeSeries', output_json: 'Yes', output_cbor: 'No', output_messagepack: 'No' })
   const vars = ['Zone Ideal Loads Supply Air Sensible Heating Energy', 'Zone Ideal Loads Supply Air Sensible Cooling Energy', 'Zone Mean Air Temperature', 'Zone Operative Temperature']
+  if (losses.some((e) => e.zone_index != null)) vars.push('Water Heater Heating Energy', 'Water Heater Heat Loss Energy', 'Water Heater Tank Temperature')
   vars.forEach((v, i) => put('Output:Variable', `Output:Variable ${i + 1}`, { key_value: '*', variable_name: v, reporting_frequency: 'Hourly' }))
 
   // One shading control per room and blind, numbered within the room (EnergyPlus takes several per zone in sequence).
@@ -664,6 +875,50 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
       multiple_surface_control_type: 'Sequential', fenestration_surfaces: c.windows.map((w) => ({ fenestration_surface_name: w })),
     })
   }
+  // Dec 2026 (BB101 school test): each zone's long-wave view factors, given. The model holds no plan for a room's
+  // inside surfaces (partitions and floors between rooms are placed as rectangles facing one way), so EnergyPlus's own
+  // approximate view factors could not see between a corridor's many same-facing partitions: its ScriptF exchange then
+  // lost 7.9 MWh a year in four corridors of the teaching block ("view factors not complete … unenclosed zone"). Given
+  // instead: F_ij = A_j / ΣA over the zone's surfaces (net walls, windows, floors, ceilings, partitions), reciprocal and
+  // summing to 1, the same area-weighted exchange the hourly run's star node makes (network.ts).
+  {
+    const area = (pts: Vec[]) => {
+      let c: Vec = [0, 0, 0]
+      for (let k = 0; k < pts.length; k++) c = add(c, cross(pts[k], pts[(k + 1) % pts.length]))
+      return 0.5 * Math.hypot(c[0], c[1], c[2])
+    }
+    const byZone = new Map<string, { name: string; a: number }[]>()
+    const hostArea = new Map<string, number>()
+    for (const [name, o] of Object.entries(ep['BuildingSurface:Detailed'] ?? {})) {
+      const pts = (o.vertices as Array<Record<string, number>>).map((v) => [v.vertex_x_coordinate, v.vertex_y_coordinate, v.vertex_z_coordinate] as Vec)
+      hostArea.set(name, area(pts))
+    }
+    const subs = new Map<string, { name: string; a: number }[]>()
+    for (const [name, o] of Object.entries(ep['FenestrationSurface:Detailed'] ?? {})) {
+      const pts: Vec[] = []
+      for (let k = 1; k <= 4; k++) pts.push([o[`vertex_${k}_x_coordinate`] as number, o[`vertex_${k}_y_coordinate`] as number, o[`vertex_${k}_z_coordinate`] as number])
+      const host = o.building_surface_name as string
+      subs.set(host, [...(subs.get(host) ?? []), { name, a: area(pts) }])
+    }
+    for (const [name, o] of Object.entries(ep['BuildingSurface:Detailed'] ?? {})) {
+      const zn = o.zone_name as string
+      const own = subs.get(name) ?? []
+      const net = hostArea.get(name)! - own.reduce((t, x) => t + x.a, 0)
+      byZone.set(zn, [...(byZone.get(zn) ?? []), { name, a: net }, ...own])
+    }
+    for (const [zn, list] of byZone) {
+      const tot = list.reduce((t, x) => t + x.a, 0)
+      if (!(tot > 0)) continue
+      const view_factors: Obj[] = []
+      for (const i of list) for (const j of list) view_factors.push({ from_surface: i.name, to_surface: j.name, view_factor: r6(j.a / tot) })
+      put('ZoneProperty:UserViewFactors:BySurfaceName', `${zn} view factors`, { zone_or_zonelist_or_space_or_spacelist_name: zn, view_factors })
+    }
+    note('Long-wave between a room\'s inside surfaces: each surface sees the others in proportion to their area (EnergyPlus is given these view factors), as the hourly run takes it; the model holds no plan of the room\'s inside to work them out from.')
+  }
   if (shaded.length) notes.unshift(`Overhangs and fins are not carried (EnergyPlus needs each window's real size and position, which the model does not hold yet), so ${shaded.length === 1 ? 'one window has' : `${shaded.length} windows have`} more sun in EnergyPlus than in NZA Sim: ${shaded.join(', ')}.`)
+  // Brief 137: lighting controls are carried as NZA Sim's hourly lighting (the gains above), not as EnergyPlus's own
+  // Daylighting:Controls: the model does not hold each window's real position for EnergyPlus's reference points.
+  const controlled = [...new Set(gainsAll.flatMap((g) => g?.gains.filter((x) => x.controls).map((x) => x.controls!.label) ?? []))]
+  if (controlled.length) notes.push(`Lighting controls are carried as NZA Sim's hourly lighting (${controlled.join('; ')}), not worked out by EnergyPlus's Daylighting:Controls, because the model does not hold each window's real position.`)
   return { epjson: ep, schedules_csv: cols.csv(), zones, notes }
 }

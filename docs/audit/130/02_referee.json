@@ -1,0 +1,167 @@
+{
+ "source": "scripts/130_referee.mts",
+ "spec_sha256": "396befcc9f678be31983fd3942825d3aec6b3ea3e2d75eb03faf9b730d62f1d1",
+ "energyplus_version": "EnergyPlus, Version 25.2.0-cf7368216c",
+ "gate": {
+  "isolated_annual_electricity_pct": 1,
+  "isolated_step_cop_mean_abs_pct": 2,
+  "seasonal_cop_pct": 2,
+  "annual_electricity_pct": 3,
+  "hourly_cop_mean_abs_pct": 2,
+  "cop_hours_min_output_frac": 0.05,
+  "unmet_hours_pct": 10,
+  "unmet_hours_floor_h": 10,
+  "note": "Isolated: EnergyPlus's own timestep heat, source temperature and output fed through the engine's curve function (plantCurves.ts) give its electricity. Whole model: Engine 2 hourly vs EnergyPlus hourly sums. COP compared in hours (steps) where both give more than 5 % of that hour's output. Unmet hours in the short case as Brief 120. Annual electricity within 3 % was predicted at risk before any run: Brief 120's free case already differs by -3.6 % in heat on this model."
+ },
+ "passes": false,
+ "cases": {
+  "ample": {
+   "capacity_scale": 0.6,
+   "isolated": {
+    "steps": 35040,
+    "energyplus_electricity_kwh": 1675.1114,
+    "engine_curve_electricity_kwh": 1673.3022,
+    "electricity_pct": -0.108,
+    "steps_compared": 14259,
+    "step_cop_mean_abs_pct": 0.099,
+    "step_cop_max_abs_pct": 0.212
+   },
+   "whole": {
+    "energyplus": {
+     "heat_kwh": 3857.6112,
+     "electricity_kwh": 1675.1114,
+     "seasonal_cop": 2.3029,
+     "short_hours": 0
+    },
+    "engine2": {
+     "heat_kwh": 3718.6927,
+     "electricity_kwh": 1619.0516,
+     "seasonal_cop": 2.2968,
+     "short_hours": 0,
+     "hours_cycling": 2413,
+     "hours_outside_table": 392,
+     "cop_range": [
+      2,
+      3.8
+     ],
+     "method": "heat pump COP and output from 8 rated points (manufacturer / BS EN 14511), bilinear in outdoor dry bulb and flow 50 °C (design), held at the table's edges"
+    },
+    "heat_pct": -3.601,
+    "electricity_pct": -3.347,
+    "seasonal_cop_pct": -0.263,
+    "hours_compared": 3481,
+    "hourly_cop_mean_abs_pct": 1.611,
+    "hourly_cop_max_abs_pct": 19.11
+   },
+   "rooms": {
+    "west": {
+     "energyplus": {
+      "heat_mwh": 1.9307,
+      "unmet_hours": 27
+     },
+     "engine2": {
+      "heat_mwh": 1.859,
+      "unmet_hours": 23
+     },
+     "heating_pct": -3.71,
+     "unmet_tolerance_h": 10,
+     "unmet_passes": true
+    },
+    "east": {
+     "energyplus": {
+      "heat_mwh": 1.9276,
+      "unmet_hours": 26
+     },
+     "engine2": {
+      "heat_mwh": 1.8597,
+      "unmet_hours": 24
+     },
+     "heating_pct": -3.526,
+     "unmet_tolerance_h": 10,
+     "unmet_passes": true
+    }
+   },
+   "gates": {
+    "isolated": true,
+    "seasonal_cop": true,
+    "annual_electricity": false,
+    "hourly_cop": true,
+    "unmet_hours": null
+   }
+  },
+  "short": {
+   "capacity_scale": 0.3,
+   "isolated": {
+    "steps": 35040,
+    "energyplus_electricity_kwh": 1533.9411,
+    "engine_curve_electricity_kwh": 1532.8107,
+    "electricity_pct": -0.074,
+    "steps_compared": 15082,
+    "step_cop_mean_abs_pct": 0.076,
+    "step_cop_max_abs_pct": 0.206
+   },
+   "whole": {
+    "energyplus": {
+     "heat_kwh": 3769.6846,
+     "electricity_kwh": 1533.9411,
+     "seasonal_cop": 2.4575,
+     "short_hours": 587.75
+    },
+    "engine2": {
+     "heat_kwh": 3653.6051,
+     "electricity_kwh": 1481.1055,
+     "seasonal_cop": 2.4668,
+     "short_hours": 514,
+     "hours_cycling": 1266,
+     "hours_outside_table": 392,
+     "cop_range": [
+      2,
+      3.8
+     ],
+     "method": "heat pump COP and output from 8 rated points (manufacturer / BS EN 14511), bilinear in outdoor dry bulb and flow 50 °C (design), held at the table's edges"
+    },
+    "heat_pct": -3.079,
+    "electricity_pct": -3.444,
+    "seasonal_cop_pct": 0.378,
+    "hours_compared": 3678,
+    "hourly_cop_mean_abs_pct": 2.108,
+    "hourly_cop_max_abs_pct": 25.534
+   },
+   "rooms": {
+    "west": {
+     "energyplus": {
+      "heat_mwh": 1.8999,
+      "unmet_hours": 347
+     },
+     "engine2": {
+      "heat_mwh": 1.8267,
+      "unmet_hours": 363
+     },
+     "heating_pct": -3.855,
+     "unmet_tolerance_h": 34.7,
+     "unmet_passes": true
+    },
+    "east": {
+     "energyplus": {
+      "heat_mwh": 1.897,
+      "unmet_hours": 345
+     },
+     "engine2": {
+      "heat_mwh": 1.8269,
+      "unmet_hours": 365
+     },
+     "heating_pct": -3.692,
+     "unmet_tolerance_h": 34.5,
+     "unmet_passes": true
+    }
+   },
+   "gates": {
+    "isolated": true,
+    "seasonal_cop": true,
+    "annual_electricity": false,
+    "hourly_cop": false,
+    "unmet_hours": true
+   }
+  }
+ }
+}

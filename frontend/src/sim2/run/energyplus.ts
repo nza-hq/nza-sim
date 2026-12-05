@@ -16,7 +16,7 @@ import type { ModelResults } from '../../thermal/engine/results'
 import type { ModelDocument } from '../../thermal/schema/model'
 import { CONSTRUCTIONS, type LibraryItem, type Missing } from './library'
 import { energyOf, levelDocument, monthly, preflight, readRunDocument, type Level, type Monthly, type Summary } from './seam'
-import type { WeatherChoice } from './weather'
+import { weatherLabel, type WeatherChoice } from './weather'
 
 export const ENERGYPLUS_LABEL = 'EnergyPlus'
 
@@ -65,6 +65,8 @@ export interface EnergyPlusZone {
 
 export interface EnergyPlusSummary {
   label: typeof ENERGYPLUS_LABEL
+  /** Brief 139: the weather EnergyPlus was given (the same bytes as the hourly run's; weatherLabel). */
+  weather_label: string
   version: string
   steps_per_hour: number
   run_s: number
@@ -126,7 +128,7 @@ export function energyPlusSummary(doc: ModelDocument, ours: ModelResults, prepar
   for (const z of epZones) for (let h = 0; h < H; h++) { bh[h] += z.hourly.heating_w[h]; bc[h] += z.hourly.cooling_w[h] }
   const epResults: ModelResults = { ...ours, zones: epZones, plants: [] }
   return {
-    label: ENERGYPLUS_LABEL, version: out.version, steps_per_hour: EP_STEPS_PER_HOUR, run_s: out.run_s, warnings: out.warnings, severe: out.severe, severe_text: out.severe_text,
+    label: ENERGYPLUS_LABEL, weather_label: weatherLabel(weather), version: out.version, steps_per_hour: EP_STEPS_PER_HOUR, run_s: out.run_s, warnings: out.warnings, severe: out.severe, severe_text: out.severe_text,
     building: {
       floor_m2: doc.building.reported_floor_area_m2 ?? doc.zones.reduce((s, z) => s + z.area_m2, 0),
       heating_kwh: zones.reduce((s, z) => s + z.heating_kwh, 0), cooling_kwh: zones.reduce((s, z) => s + z.cooling_kwh, 0),

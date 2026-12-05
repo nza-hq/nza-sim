@@ -1,0 +1,10422 @@
+{
+ "_note": "Worked example 4 (3 Dec 2026): a new three-storey secondary school teaching block, naturally ventilated, L-shaped, 69 classrooms facing south, north, east and west on three floors, set up as BB101 (2018) has a classroom for its overheating assessment. Every typed value is an example input chosen for the demonstration, not a real building. Made by scripts/example_teaching_block_plan.mts.",
+ "plan": {
+  "blocks": [
+   [
+    [
+     0,
+     0
+    ],
+    [
+     64,
+     0
+    ],
+    [
+     64,
+     18
+    ],
+    [
+     18,
+     18
+    ],
+    [
+     18,
+     58
+    ],
+    [
+     0,
+     58
+    ]
+   ]
+  ],
+  "rooms": [
+   {
+    "id": "r1",
+    "name": "G classroom S1",
+    "ring": [
+     [
+      0,
+      0
+     ],
+     [
+      8,
+      0
+     ],
+     [
+      8,
+      8
+     ],
+     [
+      0,
+      8
+     ]
+    ],
+    "zone": "z1",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s1",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r2",
+    "name": "G classroom S2",
+    "ring": [
+     [
+      8,
+      0
+     ],
+     [
+      16,
+      0
+     ],
+     [
+      16,
+      8
+     ],
+     [
+      8,
+      8
+     ]
+    ],
+    "zone": "z2",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s1",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r3",
+    "name": "G classroom S3",
+    "ring": [
+     [
+      16,
+      0
+     ],
+     [
+      24,
+      0
+     ],
+     [
+      24,
+      8
+     ],
+     [
+      16,
+      8
+     ]
+    ],
+    "zone": "z3",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s1",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r4",
+    "name": "G classroom S4",
+    "ring": [
+     [
+      24,
+      0
+     ],
+     [
+      32,
+      0
+     ],
+     [
+      32,
+      8
+     ],
+     [
+      24,
+      8
+     ]
+    ],
+    "zone": "z4",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s1",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r5",
+    "name": "G classroom S5",
+    "ring": [
+     [
+      32,
+      0
+     ],
+     [
+      40,
+      0
+     ],
+     [
+      40,
+      8
+     ],
+     [
+      32,
+      8
+     ]
+    ],
+    "zone": "z5",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s1",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r6",
+    "name": "G classroom S6",
+    "ring": [
+     [
+      40,
+      0
+     ],
+     [
+      48,
+      0
+     ],
+     [
+      48,
+      8
+     ],
+     [
+      40,
+      8
+     ]
+    ],
+    "zone": "z6",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s1",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r7",
+    "name": "G classroom S7",
+    "ring": [
+     [
+      48,
+      0
+     ],
+     [
+      56,
+      0
+     ],
+     [
+      56,
+      8
+     ],
+     [
+      48,
+      8
+     ]
+    ],
+    "zone": "z7",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s1",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r8",
+    "name": "G classroom S8",
+    "ring": [
+     [
+      56,
+      0
+     ],
+     [
+      64,
+      0
+     ],
+     [
+      64,
+      8
+     ],
+     [
+      56,
+      8
+     ]
+    ],
+    "zone": "z8",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s1",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r9",
+    "name": "G corridor (main wing)",
+    "ring": [
+     [
+      0,
+      8
+     ],
+     [
+      64,
+      8
+     ],
+     [
+      64,
+      10
+     ],
+     [
+      0,
+      10
+     ]
+    ],
+    "zone": "z9",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s5",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r10",
+    "name": "G WCs (west)",
+    "ring": [
+     [
+      0,
+      10
+     ],
+     [
+      8,
+      10
+     ],
+     [
+      8,
+      18
+     ],
+     [
+      0,
+      18
+     ]
+    ],
+    "zone": "z10",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s_wc",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3",
+     "dhw": "y2"
+    }
+   },
+   {
+    "id": "r11",
+    "name": "G stair (west)",
+    "ring": [
+     [
+      10,
+      10
+     ],
+     [
+      18,
+      10
+     ],
+     [
+      18,
+      18
+     ],
+     [
+      10,
+      18
+     ]
+    ],
+    "zone": "z11",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s_stair",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r12",
+    "name": "G classroom N1",
+    "ring": [
+     [
+      18,
+      10
+     ],
+     [
+      26,
+      10
+     ],
+     [
+      26,
+      18
+     ],
+     [
+      18,
+      18
+     ]
+    ],
+    "zone": "z12",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s1",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r13",
+    "name": "G classroom N2",
+    "ring": [
+     [
+      26,
+      10
+     ],
+     [
+      34,
+      10
+     ],
+     [
+      34,
+      18
+     ],
+     [
+      26,
+      18
+     ]
+    ],
+    "zone": "z13",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s1",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r14",
+    "name": "G classroom N3",
+    "ring": [
+     [
+      34,
+      10
+     ],
+     [
+      42,
+      10
+     ],
+     [
+      42,
+      18
+     ],
+     [
+      34,
+      18
+     ]
+    ],
+    "zone": "z14",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s1",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r15",
+    "name": "G classroom N4",
+    "ring": [
+     [
+      42,
+      10
+     ],
+     [
+      50,
+      10
+     ],
+     [
+      50,
+      18
+     ],
+     [
+      42,
+      18
+     ]
+    ],
+    "zone": "z15",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s1",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r16",
+    "name": "G classroom N5",
+    "ring": [
+     [
+      50,
+      10
+     ],
+     [
+      58,
+      10
+     ],
+     [
+      58,
+      18
+     ],
+     [
+      50,
+      18
+     ]
+    ],
+    "zone": "z16",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s1",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r17",
+    "name": "G stair and WCs (east)",
+    "ring": [
+     [
+      58,
+      10
+     ],
+     [
+      64,
+      10
+     ],
+     [
+      64,
+      18
+     ],
+     [
+      58,
+      18
+     ]
+    ],
+    "zone": "z17",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s_stair",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r18",
+    "name": "G corridor (north wing)",
+    "ring": [
+     [
+      8,
+      10
+     ],
+     [
+      10,
+      10
+     ],
+     [
+      10,
+      58
+     ],
+     [
+      8,
+      58
+     ]
+    ],
+    "zone": "z18",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s5",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r19",
+    "name": "G classroom W1",
+    "ring": [
+     [
+      0,
+      18
+     ],
+     [
+      8,
+      18
+     ],
+     [
+      8,
+      26
+     ],
+     [
+      0,
+      26
+     ]
+    ],
+    "zone": "z19",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s1",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r20",
+    "name": "G classroom W2",
+    "ring": [
+     [
+      0,
+      26
+     ],
+     [
+      8,
+      26
+     ],
+     [
+      8,
+      34
+     ],
+     [
+      0,
+      34
+     ]
+    ],
+    "zone": "z20",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s1",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r21",
+    "name": "G classroom W3",
+    "ring": [
+     [
+      0,
+      34
+     ],
+     [
+      8,
+      34
+     ],
+     [
+      8,
+      42
+     ],
+     [
+      0,
+      42
+     ]
+    ],
+    "zone": "z21",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s1",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r22",
+    "name": "G classroom W4",
+    "ring": [
+     [
+      0,
+      42
+     ],
+     [
+      8,
+      42
+     ],
+     [
+      8,
+      50
+     ],
+     [
+      0,
+      50
+     ]
+    ],
+    "zone": "z22",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s1",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r23",
+    "name": "G classroom W5",
+    "ring": [
+     [
+      0,
+      50
+     ],
+     [
+      8,
+      50
+     ],
+     [
+      8,
+      58
+     ],
+     [
+      0,
+      58
+     ]
+    ],
+    "zone": "z23",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s1",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r24",
+    "name": "G classroom E1",
+    "ring": [
+     [
+      10,
+      18
+     ],
+     [
+      18,
+      18
+     ],
+     [
+      18,
+      26
+     ],
+     [
+      10,
+      26
+     ]
+    ],
+    "zone": "z24",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s1",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r25",
+    "name": "G classroom E2",
+    "ring": [
+     [
+      10,
+      26
+     ],
+     [
+      18,
+      26
+     ],
+     [
+      18,
+      34
+     ],
+     [
+      10,
+      34
+     ]
+    ],
+    "zone": "z25",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s1",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r26",
+    "name": "G classroom E3",
+    "ring": [
+     [
+      10,
+      34
+     ],
+     [
+      18,
+      34
+     ],
+     [
+      18,
+      42
+     ],
+     [
+      10,
+      42
+     ]
+    ],
+    "zone": "z26",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s1",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r27",
+    "name": "G classroom E4",
+    "ring": [
+     [
+      10,
+      42
+     ],
+     [
+      18,
+      42
+     ],
+     [
+      18,
+      50
+     ],
+     [
+      10,
+      50
+     ]
+    ],
+    "zone": "z27",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s1",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   },
+   {
+    "id": "r28",
+    "name": "G classroom E5",
+    "ring": [
+     [
+      10,
+      50
+     ],
+     [
+      18,
+      50
+     ],
+     [
+      18,
+      58
+     ],
+     [
+      10,
+      58
+     ]
+    ],
+    "zone": "z28",
+    "roof": "f_roof2",
+    "floor": "f_floor2",
+    "space": "s1",
+    "systems": {
+     "heating": "y1",
+     "lighting": "y3"
+    }
+   }
+  ],
+  "zones": [
+   {
+    "id": "z1",
+    "name": "G classroom S1",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z2",
+    "name": "G classroom S2",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z3",
+    "name": "G classroom S3",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z4",
+    "name": "G classroom S4",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z5",
+    "name": "G classroom S5",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z6",
+    "name": "G classroom S6",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z7",
+    "name": "G classroom S7",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z8",
+    "name": "G classroom S8",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z9",
+    "name": "G corridor (main wing)",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z10",
+    "name": "G WCs (west)",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z11",
+    "name": "G stair (west)",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z12",
+    "name": "G classroom N1",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z13",
+    "name": "G classroom N2",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z14",
+    "name": "G classroom N3",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z15",
+    "name": "G classroom N4",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z16",
+    "name": "G classroom N5",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z17",
+    "name": "G stair and WCs (east)",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z18",
+    "name": "G corridor (north wing)",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z19",
+    "name": "G classroom W1",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z20",
+    "name": "G classroom W2",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z21",
+    "name": "G classroom W3",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z22",
+    "name": "G classroom W4",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z23",
+    "name": "G classroom W5",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z24",
+    "name": "G classroom E1",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z25",
+    "name": "G classroom E2",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z26",
+    "name": "G classroom E3",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z27",
+    "name": "G classroom E4",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z28",
+    "name": "G classroom E5",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z29",
+    "name": "1 classroom S1",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z30",
+    "name": "1 classroom S2",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z31",
+    "name": "1 classroom S3",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z32",
+    "name": "1 classroom S4",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z33",
+    "name": "1 classroom S5",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z34",
+    "name": "1 classroom S6",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z35",
+    "name": "1 classroom S7",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z36",
+    "name": "1 classroom S8",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z37",
+    "name": "1 corridor (main wing)",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z38",
+    "name": "1 WCs (west)",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z39",
+    "name": "1 stair (west)",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z40",
+    "name": "1 classroom N1",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z41",
+    "name": "1 classroom N2",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z42",
+    "name": "1 classroom N3",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z43",
+    "name": "1 classroom N4",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z44",
+    "name": "1 classroom N5",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z45",
+    "name": "1 stair and WCs (east)",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z46",
+    "name": "1 corridor (north wing)",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z47",
+    "name": "1 classroom W1",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z48",
+    "name": "1 classroom W2",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z49",
+    "name": "1 classroom W3",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z50",
+    "name": "1 classroom W4",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z51",
+    "name": "1 classroom W5",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z52",
+    "name": "1 classroom E1",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z53",
+    "name": "1 classroom E2",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z54",
+    "name": "1 classroom E3",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z55",
+    "name": "1 classroom E4",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z56",
+    "name": "1 classroom E5",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z57",
+    "name": "2 classroom S1",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z58",
+    "name": "2 classroom S2",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z59",
+    "name": "2 classroom S3",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z60",
+    "name": "2 classroom S4",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z61",
+    "name": "2 classroom S5",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z62",
+    "name": "2 classroom S6",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z63",
+    "name": "2 classroom S7",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z64",
+    "name": "2 classroom S8",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z65",
+    "name": "2 corridor (main wing)",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z66",
+    "name": "2 WCs (west)",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z67",
+    "name": "2 stair (west)",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z68",
+    "name": "2 classroom N1",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z69",
+    "name": "2 classroom N2",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z70",
+    "name": "2 classroom N3",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z71",
+    "name": "2 classroom N4",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z72",
+    "name": "2 classroom N5",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z73",
+    "name": "2 stair and WCs (east)",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z74",
+    "name": "2 corridor (north wing)",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z75",
+    "name": "2 classroom W1",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z76",
+    "name": "2 classroom W2",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z77",
+    "name": "2 classroom W3",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z78",
+    "name": "2 classroom W4",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z79",
+    "name": "2 classroom W5",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z80",
+    "name": "2 classroom E1",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z81",
+    "name": "2 classroom E2",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z82",
+    "name": "2 classroom E3",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z83",
+    "name": "2 classroom E4",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   },
+   {
+    "id": "z84",
+    "name": "2 classroom E5",
+    "use": null,
+    "heating": null,
+    "cooling": null
+   }
+  ],
+  "systems": [
+   {
+    "id": "y1",
+    "service": "heating",
+    "name": "Gas boiler (radiators)",
+    "template": "gas_boiler_heating",
+    "design_flow_c": 70,
+    "design_return_c": 50,
+    "capacity_kw": null,
+    "dhw_first": null
+   },
+   {
+    "id": "y2",
+    "service": "dhw",
+    "name": "Hot water (boiler)",
+    "template": "gas_boiler_dhw"
+   },
+   {
+    "id": "y3",
+    "service": "lighting",
+    "name": "LED lighting",
+    "template": null,
+    "efficacy": 1.8
+   }
+  ],
+  "storey_height_m": 3.4,
+  "windows": [
+   {
+    "id": "w1",
+    "wall": 0,
+    "t_m": 0.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w2",
+    "wall": 0,
+    "t_m": 3,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w3",
+    "wall": 0,
+    "t_m": 5.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w4",
+    "wall": 0,
+    "t_m": 8.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w5",
+    "wall": 0,
+    "t_m": 11,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w6",
+    "wall": 0,
+    "t_m": 13.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w7",
+    "wall": 0,
+    "t_m": 16.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w8",
+    "wall": 0,
+    "t_m": 19,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w9",
+    "wall": 0,
+    "t_m": 21.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w10",
+    "wall": 0,
+    "t_m": 24.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w11",
+    "wall": 0,
+    "t_m": 27,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w12",
+    "wall": 0,
+    "t_m": 29.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w13",
+    "wall": 0,
+    "t_m": 32.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w14",
+    "wall": 0,
+    "t_m": 35,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w15",
+    "wall": 0,
+    "t_m": 37.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w16",
+    "wall": 0,
+    "t_m": 40.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w17",
+    "wall": 0,
+    "t_m": 43,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w18",
+    "wall": 0,
+    "t_m": 45.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w19",
+    "wall": 0,
+    "t_m": 48.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w20",
+    "wall": 0,
+    "t_m": 51,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w21",
+    "wall": 0,
+    "t_m": 53.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w22",
+    "wall": 0,
+    "t_m": 56.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w23",
+    "wall": 0,
+    "t_m": 59,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w24",
+    "wall": 0,
+    "t_m": 61.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w25",
+    "wall": 2,
+    "t_m": 6.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w26",
+    "wall": 2,
+    "t_m": 9,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w27",
+    "wall": 2,
+    "t_m": 11.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w28",
+    "wall": 2,
+    "t_m": 14.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w29",
+    "wall": 2,
+    "t_m": 17,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w30",
+    "wall": 2,
+    "t_m": 19.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w31",
+    "wall": 2,
+    "t_m": 22.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w32",
+    "wall": 2,
+    "t_m": 25,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w33",
+    "wall": 2,
+    "t_m": 27.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w34",
+    "wall": 2,
+    "t_m": 30.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w35",
+    "wall": 2,
+    "t_m": 33,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w36",
+    "wall": 2,
+    "t_m": 35.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w37",
+    "wall": 2,
+    "t_m": 38.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w38",
+    "wall": 2,
+    "t_m": 41,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w39",
+    "wall": 2,
+    "t_m": 43.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w40",
+    "wall": 3,
+    "t_m": 0.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w41",
+    "wall": 3,
+    "t_m": 3,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w42",
+    "wall": 3,
+    "t_m": 5.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w43",
+    "wall": 3,
+    "t_m": 8.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w44",
+    "wall": 3,
+    "t_m": 11,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w45",
+    "wall": 3,
+    "t_m": 13.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w46",
+    "wall": 3,
+    "t_m": 16.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w47",
+    "wall": 3,
+    "t_m": 19,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w48",
+    "wall": 3,
+    "t_m": 21.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w49",
+    "wall": 3,
+    "t_m": 24.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w50",
+    "wall": 3,
+    "t_m": 27,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w51",
+    "wall": 3,
+    "t_m": 29.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w52",
+    "wall": 3,
+    "t_m": 32.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w53",
+    "wall": 3,
+    "t_m": 35,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w54",
+    "wall": 3,
+    "t_m": 37.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w55",
+    "wall": 5,
+    "t_m": 0.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w56",
+    "wall": 5,
+    "t_m": 3,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w57",
+    "wall": 5,
+    "t_m": 5.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w58",
+    "wall": 5,
+    "t_m": 8.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w59",
+    "wall": 5,
+    "t_m": 11,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w60",
+    "wall": 5,
+    "t_m": 13.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w61",
+    "wall": 5,
+    "t_m": 16.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w62",
+    "wall": 5,
+    "t_m": 19,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w63",
+    "wall": 5,
+    "t_m": 21.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w64",
+    "wall": 5,
+    "t_m": 24.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w65",
+    "wall": 5,
+    "t_m": 27,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w66",
+    "wall": 5,
+    "t_m": 29.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w67",
+    "wall": 5,
+    "t_m": 32.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w68",
+    "wall": 5,
+    "t_m": 35,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w69",
+    "wall": 5,
+    "t_m": 37.5,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w70",
+    "wall": 1,
+    "t_m": 3,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w71",
+    "wall": 5,
+    "t_m": 53,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w72",
+    "wall": 4,
+    "t_m": 13,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w73",
+    "wall": 4,
+    "t_m": 3,
+    "width_m": 2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w76",
+    "wall": 5,
+    "t_m": 43,
+    "width_m": 1,
+    "height_m": 0.8,
+    "sill_m": 1.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w77",
+    "wall": 1,
+    "t_m": 13,
+    "width_m": 1.2,
+    "height_m": 1.8,
+    "sill_m": 0.9,
+    "shading_m": 0
+   },
+   {
+    "id": "w78",
+    "wall": 1,
+    "t_m": 8.5,
+    "width_m": 1,
+    "height_m": 2.1,
+    "sill_m": 0,
+    "shading_m": 0,
+    "door": true
+   },
+   {
+    "id": "w79",
+    "wall": 4,
+    "t_m": 8.5,
+    "width_m": 1,
+    "height_m": 2.1,
+    "sill_m": 0,
+    "shading_m": 0,
+    "door": true
+   }
+  ],
+  "fabric_types": [
+   {
+    "id": "f_wall",
+    "element": "wall",
+    "name": "External wall",
+    "construction": null,
+    "u": null
+   },
+   {
+    "id": "f_glazing",
+    "element": "glazing",
+    "name": "Double low-e, top-hung, half opens to 30°, trickle vents",
+    "construction": null,
+    "u": null,
+    "opening": {
+     "style": "top_hung",
+     "openable_fraction": 0.5,
+     "opening_angle_deg": 30,
+     "cd": 0.6
+    },
+    "trickle": {
+     "area_mm2": 8000,
+     "cd": 0.6,
+     "flow_mode": "single_sided"
+    }
+   },
+   {
+    "id": "f_door",
+    "element": "door",
+    "name": "Doors",
+    "construction": null,
+    "u": null
+   },
+   {
+    "id": "f_roof",
+    "element": "roof",
+    "name": "Roof",
+    "construction": null,
+    "u": null
+   },
+   {
+    "id": "f_floor",
+    "element": "floor",
+    "name": "Ground floor",
+    "construction": null,
+    "u": null
+   },
+   {
+    "id": "f_partition",
+    "element": "partition",
+    "name": "Block partition",
+    "construction": "interior_wall_block_plastered",
+    "u": null
+   },
+   {
+    "id": "f_wall2",
+    "element": "wall",
+    "name": "Standard new build, hard floors: outside walls",
+    "construction": "cavity_wall_standard",
+    "u": null,
+    "template": "set_standard_hard"
+   },
+   {
+    "id": "f_glazing2",
+    "element": "glazing",
+    "name": "Double low-e, top-hung, half opens to 30°, trickle vents",
+    "construction": "double_low_e",
+    "u": null,
+    "template": "set_standard_hard",
+    "opening": {
+     "style": "top_hung",
+     "openable_fraction": 0.5,
+     "opening_angle_deg": 30,
+     "cd": 0.6
+    },
+    "trickle": {
+     "area_mm2": 8000,
+     "cd": 0.6,
+     "flow_mode": "single_sided"
+    }
+   },
+   {
+    "id": "f_door2",
+    "element": "door",
+    "name": "Standard new build, hard floors: doors",
+    "construction": "timber_door_solid",
+    "u": null,
+    "template": "set_standard_hard"
+   },
+   {
+    "id": "f_roof2",
+    "element": "roof",
+    "name": "Standard new build, hard floors: roofs",
+    "construction": "flat_roof_standard",
+    "u": null,
+    "template": "set_standard_hard"
+   },
+   {
+    "id": "f_floor2",
+    "element": "floor",
+    "name": "Standard new build, hard floors: ground floors",
+    "construction": "ground_floor_slab_hard",
+    "u": null,
+    "template": "set_standard_hard"
+   },
+   {
+    "id": "f_intermediate",
+    "element": "intermediate",
+    "name": "Concrete floors between storeys",
+    "construction": "interior_floor_ceiling",
+    "u": null
+   }
+  ],
+  "wall_spans": [
+   {
+    "wall": 0,
+    "t0": 0,
+    "t1": 8,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 0,
+    "t0": 8,
+    "t1": 16,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 0,
+    "t0": 16,
+    "t1": 24,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 0,
+    "t0": 24,
+    "t1": 32,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 0,
+    "t0": 32,
+    "t1": 40,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 0,
+    "t0": 40,
+    "t1": 48,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 0,
+    "t0": 48,
+    "t1": 56,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 0,
+    "t0": 56,
+    "t1": 64,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 1,
+    "t0": 0,
+    "t1": 8,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 1,
+    "t0": 8,
+    "t1": 10,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 1,
+    "t0": 10,
+    "t1": 18,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 2,
+    "t0": 0,
+    "t1": 6,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 2,
+    "t0": 6,
+    "t1": 14,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 2,
+    "t0": 14,
+    "t1": 22,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 2,
+    "t0": 22,
+    "t1": 30,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 2,
+    "t0": 30,
+    "t1": 38,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 2,
+    "t0": 38,
+    "t1": 46,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 3,
+    "t0": 0,
+    "t1": 8,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 3,
+    "t0": 8,
+    "t1": 16,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 3,
+    "t0": 16,
+    "t1": 24,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 3,
+    "t0": 24,
+    "t1": 32,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 3,
+    "t0": 32,
+    "t1": 40,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 4,
+    "t0": 0,
+    "t1": 8,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 4,
+    "t0": 8,
+    "t1": 10,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 4,
+    "t0": 10,
+    "t1": 18,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 5,
+    "t0": 0,
+    "t1": 8,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 5,
+    "t0": 8,
+    "t1": 16,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 5,
+    "t0": 16,
+    "t1": 24,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 5,
+    "t0": 24,
+    "t1": 32,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 5,
+    "t0": 32,
+    "t1": 40,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 5,
+    "t0": 40,
+    "t1": 48,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 5,
+    "t0": 48,
+    "t1": 50,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 5,
+    "t0": 50,
+    "t1": 58,
+    "type": "f_wall2",
+    "element": "wall"
+   },
+   {
+    "wall": 0,
+    "t0": 0,
+    "t1": 8,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 0,
+    "t0": 8,
+    "t1": 16,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 0,
+    "t0": 16,
+    "t1": 24,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 0,
+    "t0": 24,
+    "t1": 32,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 0,
+    "t0": 32,
+    "t1": 40,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 0,
+    "t0": 40,
+    "t1": 48,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 0,
+    "t0": 48,
+    "t1": 56,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 0,
+    "t0": 56,
+    "t1": 64,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 1,
+    "t0": 0,
+    "t1": 8,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 1,
+    "t0": 8,
+    "t1": 10,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 1,
+    "t0": 10,
+    "t1": 18,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 2,
+    "t0": 0,
+    "t1": 6,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 2,
+    "t0": 6,
+    "t1": 14,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 2,
+    "t0": 14,
+    "t1": 22,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 2,
+    "t0": 22,
+    "t1": 30,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 2,
+    "t0": 30,
+    "t1": 38,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 2,
+    "t0": 38,
+    "t1": 46,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 3,
+    "t0": 0,
+    "t1": 8,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 3,
+    "t0": 8,
+    "t1": 16,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 3,
+    "t0": 16,
+    "t1": 24,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 3,
+    "t0": 24,
+    "t1": 32,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 3,
+    "t0": 32,
+    "t1": 40,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 4,
+    "t0": 0,
+    "t1": 8,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 4,
+    "t0": 8,
+    "t1": 10,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 4,
+    "t0": 10,
+    "t1": 18,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 5,
+    "t0": 0,
+    "t1": 8,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 5,
+    "t0": 8,
+    "t1": 16,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 5,
+    "t0": 16,
+    "t1": 24,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 5,
+    "t0": 24,
+    "t1": 32,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 5,
+    "t0": 32,
+    "t1": 40,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 5,
+    "t0": 40,
+    "t1": 48,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 5,
+    "t0": 48,
+    "t1": 50,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 5,
+    "t0": 50,
+    "t1": 58,
+    "type": "f_glazing2",
+    "element": "glazing"
+   },
+   {
+    "wall": 0,
+    "t0": 0,
+    "t1": 8,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 0,
+    "t0": 8,
+    "t1": 16,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 0,
+    "t0": 16,
+    "t1": 24,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 0,
+    "t0": 24,
+    "t1": 32,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 0,
+    "t0": 32,
+    "t1": 40,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 0,
+    "t0": 40,
+    "t1": 48,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 0,
+    "t0": 48,
+    "t1": 56,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 0,
+    "t0": 56,
+    "t1": 64,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 1,
+    "t0": 0,
+    "t1": 8,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 1,
+    "t0": 8,
+    "t1": 10,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 1,
+    "t0": 10,
+    "t1": 18,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 2,
+    "t0": 0,
+    "t1": 6,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 2,
+    "t0": 6,
+    "t1": 14,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 2,
+    "t0": 14,
+    "t1": 22,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 2,
+    "t0": 22,
+    "t1": 30,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 2,
+    "t0": 30,
+    "t1": 38,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 2,
+    "t0": 38,
+    "t1": 46,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 3,
+    "t0": 0,
+    "t1": 8,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 3,
+    "t0": 8,
+    "t1": 16,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 3,
+    "t0": 16,
+    "t1": 24,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 3,
+    "t0": 24,
+    "t1": 32,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 3,
+    "t0": 32,
+    "t1": 40,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 4,
+    "t0": 0,
+    "t1": 8,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 4,
+    "t0": 8,
+    "t1": 10,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 4,
+    "t0": 10,
+    "t1": 18,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 5,
+    "t0": 0,
+    "t1": 8,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 5,
+    "t0": 8,
+    "t1": 16,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 5,
+    "t0": 16,
+    "t1": 24,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 5,
+    "t0": 24,
+    "t1": 32,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 5,
+    "t0": 32,
+    "t1": 40,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 5,
+    "t0": 40,
+    "t1": 48,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 5,
+    "t0": 48,
+    "t1": 50,
+    "type": "f_door2",
+    "element": "door"
+   },
+   {
+    "wall": 5,
+    "t0": 50,
+    "t1": 58,
+    "type": "f_door2",
+    "element": "door"
+   }
+  ],
+  "spaces": [
+   {
+    "id": "s1",
+    "name": "Classroom (BB101 2018)",
+    "use": "public",
+    "occupancy": "bb101_classroom",
+    "lighting": "bb101_lighting",
+    "equipment": "bb101_equipment",
+    "occupancy_rate": 1,
+    "sensible_w_per_person": 70,
+    "equipment_baseload_w_per_m2": 0,
+    "radiant_fraction": 0.3,
+    "light_area_share": 1,
+    "light_gain_fraction": 1,
+    "light_relationship": "independent",
+    "daylight_factor": 0.6,
+    "equip_area_share": 1,
+    "equip_gain_fraction": 1,
+    "equip_relationship": "independent",
+    "standby_factor": 0.1,
+    "borrowed": "school_classroom",
+    "lighting_w_per_m2": 7.2,
+    "equipment_w_per_m2": 10,
+    "heat_c": 20,
+    "cool_c": null,
+    "people_basis": "per_room",
+    "people_per_room": 32,
+    "people_per_m2": null,
+    "lighting_by": "w_per_m2",
+    "lux": null,
+    "hot_water_basis": null,
+    "hot_water_litres": null,
+    "cool_profile": null,
+    "heat_profile": "school_heating_setpoint",
+    "windows": {
+     "rule": "temperature",
+     "open_above_c": 22,
+     "open_fraction": 1,
+     "hours": "teaching_windows",
+     "controller": "manual"
+    },
+    "ceiling": "exposed",
+    "floor_finish": "hard"
+   },
+   {
+    "id": "s2",
+    "name": "School hall",
+    "use": "public",
+    "occupancy": "school_hall_occupancy",
+    "lighting": "school_lighting",
+    "equipment": null,
+    "occupancy_rate": 0.75,
+    "sensible_w_per_person": 75,
+    "equipment_baseload_w_per_m2": 0,
+    "radiant_fraction": 0.3,
+    "light_area_share": 1,
+    "light_gain_fraction": 1,
+    "light_relationship": "independent",
+    "daylight_factor": 0.6,
+    "equip_area_share": 1,
+    "equip_gain_fraction": 1,
+    "equip_relationship": "proportional",
+    "standby_factor": 0.1,
+    "borrowed": "school_hall",
+    "lighting_w_per_m2": 6,
+    "heat_c": 20,
+    "cool_c": 25
+   },
+   {
+    "id": "s3",
+    "name": "School kitchen",
+    "use": "other",
+    "occupancy": "school_kitchen_occupancy",
+    "lighting": "school_lighting",
+    "equipment": null,
+    "occupancy_rate": 0.75,
+    "sensible_w_per_person": 75,
+    "equipment_baseload_w_per_m2": 3,
+    "radiant_fraction": 0.3,
+    "light_area_share": 1,
+    "light_gain_fraction": 1,
+    "light_relationship": "independent",
+    "daylight_factor": 0.6,
+    "equip_area_share": 1,
+    "equip_gain_fraction": 1,
+    "equip_relationship": "independent",
+    "standby_factor": 0.1,
+    "borrowed": "school_kitchen",
+    "lighting_w_per_m2": 8,
+    "equipment_w_per_m2": 15,
+    "heat_c": 20,
+    "cool_c": 25
+   },
+   {
+    "id": "s4",
+    "name": "School office and staff room",
+    "use": "office",
+    "occupancy": "school_office_occupancy",
+    "lighting": "school_lighting",
+    "equipment": null,
+    "occupancy_rate": 0.75,
+    "sensible_w_per_person": 75,
+    "equipment_baseload_w_per_m2": 1,
+    "radiant_fraction": 0.3,
+    "light_area_share": 1,
+    "light_gain_fraction": 1,
+    "light_relationship": "proportional_with_spill",
+    "daylight_factor": 0.6,
+    "equip_area_share": 1,
+    "equip_gain_fraction": 1,
+    "equip_relationship": "proportional",
+    "standby_factor": 0.1,
+    "borrowed": "school_office",
+    "lighting_w_per_m2": 10,
+    "equipment_w_per_m2": 5,
+    "heat_c": 20,
+    "cool_c": 25
+   },
+   {
+    "id": "s5",
+    "name": "School corridor",
+    "use": "public",
+    "occupancy": "school_corridor_occupancy",
+    "lighting": "school_lighting",
+    "equipment": null,
+    "occupancy_rate": 0.75,
+    "sensible_w_per_person": 75,
+    "equipment_baseload_w_per_m2": 0,
+    "radiant_fraction": 0.3,
+    "light_area_share": 1,
+    "light_gain_fraction": 1,
+    "light_relationship": "proportional_with_spill",
+    "daylight_factor": 1,
+    "equip_area_share": 1,
+    "equip_gain_fraction": 1,
+    "equip_relationship": "proportional",
+    "standby_factor": 0.1,
+    "borrowed": "school_corridor",
+    "lighting_w_per_m2": 2,
+    "heat_c": null,
+    "cool_c": null,
+    "windows": {
+     "rule": "temperature",
+     "open_above_c": 22,
+     "open_fraction": 1,
+     "hours": "teaching_windows",
+     "controller": "manual"
+    },
+    "equipment_w_per_m2": 0,
+    "people_per_m2": 0.1,
+    "lux": 100,
+    "hot_water_basis": null,
+    "hot_water_litres": null,
+    "cool_profile": null,
+    "heat_profile": "school_heating_setpoint"
+   },
+   {
+    "id": "s_wc",
+    "name": "WCs",
+    "use": "public",
+    "occupancy": "school_corridor_occupancy",
+    "lighting": "school_lighting",
+    "equipment": null,
+    "occupancy_rate": 0.75,
+    "sensible_w_per_person": 75,
+    "equipment_baseload_w_per_m2": 0,
+    "radiant_fraction": 0.3,
+    "light_area_share": 1,
+    "light_gain_fraction": 1,
+    "light_relationship": "proportional_with_spill",
+    "daylight_factor": 1,
+    "equip_area_share": 1,
+    "equip_gain_fraction": 1,
+    "equip_relationship": "proportional",
+    "standby_factor": 0.1,
+    "borrowed": "school_corridor",
+    "lighting_w_per_m2": 2,
+    "heat_c": null,
+    "cool_c": null,
+    "windows": {
+     "rule": "temperature",
+     "open_above_c": 22,
+     "open_fraction": 1,
+     "hours": "teaching_windows",
+     "controller": "manual"
+    },
+    "equipment_w_per_m2": 0,
+    "people_per_m2": 0.05,
+    "lux": 200,
+    "hot_water_basis": "per_m2",
+    "hot_water_litres": 4,
+    "cool_profile": null,
+    "heat_profile": "school_heating_setpoint"
+   },
+   {
+    "id": "s_stair",
+    "name": "Stairs",
+    "use": "public",
+    "occupancy": "school_corridor_occupancy",
+    "lighting": "school_lighting",
+    "equipment": null,
+    "occupancy_rate": 0.75,
+    "sensible_w_per_person": 75,
+    "equipment_baseload_w_per_m2": 0,
+    "radiant_fraction": 0.3,
+    "light_area_share": 1,
+    "light_gain_fraction": 1,
+    "light_relationship": "proportional_with_spill",
+    "daylight_factor": 1,
+    "equip_area_share": 1,
+    "equip_gain_fraction": 1,
+    "equip_relationship": "proportional",
+    "standby_factor": 0.1,
+    "borrowed": "school_corridor",
+    "lighting_w_per_m2": 2,
+    "heat_c": null,
+    "cool_c": null,
+    "windows": {
+     "rule": "temperature",
+     "open_above_c": 22,
+     "open_fraction": 1,
+     "hours": "teaching_windows",
+     "controller": "manual"
+    },
+    "equipment_w_per_m2": 0,
+    "people_per_m2": 0.05,
+    "lux": 100,
+    "hot_water_basis": null,
+    "hot_water_litres": null,
+    "cool_profile": null,
+    "heat_profile": "school_heating_setpoint"
+   }
+  ],
+  "building": {
+   "q50": 5,
+   "tb_multiplier": 1,
+   "exposure": "normal",
+   "air_method": "weather_driven",
+   "air_exponent": 0.67,
+   "single_sided_turbulence": true,
+   "terrain": "suburban",
+   "design_outdoor": "heating_99_6",
+   "warm_up_w_per_m2": null
+  },
+  "next": {
+   "room": 85,
+   "zone": 85,
+   "system": 4
+  },
+  "floors": [
+   {
+    "name": "Ground floor",
+    "blocks": [
+     [
+      [
+       0,
+       0
+      ],
+      [
+       64,
+       0
+      ],
+      [
+       64,
+       18
+      ],
+      [
+       18,
+       18
+      ],
+      [
+       18,
+       58
+      ],
+      [
+       0,
+       58
+      ]
+     ]
+    ],
+    "rooms": [
+     {
+      "id": "r1",
+      "name": "G classroom S1",
+      "ring": [
+       [
+        0,
+        0
+       ],
+       [
+        8,
+        0
+       ],
+       [
+        8,
+        8
+       ],
+       [
+        0,
+        8
+       ]
+      ],
+      "zone": "z1",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r2",
+      "name": "G classroom S2",
+      "ring": [
+       [
+        8,
+        0
+       ],
+       [
+        16,
+        0
+       ],
+       [
+        16,
+        8
+       ],
+       [
+        8,
+        8
+       ]
+      ],
+      "zone": "z2",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r3",
+      "name": "G classroom S3",
+      "ring": [
+       [
+        16,
+        0
+       ],
+       [
+        24,
+        0
+       ],
+       [
+        24,
+        8
+       ],
+       [
+        16,
+        8
+       ]
+      ],
+      "zone": "z3",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r4",
+      "name": "G classroom S4",
+      "ring": [
+       [
+        24,
+        0
+       ],
+       [
+        32,
+        0
+       ],
+       [
+        32,
+        8
+       ],
+       [
+        24,
+        8
+       ]
+      ],
+      "zone": "z4",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r5",
+      "name": "G classroom S5",
+      "ring": [
+       [
+        32,
+        0
+       ],
+       [
+        40,
+        0
+       ],
+       [
+        40,
+        8
+       ],
+       [
+        32,
+        8
+       ]
+      ],
+      "zone": "z5",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r6",
+      "name": "G classroom S6",
+      "ring": [
+       [
+        40,
+        0
+       ],
+       [
+        48,
+        0
+       ],
+       [
+        48,
+        8
+       ],
+       [
+        40,
+        8
+       ]
+      ],
+      "zone": "z6",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r7",
+      "name": "G classroom S7",
+      "ring": [
+       [
+        48,
+        0
+       ],
+       [
+        56,
+        0
+       ],
+       [
+        56,
+        8
+       ],
+       [
+        48,
+        8
+       ]
+      ],
+      "zone": "z7",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r8",
+      "name": "G classroom S8",
+      "ring": [
+       [
+        56,
+        0
+       ],
+       [
+        64,
+        0
+       ],
+       [
+        64,
+        8
+       ],
+       [
+        56,
+        8
+       ]
+      ],
+      "zone": "z8",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r9",
+      "name": "G corridor (main wing)",
+      "ring": [
+       [
+        0,
+        8
+       ],
+       [
+        64,
+        8
+       ],
+       [
+        64,
+        10
+       ],
+       [
+        0,
+        10
+       ]
+      ],
+      "zone": "z9",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s5",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r10",
+      "name": "G WCs (west)",
+      "ring": [
+       [
+        0,
+        10
+       ],
+       [
+        8,
+        10
+       ],
+       [
+        8,
+        18
+       ],
+       [
+        0,
+        18
+       ]
+      ],
+      "zone": "z10",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s_wc",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3",
+       "dhw": "y2"
+      }
+     },
+     {
+      "id": "r11",
+      "name": "G stair (west)",
+      "ring": [
+       [
+        10,
+        10
+       ],
+       [
+        18,
+        10
+       ],
+       [
+        18,
+        18
+       ],
+       [
+        10,
+        18
+       ]
+      ],
+      "zone": "z11",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s_stair",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r12",
+      "name": "G classroom N1",
+      "ring": [
+       [
+        18,
+        10
+       ],
+       [
+        26,
+        10
+       ],
+       [
+        26,
+        18
+       ],
+       [
+        18,
+        18
+       ]
+      ],
+      "zone": "z12",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r13",
+      "name": "G classroom N2",
+      "ring": [
+       [
+        26,
+        10
+       ],
+       [
+        34,
+        10
+       ],
+       [
+        34,
+        18
+       ],
+       [
+        26,
+        18
+       ]
+      ],
+      "zone": "z13",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r14",
+      "name": "G classroom N3",
+      "ring": [
+       [
+        34,
+        10
+       ],
+       [
+        42,
+        10
+       ],
+       [
+        42,
+        18
+       ],
+       [
+        34,
+        18
+       ]
+      ],
+      "zone": "z14",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r15",
+      "name": "G classroom N4",
+      "ring": [
+       [
+        42,
+        10
+       ],
+       [
+        50,
+        10
+       ],
+       [
+        50,
+        18
+       ],
+       [
+        42,
+        18
+       ]
+      ],
+      "zone": "z15",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r16",
+      "name": "G classroom N5",
+      "ring": [
+       [
+        50,
+        10
+       ],
+       [
+        58,
+        10
+       ],
+       [
+        58,
+        18
+       ],
+       [
+        50,
+        18
+       ]
+      ],
+      "zone": "z16",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r17",
+      "name": "G stair and WCs (east)",
+      "ring": [
+       [
+        58,
+        10
+       ],
+       [
+        64,
+        10
+       ],
+       [
+        64,
+        18
+       ],
+       [
+        58,
+        18
+       ]
+      ],
+      "zone": "z17",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s_stair",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r18",
+      "name": "G corridor (north wing)",
+      "ring": [
+       [
+        8,
+        10
+       ],
+       [
+        10,
+        10
+       ],
+       [
+        10,
+        58
+       ],
+       [
+        8,
+        58
+       ]
+      ],
+      "zone": "z18",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s5",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r19",
+      "name": "G classroom W1",
+      "ring": [
+       [
+        0,
+        18
+       ],
+       [
+        8,
+        18
+       ],
+       [
+        8,
+        26
+       ],
+       [
+        0,
+        26
+       ]
+      ],
+      "zone": "z19",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r20",
+      "name": "G classroom W2",
+      "ring": [
+       [
+        0,
+        26
+       ],
+       [
+        8,
+        26
+       ],
+       [
+        8,
+        34
+       ],
+       [
+        0,
+        34
+       ]
+      ],
+      "zone": "z20",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r21",
+      "name": "G classroom W3",
+      "ring": [
+       [
+        0,
+        34
+       ],
+       [
+        8,
+        34
+       ],
+       [
+        8,
+        42
+       ],
+       [
+        0,
+        42
+       ]
+      ],
+      "zone": "z21",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r22",
+      "name": "G classroom W4",
+      "ring": [
+       [
+        0,
+        42
+       ],
+       [
+        8,
+        42
+       ],
+       [
+        8,
+        50
+       ],
+       [
+        0,
+        50
+       ]
+      ],
+      "zone": "z22",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r23",
+      "name": "G classroom W5",
+      "ring": [
+       [
+        0,
+        50
+       ],
+       [
+        8,
+        50
+       ],
+       [
+        8,
+        58
+       ],
+       [
+        0,
+        58
+       ]
+      ],
+      "zone": "z23",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r24",
+      "name": "G classroom E1",
+      "ring": [
+       [
+        10,
+        18
+       ],
+       [
+        18,
+        18
+       ],
+       [
+        18,
+        26
+       ],
+       [
+        10,
+        26
+       ]
+      ],
+      "zone": "z24",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r25",
+      "name": "G classroom E2",
+      "ring": [
+       [
+        10,
+        26
+       ],
+       [
+        18,
+        26
+       ],
+       [
+        18,
+        34
+       ],
+       [
+        10,
+        34
+       ]
+      ],
+      "zone": "z25",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r26",
+      "name": "G classroom E3",
+      "ring": [
+       [
+        10,
+        34
+       ],
+       [
+        18,
+        34
+       ],
+       [
+        18,
+        42
+       ],
+       [
+        10,
+        42
+       ]
+      ],
+      "zone": "z26",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r27",
+      "name": "G classroom E4",
+      "ring": [
+       [
+        10,
+        42
+       ],
+       [
+        18,
+        42
+       ],
+       [
+        18,
+        50
+       ],
+       [
+        10,
+        50
+       ]
+      ],
+      "zone": "z27",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r28",
+      "name": "G classroom E5",
+      "ring": [
+       [
+        10,
+        50
+       ],
+       [
+        18,
+        50
+       ],
+       [
+        18,
+        58
+       ],
+       [
+        10,
+        58
+       ]
+      ],
+      "zone": "z28",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     }
+    ],
+    "windows": [
+     {
+      "id": "w1",
+      "wall": 0,
+      "t_m": 0.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w2",
+      "wall": 0,
+      "t_m": 3,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w3",
+      "wall": 0,
+      "t_m": 5.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w4",
+      "wall": 0,
+      "t_m": 8.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w5",
+      "wall": 0,
+      "t_m": 11,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w6",
+      "wall": 0,
+      "t_m": 13.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w7",
+      "wall": 0,
+      "t_m": 16.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w8",
+      "wall": 0,
+      "t_m": 19,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w9",
+      "wall": 0,
+      "t_m": 21.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w10",
+      "wall": 0,
+      "t_m": 24.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w11",
+      "wall": 0,
+      "t_m": 27,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w12",
+      "wall": 0,
+      "t_m": 29.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w13",
+      "wall": 0,
+      "t_m": 32.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w14",
+      "wall": 0,
+      "t_m": 35,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w15",
+      "wall": 0,
+      "t_m": 37.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w16",
+      "wall": 0,
+      "t_m": 40.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w17",
+      "wall": 0,
+      "t_m": 43,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w18",
+      "wall": 0,
+      "t_m": 45.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w19",
+      "wall": 0,
+      "t_m": 48.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w20",
+      "wall": 0,
+      "t_m": 51,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w21",
+      "wall": 0,
+      "t_m": 53.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w22",
+      "wall": 0,
+      "t_m": 56.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w23",
+      "wall": 0,
+      "t_m": 59,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w24",
+      "wall": 0,
+      "t_m": 61.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w25",
+      "wall": 2,
+      "t_m": 6.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w26",
+      "wall": 2,
+      "t_m": 9,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w27",
+      "wall": 2,
+      "t_m": 11.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w28",
+      "wall": 2,
+      "t_m": 14.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w29",
+      "wall": 2,
+      "t_m": 17,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w30",
+      "wall": 2,
+      "t_m": 19.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w31",
+      "wall": 2,
+      "t_m": 22.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w32",
+      "wall": 2,
+      "t_m": 25,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w33",
+      "wall": 2,
+      "t_m": 27.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w34",
+      "wall": 2,
+      "t_m": 30.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w35",
+      "wall": 2,
+      "t_m": 33,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w36",
+      "wall": 2,
+      "t_m": 35.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w37",
+      "wall": 2,
+      "t_m": 38.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w38",
+      "wall": 2,
+      "t_m": 41,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w39",
+      "wall": 2,
+      "t_m": 43.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w40",
+      "wall": 3,
+      "t_m": 0.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w41",
+      "wall": 3,
+      "t_m": 3,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w42",
+      "wall": 3,
+      "t_m": 5.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w43",
+      "wall": 3,
+      "t_m": 8.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w44",
+      "wall": 3,
+      "t_m": 11,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w45",
+      "wall": 3,
+      "t_m": 13.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w46",
+      "wall": 3,
+      "t_m": 16.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w47",
+      "wall": 3,
+      "t_m": 19,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w48",
+      "wall": 3,
+      "t_m": 21.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w49",
+      "wall": 3,
+      "t_m": 24.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w50",
+      "wall": 3,
+      "t_m": 27,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w51",
+      "wall": 3,
+      "t_m": 29.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w52",
+      "wall": 3,
+      "t_m": 32.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w53",
+      "wall": 3,
+      "t_m": 35,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w54",
+      "wall": 3,
+      "t_m": 37.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w55",
+      "wall": 5,
+      "t_m": 0.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w56",
+      "wall": 5,
+      "t_m": 3,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w57",
+      "wall": 5,
+      "t_m": 5.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w58",
+      "wall": 5,
+      "t_m": 8.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w59",
+      "wall": 5,
+      "t_m": 11,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w60",
+      "wall": 5,
+      "t_m": 13.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w61",
+      "wall": 5,
+      "t_m": 16.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w62",
+      "wall": 5,
+      "t_m": 19,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w63",
+      "wall": 5,
+      "t_m": 21.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w64",
+      "wall": 5,
+      "t_m": 24.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w65",
+      "wall": 5,
+      "t_m": 27,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w66",
+      "wall": 5,
+      "t_m": 29.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w67",
+      "wall": 5,
+      "t_m": 32.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w68",
+      "wall": 5,
+      "t_m": 35,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w69",
+      "wall": 5,
+      "t_m": 37.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w70",
+      "wall": 1,
+      "t_m": 3,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w71",
+      "wall": 5,
+      "t_m": 53,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w72",
+      "wall": 4,
+      "t_m": 13,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w73",
+      "wall": 4,
+      "t_m": 3,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w76",
+      "wall": 5,
+      "t_m": 43,
+      "width_m": 1,
+      "height_m": 0.8,
+      "sill_m": 1.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w77",
+      "wall": 1,
+      "t_m": 13,
+      "width_m": 1.2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w78",
+      "wall": 1,
+      "t_m": 8.5,
+      "width_m": 1,
+      "height_m": 2.1,
+      "sill_m": 0,
+      "shading_m": 0,
+      "door": true
+     },
+     {
+      "id": "w79",
+      "wall": 4,
+      "t_m": 8.5,
+      "width_m": 1,
+      "height_m": 2.1,
+      "sill_m": 0,
+      "shading_m": 0,
+      "door": true
+     }
+    ],
+    "wall_spans": [
+     {
+      "wall": 0,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 0,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 0,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 0,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 0,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 0,
+      "t0": 40,
+      "t1": 48,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 0,
+      "t0": 48,
+      "t1": 56,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 0,
+      "t0": 56,
+      "t1": 64,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 1,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 1,
+      "t0": 8,
+      "t1": 10,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 1,
+      "t0": 10,
+      "t1": 18,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 2,
+      "t0": 0,
+      "t1": 6,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 2,
+      "t0": 6,
+      "t1": 14,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 2,
+      "t0": 14,
+      "t1": 22,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 2,
+      "t0": 22,
+      "t1": 30,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 2,
+      "t0": 30,
+      "t1": 38,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 2,
+      "t0": 38,
+      "t1": 46,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 3,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 3,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 3,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 3,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 3,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 4,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 4,
+      "t0": 8,
+      "t1": 10,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 4,
+      "t0": 10,
+      "t1": 18,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 5,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 5,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 5,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 5,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 5,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 5,
+      "t0": 40,
+      "t1": 48,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 5,
+      "t0": 48,
+      "t1": 50,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 5,
+      "t0": 50,
+      "t1": 58,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 0,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 0,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 0,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 0,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 0,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 0,
+      "t0": 40,
+      "t1": 48,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 0,
+      "t0": 48,
+      "t1": 56,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 0,
+      "t0": 56,
+      "t1": 64,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 1,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 1,
+      "t0": 8,
+      "t1": 10,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 1,
+      "t0": 10,
+      "t1": 18,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 2,
+      "t0": 0,
+      "t1": 6,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 2,
+      "t0": 6,
+      "t1": 14,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 2,
+      "t0": 14,
+      "t1": 22,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 2,
+      "t0": 22,
+      "t1": 30,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 2,
+      "t0": 30,
+      "t1": 38,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 2,
+      "t0": 38,
+      "t1": 46,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 3,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 3,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 3,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 3,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 3,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 4,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 4,
+      "t0": 8,
+      "t1": 10,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 4,
+      "t0": 10,
+      "t1": 18,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 5,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 5,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 5,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 5,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 5,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 5,
+      "t0": 40,
+      "t1": 48,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 5,
+      "t0": 48,
+      "t1": 50,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 5,
+      "t0": 50,
+      "t1": 58,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 0,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 0,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 0,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 0,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 0,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 0,
+      "t0": 40,
+      "t1": 48,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 0,
+      "t0": 48,
+      "t1": 56,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 0,
+      "t0": 56,
+      "t1": 64,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 1,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 1,
+      "t0": 8,
+      "t1": 10,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 1,
+      "t0": 10,
+      "t1": 18,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 2,
+      "t0": 0,
+      "t1": 6,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 2,
+      "t0": 6,
+      "t1": 14,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 2,
+      "t0": 14,
+      "t1": 22,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 2,
+      "t0": 22,
+      "t1": 30,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 2,
+      "t0": 30,
+      "t1": 38,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 2,
+      "t0": 38,
+      "t1": 46,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 3,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 3,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 3,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 3,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 3,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 4,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 4,
+      "t0": 8,
+      "t1": 10,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 4,
+      "t0": 10,
+      "t1": 18,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 5,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 5,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 5,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 5,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 5,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 5,
+      "t0": 40,
+      "t1": 48,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 5,
+      "t0": 48,
+      "t1": 50,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 5,
+      "t0": 50,
+      "t1": 58,
+      "type": "f_door2",
+      "element": "door"
+     }
+    ],
+    "roof": {
+     "style": "flat"
+    }
+   },
+   {
+    "name": "First floor",
+    "blocks": [
+     [
+      [
+       0,
+       0
+      ],
+      [
+       64,
+       0
+      ],
+      [
+       64,
+       18
+      ],
+      [
+       18,
+       18
+      ],
+      [
+       18,
+       58
+      ],
+      [
+       0,
+       58
+      ]
+     ]
+    ],
+    "rooms": [
+     {
+      "id": "r29",
+      "name": "1 classroom S1",
+      "ring": [
+       [
+        0,
+        0
+       ],
+       [
+        8,
+        0
+       ],
+       [
+        8,
+        8
+       ],
+       [
+        0,
+        8
+       ]
+      ],
+      "zone": "z29",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r30",
+      "name": "1 classroom S2",
+      "ring": [
+       [
+        8,
+        0
+       ],
+       [
+        16,
+        0
+       ],
+       [
+        16,
+        8
+       ],
+       [
+        8,
+        8
+       ]
+      ],
+      "zone": "z30",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r31",
+      "name": "1 classroom S3",
+      "ring": [
+       [
+        16,
+        0
+       ],
+       [
+        24,
+        0
+       ],
+       [
+        24,
+        8
+       ],
+       [
+        16,
+        8
+       ]
+      ],
+      "zone": "z31",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r32",
+      "name": "1 classroom S4",
+      "ring": [
+       [
+        24,
+        0
+       ],
+       [
+        32,
+        0
+       ],
+       [
+        32,
+        8
+       ],
+       [
+        24,
+        8
+       ]
+      ],
+      "zone": "z32",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r33",
+      "name": "1 classroom S5",
+      "ring": [
+       [
+        32,
+        0
+       ],
+       [
+        40,
+        0
+       ],
+       [
+        40,
+        8
+       ],
+       [
+        32,
+        8
+       ]
+      ],
+      "zone": "z33",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r34",
+      "name": "1 classroom S6",
+      "ring": [
+       [
+        40,
+        0
+       ],
+       [
+        48,
+        0
+       ],
+       [
+        48,
+        8
+       ],
+       [
+        40,
+        8
+       ]
+      ],
+      "zone": "z34",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r35",
+      "name": "1 classroom S7",
+      "ring": [
+       [
+        48,
+        0
+       ],
+       [
+        56,
+        0
+       ],
+       [
+        56,
+        8
+       ],
+       [
+        48,
+        8
+       ]
+      ],
+      "zone": "z35",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r36",
+      "name": "1 classroom S8",
+      "ring": [
+       [
+        56,
+        0
+       ],
+       [
+        64,
+        0
+       ],
+       [
+        64,
+        8
+       ],
+       [
+        56,
+        8
+       ]
+      ],
+      "zone": "z36",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r37",
+      "name": "1 corridor (main wing)",
+      "ring": [
+       [
+        0,
+        8
+       ],
+       [
+        64,
+        8
+       ],
+       [
+        64,
+        10
+       ],
+       [
+        0,
+        10
+       ]
+      ],
+      "zone": "z37",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s5",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r38",
+      "name": "1 WCs (west)",
+      "ring": [
+       [
+        0,
+        10
+       ],
+       [
+        8,
+        10
+       ],
+       [
+        8,
+        18
+       ],
+       [
+        0,
+        18
+       ]
+      ],
+      "zone": "z38",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s_wc",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3",
+       "dhw": "y2"
+      }
+     },
+     {
+      "id": "r39",
+      "name": "1 stair (west)",
+      "ring": [
+       [
+        10,
+        10
+       ],
+       [
+        18,
+        10
+       ],
+       [
+        18,
+        18
+       ],
+       [
+        10,
+        18
+       ]
+      ],
+      "zone": "z39",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s_stair",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r40",
+      "name": "1 classroom N1",
+      "ring": [
+       [
+        18,
+        10
+       ],
+       [
+        26,
+        10
+       ],
+       [
+        26,
+        18
+       ],
+       [
+        18,
+        18
+       ]
+      ],
+      "zone": "z40",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r41",
+      "name": "1 classroom N2",
+      "ring": [
+       [
+        26,
+        10
+       ],
+       [
+        34,
+        10
+       ],
+       [
+        34,
+        18
+       ],
+       [
+        26,
+        18
+       ]
+      ],
+      "zone": "z41",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r42",
+      "name": "1 classroom N3",
+      "ring": [
+       [
+        34,
+        10
+       ],
+       [
+        42,
+        10
+       ],
+       [
+        42,
+        18
+       ],
+       [
+        34,
+        18
+       ]
+      ],
+      "zone": "z42",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r43",
+      "name": "1 classroom N4",
+      "ring": [
+       [
+        42,
+        10
+       ],
+       [
+        50,
+        10
+       ],
+       [
+        50,
+        18
+       ],
+       [
+        42,
+        18
+       ]
+      ],
+      "zone": "z43",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r44",
+      "name": "1 classroom N5",
+      "ring": [
+       [
+        50,
+        10
+       ],
+       [
+        58,
+        10
+       ],
+       [
+        58,
+        18
+       ],
+       [
+        50,
+        18
+       ]
+      ],
+      "zone": "z44",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r45",
+      "name": "1 stair and WCs (east)",
+      "ring": [
+       [
+        58,
+        10
+       ],
+       [
+        64,
+        10
+       ],
+       [
+        64,
+        18
+       ],
+       [
+        58,
+        18
+       ]
+      ],
+      "zone": "z45",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s_stair",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r46",
+      "name": "1 corridor (north wing)",
+      "ring": [
+       [
+        8,
+        10
+       ],
+       [
+        10,
+        10
+       ],
+       [
+        10,
+        58
+       ],
+       [
+        8,
+        58
+       ]
+      ],
+      "zone": "z46",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s5",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r47",
+      "name": "1 classroom W1",
+      "ring": [
+       [
+        0,
+        18
+       ],
+       [
+        8,
+        18
+       ],
+       [
+        8,
+        26
+       ],
+       [
+        0,
+        26
+       ]
+      ],
+      "zone": "z47",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r48",
+      "name": "1 classroom W2",
+      "ring": [
+       [
+        0,
+        26
+       ],
+       [
+        8,
+        26
+       ],
+       [
+        8,
+        34
+       ],
+       [
+        0,
+        34
+       ]
+      ],
+      "zone": "z48",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r49",
+      "name": "1 classroom W3",
+      "ring": [
+       [
+        0,
+        34
+       ],
+       [
+        8,
+        34
+       ],
+       [
+        8,
+        42
+       ],
+       [
+        0,
+        42
+       ]
+      ],
+      "zone": "z49",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r50",
+      "name": "1 classroom W4",
+      "ring": [
+       [
+        0,
+        42
+       ],
+       [
+        8,
+        42
+       ],
+       [
+        8,
+        50
+       ],
+       [
+        0,
+        50
+       ]
+      ],
+      "zone": "z50",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r51",
+      "name": "1 classroom W5",
+      "ring": [
+       [
+        0,
+        50
+       ],
+       [
+        8,
+        50
+       ],
+       [
+        8,
+        58
+       ],
+       [
+        0,
+        58
+       ]
+      ],
+      "zone": "z51",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r52",
+      "name": "1 classroom E1",
+      "ring": [
+       [
+        10,
+        18
+       ],
+       [
+        18,
+        18
+       ],
+       [
+        18,
+        26
+       ],
+       [
+        10,
+        26
+       ]
+      ],
+      "zone": "z52",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r53",
+      "name": "1 classroom E2",
+      "ring": [
+       [
+        10,
+        26
+       ],
+       [
+        18,
+        26
+       ],
+       [
+        18,
+        34
+       ],
+       [
+        10,
+        34
+       ]
+      ],
+      "zone": "z53",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r54",
+      "name": "1 classroom E3",
+      "ring": [
+       [
+        10,
+        34
+       ],
+       [
+        18,
+        34
+       ],
+       [
+        18,
+        42
+       ],
+       [
+        10,
+        42
+       ]
+      ],
+      "zone": "z54",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r55",
+      "name": "1 classroom E4",
+      "ring": [
+       [
+        10,
+        42
+       ],
+       [
+        18,
+        42
+       ],
+       [
+        18,
+        50
+       ],
+       [
+        10,
+        50
+       ]
+      ],
+      "zone": "z55",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r56",
+      "name": "1 classroom E5",
+      "ring": [
+       [
+        10,
+        50
+       ],
+       [
+        18,
+        50
+       ],
+       [
+        18,
+        58
+       ],
+       [
+        10,
+        58
+       ]
+      ],
+      "zone": "z56",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     }
+    ],
+    "windows": [
+     {
+      "id": "w80",
+      "wall": 0,
+      "t_m": 0.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w81",
+      "wall": 0,
+      "t_m": 3,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w82",
+      "wall": 0,
+      "t_m": 5.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w83",
+      "wall": 0,
+      "t_m": 8.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w84",
+      "wall": 0,
+      "t_m": 11,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w85",
+      "wall": 0,
+      "t_m": 13.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w86",
+      "wall": 0,
+      "t_m": 16.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w87",
+      "wall": 0,
+      "t_m": 19,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w88",
+      "wall": 0,
+      "t_m": 21.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w89",
+      "wall": 0,
+      "t_m": 24.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w90",
+      "wall": 0,
+      "t_m": 27,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w91",
+      "wall": 0,
+      "t_m": 29.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w92",
+      "wall": 0,
+      "t_m": 32.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w93",
+      "wall": 0,
+      "t_m": 35,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w94",
+      "wall": 0,
+      "t_m": 37.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w95",
+      "wall": 0,
+      "t_m": 40.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w96",
+      "wall": 0,
+      "t_m": 43,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w97",
+      "wall": 0,
+      "t_m": 45.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w98",
+      "wall": 0,
+      "t_m": 48.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w99",
+      "wall": 0,
+      "t_m": 51,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w100",
+      "wall": 0,
+      "t_m": 53.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w101",
+      "wall": 0,
+      "t_m": 56.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w102",
+      "wall": 0,
+      "t_m": 59,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w103",
+      "wall": 0,
+      "t_m": 61.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w104",
+      "wall": 2,
+      "t_m": 6.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w105",
+      "wall": 2,
+      "t_m": 9,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w106",
+      "wall": 2,
+      "t_m": 11.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w107",
+      "wall": 2,
+      "t_m": 14.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w108",
+      "wall": 2,
+      "t_m": 17,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w109",
+      "wall": 2,
+      "t_m": 19.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w110",
+      "wall": 2,
+      "t_m": 22.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w111",
+      "wall": 2,
+      "t_m": 25,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w112",
+      "wall": 2,
+      "t_m": 27.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w113",
+      "wall": 2,
+      "t_m": 30.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w114",
+      "wall": 2,
+      "t_m": 33,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w115",
+      "wall": 2,
+      "t_m": 35.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w116",
+      "wall": 2,
+      "t_m": 38.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w117",
+      "wall": 2,
+      "t_m": 41,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w118",
+      "wall": 2,
+      "t_m": 43.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w119",
+      "wall": 3,
+      "t_m": 0.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w120",
+      "wall": 3,
+      "t_m": 3,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w121",
+      "wall": 3,
+      "t_m": 5.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w122",
+      "wall": 3,
+      "t_m": 8.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w123",
+      "wall": 3,
+      "t_m": 11,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w124",
+      "wall": 3,
+      "t_m": 13.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w125",
+      "wall": 3,
+      "t_m": 16.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w126",
+      "wall": 3,
+      "t_m": 19,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w127",
+      "wall": 3,
+      "t_m": 21.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w128",
+      "wall": 3,
+      "t_m": 24.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w129",
+      "wall": 3,
+      "t_m": 27,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w130",
+      "wall": 3,
+      "t_m": 29.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w131",
+      "wall": 3,
+      "t_m": 32.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w132",
+      "wall": 3,
+      "t_m": 35,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w133",
+      "wall": 3,
+      "t_m": 37.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w134",
+      "wall": 5,
+      "t_m": 0.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w135",
+      "wall": 5,
+      "t_m": 3,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w136",
+      "wall": 5,
+      "t_m": 5.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w137",
+      "wall": 5,
+      "t_m": 8.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w138",
+      "wall": 5,
+      "t_m": 11,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w139",
+      "wall": 5,
+      "t_m": 13.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w140",
+      "wall": 5,
+      "t_m": 16.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w141",
+      "wall": 5,
+      "t_m": 19,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w142",
+      "wall": 5,
+      "t_m": 21.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w143",
+      "wall": 5,
+      "t_m": 24.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w144",
+      "wall": 5,
+      "t_m": 27,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w145",
+      "wall": 5,
+      "t_m": 29.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w146",
+      "wall": 5,
+      "t_m": 32.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w147",
+      "wall": 5,
+      "t_m": 35,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w148",
+      "wall": 5,
+      "t_m": 37.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w149",
+      "wall": 1,
+      "t_m": 3,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w150",
+      "wall": 5,
+      "t_m": 53,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w151",
+      "wall": 4,
+      "t_m": 13,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w152",
+      "wall": 4,
+      "t_m": 3,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w153",
+      "wall": 1,
+      "t_m": 8.4,
+      "width_m": 1.2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w154",
+      "wall": 4,
+      "t_m": 8.4,
+      "width_m": 1.2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w155",
+      "wall": 5,
+      "t_m": 43,
+      "width_m": 1,
+      "height_m": 0.8,
+      "sill_m": 1.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w156",
+      "wall": 1,
+      "t_m": 13,
+      "width_m": 1.2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     }
+    ],
+    "wall_spans": [
+     {
+      "wall": 0,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 0,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 0,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 0,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 0,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 0,
+      "t0": 40,
+      "t1": 48,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 0,
+      "t0": 48,
+      "t1": 56,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 0,
+      "t0": 56,
+      "t1": 64,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 1,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 1,
+      "t0": 8,
+      "t1": 10,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 1,
+      "t0": 10,
+      "t1": 18,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 2,
+      "t0": 0,
+      "t1": 6,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 2,
+      "t0": 6,
+      "t1": 14,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 2,
+      "t0": 14,
+      "t1": 22,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 2,
+      "t0": 22,
+      "t1": 30,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 2,
+      "t0": 30,
+      "t1": 38,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 2,
+      "t0": 38,
+      "t1": 46,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 3,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 3,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 3,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 3,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 3,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 4,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 4,
+      "t0": 8,
+      "t1": 10,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 4,
+      "t0": 10,
+      "t1": 18,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 5,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 5,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 5,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 5,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 5,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 5,
+      "t0": 40,
+      "t1": 48,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 5,
+      "t0": 48,
+      "t1": 50,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 5,
+      "t0": 50,
+      "t1": 58,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 0,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 0,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 0,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 0,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 0,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 0,
+      "t0": 40,
+      "t1": 48,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 0,
+      "t0": 48,
+      "t1": 56,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 0,
+      "t0": 56,
+      "t1": 64,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 1,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 1,
+      "t0": 8,
+      "t1": 10,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 1,
+      "t0": 10,
+      "t1": 18,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 2,
+      "t0": 0,
+      "t1": 6,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 2,
+      "t0": 6,
+      "t1": 14,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 2,
+      "t0": 14,
+      "t1": 22,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 2,
+      "t0": 22,
+      "t1": 30,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 2,
+      "t0": 30,
+      "t1": 38,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 2,
+      "t0": 38,
+      "t1": 46,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 3,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 3,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 3,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 3,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 3,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 4,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 4,
+      "t0": 8,
+      "t1": 10,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 4,
+      "t0": 10,
+      "t1": 18,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 5,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 5,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 5,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 5,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 5,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 5,
+      "t0": 40,
+      "t1": 48,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 5,
+      "t0": 48,
+      "t1": 50,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 5,
+      "t0": 50,
+      "t1": 58,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 0,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 0,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 0,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 0,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 0,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 0,
+      "t0": 40,
+      "t1": 48,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 0,
+      "t0": 48,
+      "t1": 56,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 0,
+      "t0": 56,
+      "t1": 64,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 1,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 1,
+      "t0": 8,
+      "t1": 10,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 1,
+      "t0": 10,
+      "t1": 18,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 2,
+      "t0": 0,
+      "t1": 6,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 2,
+      "t0": 6,
+      "t1": 14,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 2,
+      "t0": 14,
+      "t1": 22,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 2,
+      "t0": 22,
+      "t1": 30,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 2,
+      "t0": 30,
+      "t1": 38,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 2,
+      "t0": 38,
+      "t1": 46,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 3,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 3,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 3,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 3,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 3,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 4,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 4,
+      "t0": 8,
+      "t1": 10,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 4,
+      "t0": 10,
+      "t1": 18,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 5,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 5,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 5,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 5,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 5,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 5,
+      "t0": 40,
+      "t1": 48,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 5,
+      "t0": 48,
+      "t1": 50,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 5,
+      "t0": 50,
+      "t1": 58,
+      "type": "f_door2",
+      "element": "door"
+     }
+    ],
+    "roof": {
+     "style": "flat"
+    }
+   },
+   {
+    "name": "Second floor",
+    "blocks": [
+     [
+      [
+       0,
+       0
+      ],
+      [
+       64,
+       0
+      ],
+      [
+       64,
+       18
+      ],
+      [
+       18,
+       18
+      ],
+      [
+       18,
+       58
+      ],
+      [
+       0,
+       58
+      ]
+     ]
+    ],
+    "rooms": [
+     {
+      "id": "r57",
+      "name": "2 classroom S1",
+      "ring": [
+       [
+        0,
+        0
+       ],
+       [
+        8,
+        0
+       ],
+       [
+        8,
+        8
+       ],
+       [
+        0,
+        8
+       ]
+      ],
+      "zone": "z57",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r58",
+      "name": "2 classroom S2",
+      "ring": [
+       [
+        8,
+        0
+       ],
+       [
+        16,
+        0
+       ],
+       [
+        16,
+        8
+       ],
+       [
+        8,
+        8
+       ]
+      ],
+      "zone": "z58",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r59",
+      "name": "2 classroom S3",
+      "ring": [
+       [
+        16,
+        0
+       ],
+       [
+        24,
+        0
+       ],
+       [
+        24,
+        8
+       ],
+       [
+        16,
+        8
+       ]
+      ],
+      "zone": "z59",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r60",
+      "name": "2 classroom S4",
+      "ring": [
+       [
+        24,
+        0
+       ],
+       [
+        32,
+        0
+       ],
+       [
+        32,
+        8
+       ],
+       [
+        24,
+        8
+       ]
+      ],
+      "zone": "z60",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r61",
+      "name": "2 classroom S5",
+      "ring": [
+       [
+        32,
+        0
+       ],
+       [
+        40,
+        0
+       ],
+       [
+        40,
+        8
+       ],
+       [
+        32,
+        8
+       ]
+      ],
+      "zone": "z61",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r62",
+      "name": "2 classroom S6",
+      "ring": [
+       [
+        40,
+        0
+       ],
+       [
+        48,
+        0
+       ],
+       [
+        48,
+        8
+       ],
+       [
+        40,
+        8
+       ]
+      ],
+      "zone": "z62",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r63",
+      "name": "2 classroom S7",
+      "ring": [
+       [
+        48,
+        0
+       ],
+       [
+        56,
+        0
+       ],
+       [
+        56,
+        8
+       ],
+       [
+        48,
+        8
+       ]
+      ],
+      "zone": "z63",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r64",
+      "name": "2 classroom S8",
+      "ring": [
+       [
+        56,
+        0
+       ],
+       [
+        64,
+        0
+       ],
+       [
+        64,
+        8
+       ],
+       [
+        56,
+        8
+       ]
+      ],
+      "zone": "z64",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r65",
+      "name": "2 corridor (main wing)",
+      "ring": [
+       [
+        0,
+        8
+       ],
+       [
+        64,
+        8
+       ],
+       [
+        64,
+        10
+       ],
+       [
+        0,
+        10
+       ]
+      ],
+      "zone": "z65",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s5",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r66",
+      "name": "2 WCs (west)",
+      "ring": [
+       [
+        0,
+        10
+       ],
+       [
+        8,
+        10
+       ],
+       [
+        8,
+        18
+       ],
+       [
+        0,
+        18
+       ]
+      ],
+      "zone": "z66",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s_wc",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3",
+       "dhw": "y2"
+      }
+     },
+     {
+      "id": "r67",
+      "name": "2 stair (west)",
+      "ring": [
+       [
+        10,
+        10
+       ],
+       [
+        18,
+        10
+       ],
+       [
+        18,
+        18
+       ],
+       [
+        10,
+        18
+       ]
+      ],
+      "zone": "z67",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s_stair",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r68",
+      "name": "2 classroom N1",
+      "ring": [
+       [
+        18,
+        10
+       ],
+       [
+        26,
+        10
+       ],
+       [
+        26,
+        18
+       ],
+       [
+        18,
+        18
+       ]
+      ],
+      "zone": "z68",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r69",
+      "name": "2 classroom N2",
+      "ring": [
+       [
+        26,
+        10
+       ],
+       [
+        34,
+        10
+       ],
+       [
+        34,
+        18
+       ],
+       [
+        26,
+        18
+       ]
+      ],
+      "zone": "z69",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r70",
+      "name": "2 classroom N3",
+      "ring": [
+       [
+        34,
+        10
+       ],
+       [
+        42,
+        10
+       ],
+       [
+        42,
+        18
+       ],
+       [
+        34,
+        18
+       ]
+      ],
+      "zone": "z70",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r71",
+      "name": "2 classroom N4",
+      "ring": [
+       [
+        42,
+        10
+       ],
+       [
+        50,
+        10
+       ],
+       [
+        50,
+        18
+       ],
+       [
+        42,
+        18
+       ]
+      ],
+      "zone": "z71",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r72",
+      "name": "2 classroom N5",
+      "ring": [
+       [
+        50,
+        10
+       ],
+       [
+        58,
+        10
+       ],
+       [
+        58,
+        18
+       ],
+       [
+        50,
+        18
+       ]
+      ],
+      "zone": "z72",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r73",
+      "name": "2 stair and WCs (east)",
+      "ring": [
+       [
+        58,
+        10
+       ],
+       [
+        64,
+        10
+       ],
+       [
+        64,
+        18
+       ],
+       [
+        58,
+        18
+       ]
+      ],
+      "zone": "z73",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s_stair",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r74",
+      "name": "2 corridor (north wing)",
+      "ring": [
+       [
+        8,
+        10
+       ],
+       [
+        10,
+        10
+       ],
+       [
+        10,
+        58
+       ],
+       [
+        8,
+        58
+       ]
+      ],
+      "zone": "z74",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s5",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r75",
+      "name": "2 classroom W1",
+      "ring": [
+       [
+        0,
+        18
+       ],
+       [
+        8,
+        18
+       ],
+       [
+        8,
+        26
+       ],
+       [
+        0,
+        26
+       ]
+      ],
+      "zone": "z75",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r76",
+      "name": "2 classroom W2",
+      "ring": [
+       [
+        0,
+        26
+       ],
+       [
+        8,
+        26
+       ],
+       [
+        8,
+        34
+       ],
+       [
+        0,
+        34
+       ]
+      ],
+      "zone": "z76",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r77",
+      "name": "2 classroom W3",
+      "ring": [
+       [
+        0,
+        34
+       ],
+       [
+        8,
+        34
+       ],
+       [
+        8,
+        42
+       ],
+       [
+        0,
+        42
+       ]
+      ],
+      "zone": "z77",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r78",
+      "name": "2 classroom W4",
+      "ring": [
+       [
+        0,
+        42
+       ],
+       [
+        8,
+        42
+       ],
+       [
+        8,
+        50
+       ],
+       [
+        0,
+        50
+       ]
+      ],
+      "zone": "z78",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r79",
+      "name": "2 classroom W5",
+      "ring": [
+       [
+        0,
+        50
+       ],
+       [
+        8,
+        50
+       ],
+       [
+        8,
+        58
+       ],
+       [
+        0,
+        58
+       ]
+      ],
+      "zone": "z79",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r80",
+      "name": "2 classroom E1",
+      "ring": [
+       [
+        10,
+        18
+       ],
+       [
+        18,
+        18
+       ],
+       [
+        18,
+        26
+       ],
+       [
+        10,
+        26
+       ]
+      ],
+      "zone": "z80",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r81",
+      "name": "2 classroom E2",
+      "ring": [
+       [
+        10,
+        26
+       ],
+       [
+        18,
+        26
+       ],
+       [
+        18,
+        34
+       ],
+       [
+        10,
+        34
+       ]
+      ],
+      "zone": "z81",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r82",
+      "name": "2 classroom E3",
+      "ring": [
+       [
+        10,
+        34
+       ],
+       [
+        18,
+        34
+       ],
+       [
+        18,
+        42
+       ],
+       [
+        10,
+        42
+       ]
+      ],
+      "zone": "z82",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r83",
+      "name": "2 classroom E4",
+      "ring": [
+       [
+        10,
+        42
+       ],
+       [
+        18,
+        42
+       ],
+       [
+        18,
+        50
+       ],
+       [
+        10,
+        50
+       ]
+      ],
+      "zone": "z83",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     },
+     {
+      "id": "r84",
+      "name": "2 classroom E5",
+      "ring": [
+       [
+        10,
+        50
+       ],
+       [
+        18,
+        50
+       ],
+       [
+        18,
+        58
+       ],
+       [
+        10,
+        58
+       ]
+      ],
+      "zone": "z84",
+      "roof": "f_roof2",
+      "floor": "f_floor2",
+      "space": "s1",
+      "systems": {
+       "heating": "y1",
+       "lighting": "y3"
+      }
+     }
+    ],
+    "windows": [
+     {
+      "id": "w157",
+      "wall": 0,
+      "t_m": 0.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w158",
+      "wall": 0,
+      "t_m": 3,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w159",
+      "wall": 0,
+      "t_m": 5.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w160",
+      "wall": 0,
+      "t_m": 8.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w161",
+      "wall": 0,
+      "t_m": 11,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w162",
+      "wall": 0,
+      "t_m": 13.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w163",
+      "wall": 0,
+      "t_m": 16.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w164",
+      "wall": 0,
+      "t_m": 19,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w165",
+      "wall": 0,
+      "t_m": 21.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w166",
+      "wall": 0,
+      "t_m": 24.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w167",
+      "wall": 0,
+      "t_m": 27,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w168",
+      "wall": 0,
+      "t_m": 29.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w169",
+      "wall": 0,
+      "t_m": 32.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w170",
+      "wall": 0,
+      "t_m": 35,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w171",
+      "wall": 0,
+      "t_m": 37.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w172",
+      "wall": 0,
+      "t_m": 40.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w173",
+      "wall": 0,
+      "t_m": 43,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w174",
+      "wall": 0,
+      "t_m": 45.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w175",
+      "wall": 0,
+      "t_m": 48.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w176",
+      "wall": 0,
+      "t_m": 51,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w177",
+      "wall": 0,
+      "t_m": 53.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w178",
+      "wall": 0,
+      "t_m": 56.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w179",
+      "wall": 0,
+      "t_m": 59,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w180",
+      "wall": 0,
+      "t_m": 61.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w181",
+      "wall": 2,
+      "t_m": 6.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w182",
+      "wall": 2,
+      "t_m": 9,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w183",
+      "wall": 2,
+      "t_m": 11.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w184",
+      "wall": 2,
+      "t_m": 14.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w185",
+      "wall": 2,
+      "t_m": 17,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w186",
+      "wall": 2,
+      "t_m": 19.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w187",
+      "wall": 2,
+      "t_m": 22.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w188",
+      "wall": 2,
+      "t_m": 25,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w189",
+      "wall": 2,
+      "t_m": 27.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w190",
+      "wall": 2,
+      "t_m": 30.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w191",
+      "wall": 2,
+      "t_m": 33,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w192",
+      "wall": 2,
+      "t_m": 35.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w193",
+      "wall": 2,
+      "t_m": 38.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w194",
+      "wall": 2,
+      "t_m": 41,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w195",
+      "wall": 2,
+      "t_m": 43.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w196",
+      "wall": 3,
+      "t_m": 0.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w197",
+      "wall": 3,
+      "t_m": 3,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w198",
+      "wall": 3,
+      "t_m": 5.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w199",
+      "wall": 3,
+      "t_m": 8.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w200",
+      "wall": 3,
+      "t_m": 11,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w201",
+      "wall": 3,
+      "t_m": 13.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w202",
+      "wall": 3,
+      "t_m": 16.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w203",
+      "wall": 3,
+      "t_m": 19,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w204",
+      "wall": 3,
+      "t_m": 21.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w205",
+      "wall": 3,
+      "t_m": 24.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w206",
+      "wall": 3,
+      "t_m": 27,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w207",
+      "wall": 3,
+      "t_m": 29.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w208",
+      "wall": 3,
+      "t_m": 32.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w209",
+      "wall": 3,
+      "t_m": 35,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w210",
+      "wall": 3,
+      "t_m": 37.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w211",
+      "wall": 5,
+      "t_m": 0.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w212",
+      "wall": 5,
+      "t_m": 3,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w213",
+      "wall": 5,
+      "t_m": 5.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w214",
+      "wall": 5,
+      "t_m": 8.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w215",
+      "wall": 5,
+      "t_m": 11,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w216",
+      "wall": 5,
+      "t_m": 13.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w217",
+      "wall": 5,
+      "t_m": 16.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w218",
+      "wall": 5,
+      "t_m": 19,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w219",
+      "wall": 5,
+      "t_m": 21.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w220",
+      "wall": 5,
+      "t_m": 24.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w221",
+      "wall": 5,
+      "t_m": 27,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w222",
+      "wall": 5,
+      "t_m": 29.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w223",
+      "wall": 5,
+      "t_m": 32.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w224",
+      "wall": 5,
+      "t_m": 35,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w225",
+      "wall": 5,
+      "t_m": 37.5,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w226",
+      "wall": 1,
+      "t_m": 3,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w227",
+      "wall": 5,
+      "t_m": 53,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w228",
+      "wall": 4,
+      "t_m": 13,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w229",
+      "wall": 4,
+      "t_m": 3,
+      "width_m": 2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w230",
+      "wall": 1,
+      "t_m": 8.4,
+      "width_m": 1.2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w231",
+      "wall": 4,
+      "t_m": 8.4,
+      "width_m": 1.2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w232",
+      "wall": 5,
+      "t_m": 43,
+      "width_m": 1,
+      "height_m": 0.8,
+      "sill_m": 1.9,
+      "shading_m": 0
+     },
+     {
+      "id": "w233",
+      "wall": 1,
+      "t_m": 13,
+      "width_m": 1.2,
+      "height_m": 1.8,
+      "sill_m": 0.9,
+      "shading_m": 0
+     }
+    ],
+    "wall_spans": [
+     {
+      "wall": 0,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 0,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 0,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 0,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 0,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 0,
+      "t0": 40,
+      "t1": 48,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 0,
+      "t0": 48,
+      "t1": 56,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 0,
+      "t0": 56,
+      "t1": 64,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 1,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 1,
+      "t0": 8,
+      "t1": 10,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 1,
+      "t0": 10,
+      "t1": 18,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 2,
+      "t0": 0,
+      "t1": 6,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 2,
+      "t0": 6,
+      "t1": 14,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 2,
+      "t0": 14,
+      "t1": 22,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 2,
+      "t0": 22,
+      "t1": 30,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 2,
+      "t0": 30,
+      "t1": 38,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 2,
+      "t0": 38,
+      "t1": 46,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 3,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 3,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 3,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 3,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 3,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 4,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 4,
+      "t0": 8,
+      "t1": 10,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 4,
+      "t0": 10,
+      "t1": 18,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 5,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 5,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 5,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 5,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 5,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 5,
+      "t0": 40,
+      "t1": 48,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 5,
+      "t0": 48,
+      "t1": 50,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 5,
+      "t0": 50,
+      "t1": 58,
+      "type": "f_wall2",
+      "element": "wall"
+     },
+     {
+      "wall": 0,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 0,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 0,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 0,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 0,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 0,
+      "t0": 40,
+      "t1": 48,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 0,
+      "t0": 48,
+      "t1": 56,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 0,
+      "t0": 56,
+      "t1": 64,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 1,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 1,
+      "t0": 8,
+      "t1": 10,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 1,
+      "t0": 10,
+      "t1": 18,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 2,
+      "t0": 0,
+      "t1": 6,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 2,
+      "t0": 6,
+      "t1": 14,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 2,
+      "t0": 14,
+      "t1": 22,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 2,
+      "t0": 22,
+      "t1": 30,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 2,
+      "t0": 30,
+      "t1": 38,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 2,
+      "t0": 38,
+      "t1": 46,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 3,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 3,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 3,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 3,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 3,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 4,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 4,
+      "t0": 8,
+      "t1": 10,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 4,
+      "t0": 10,
+      "t1": 18,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 5,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 5,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 5,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 5,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 5,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 5,
+      "t0": 40,
+      "t1": 48,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 5,
+      "t0": 48,
+      "t1": 50,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 5,
+      "t0": 50,
+      "t1": 58,
+      "type": "f_glazing2",
+      "element": "glazing"
+     },
+     {
+      "wall": 0,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 0,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 0,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 0,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 0,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 0,
+      "t0": 40,
+      "t1": 48,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 0,
+      "t0": 48,
+      "t1": 56,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 0,
+      "t0": 56,
+      "t1": 64,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 1,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 1,
+      "t0": 8,
+      "t1": 10,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 1,
+      "t0": 10,
+      "t1": 18,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 2,
+      "t0": 0,
+      "t1": 6,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 2,
+      "t0": 6,
+      "t1": 14,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 2,
+      "t0": 14,
+      "t1": 22,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 2,
+      "t0": 22,
+      "t1": 30,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 2,
+      "t0": 30,
+      "t1": 38,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 2,
+      "t0": 38,
+      "t1": 46,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 3,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 3,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 3,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 3,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 3,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 4,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 4,
+      "t0": 8,
+      "t1": 10,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 4,
+      "t0": 10,
+      "t1": 18,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 5,
+      "t0": 0,
+      "t1": 8,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 5,
+      "t0": 8,
+      "t1": 16,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 5,
+      "t0": 16,
+      "t1": 24,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 5,
+      "t0": 24,
+      "t1": 32,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 5,
+      "t0": 32,
+      "t1": 40,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 5,
+      "t0": 40,
+      "t1": 48,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 5,
+      "t0": 48,
+      "t1": 50,
+      "type": "f_door2",
+      "element": "door"
+     },
+     {
+      "wall": 5,
+      "t0": 50,
+      "t1": 58,
+      "type": "f_door2",
+      "element": "door"
+     }
+    ],
+    "roof": {
+     "style": "flat"
+    }
+   }
+  ],
+  "active_floor": 0,
+  "fabric_set": "set_standard_hard",
+  "own_profiles": [
+   {
+    "key": "bb101_classroom",
+    "name": "BB101 classroom: 09:00–16:00 weekdays, lunch 12–13, no holidays",
+    "schedule_type": "occupancy",
+    "from": null,
+    "day_types": {
+     "weekday": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      0,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "saturday": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "sunday": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "monthly_multipliers": null
+   },
+   {
+    "key": "bb101_lighting",
+    "name": "BB101 classroom lighting: 09:00–16:00 weekdays",
+    "schedule_type": "lighting",
+    "from": null,
+    "day_types": {
+     "weekday": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "saturday": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "sunday": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "monthly_multipliers": null
+   },
+   {
+    "key": "bb101_equipment",
+    "name": "BB101 classroom equipment: as the pupils",
+    "schedule_type": "equipment",
+    "from": null,
+    "day_types": {
+     "weekday": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      0,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "saturday": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "sunday": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "monthly_multipliers": null
+   },
+   {
+    "key": "teaching_windows",
+    "name": "Windows may open: 08:00–17:00 weekdays",
+    "schedule_type": "window_opening",
+    "from": null,
+    "day_types": {
+     "weekday": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "saturday": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "sunday": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "monthly_multipliers": null
+   }
+  ],
+  "profiles": [
+   "school_corridor_occupancy",
+   "school_lighting",
+   "school_heating_setpoint",
+   "school_ventilation_day"
+  ],
+  "building_use": "use_school",
+  "roof": {
+   "style": "flat"
+  },
+  "dhw": {
+   "storage_c": 60,
+   "tap_c": 43,
+   "cold_c": 10,
+   "basis": null,
+   "litres": null,
+   "pump_w": 0,
+   "shape": "follow_occupancy"
+  }
+ }
+}

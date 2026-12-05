@@ -2,6 +2,222 @@
 
 > **Reconciled 2026-05-28** as part of Brief 72 Part 1. Source: `git log --oneline 9fde212..286f57c` (Brief 64 close → tip-of-main at brief landing). Sections below for Briefs 65–71 are git-grounded — every claim is anchored to one or more commit SHAs from that range. The Brief-64-and-earlier sections that follow stay as a historical snapshot (Brief 23-tagged in CLAUDE.md is now technically out of date for that tag; the canonical sources remain `git log`, `docs/briefs/active/`, `docs/briefs/archive/`).
 
+## 🔧 Brief 140: inputs for the overnight capabilities — IN REVIEW 4 Dec 2026 on `sim2/capabilities-inputs`
+
+Linzie, 4 Dec 2026: the capabilities merged on `sim2/capabilities-all` (#100) must be usable without editing a document by hand. Brief: `docs/briefs/active/140_capability-inputs.md`. UI and plan → document only; no engine or schema change.
+- **Where:** Systems, Heating / Cooling: "Performance curve" (130), "Moisture: the cooling coil" (135); Systems, Hot water / Heating: "Losses" (132); Systems, Lighting: "Daylight dimming and sensors" (137); Spaces, space type: "Moisture and humidity" (135) and "Daylight" (137); Site: "What shades the building" with a small site plan (136); Shape, Rooms: "Openings between rooms", rooms picked from dropdowns (138). Every section is collapsed, every box starts empty, each input has a unit and a "from" note.
+- **Document:** `geometry/capabilities.ts` (`withCapabilities` after `buildDocument`); figures from the drawing are labelled (window wall = the way with the most glass, depth = floor area ÷ its length, lowest sill / highest head). Incomplete items are left out with a note naming what is missing and where; a plan with none of the new fields writes the same document as before (test on the three examples).
+- **Refusals in plain words:** `run/capabilityWords.ts` through `seam.ts explain` (the system, room or opening by name, the engine's reason, where it is typed).
+- **Checks:** `vitest src/thermal src/sim2` 804 passed / 7 skipped (12 new); `vite build` clean; browser walkthrough at 1440×900 on the extended school with every input set, screenshots in `/mnt/project-files/nza-sim/capabilities/inputs/`. With every input set (a heat pump and a chiller curve, a pipe run, a store loss, a coil, ICT-suite moisture, classroom daylight with dimming on a lighting system for Classrooms 1–5, two openings between rooms, a neighbouring block): the hourly run gives 128.6 MWh (EUI 94, balanced), and EnergyPlus runs the same document with 0 severe errors (125.6 MWh). With dimming on, a lighting profile's fixed daylight factor below 1 is refused in plain words until it is set to 1 on Controls (as designed, Brief 137).
+- **Not done:** rooflights or more than one window wall per room for daylight; obstructions placed by dragging; data-sheet library entries for heat pumps and chillers (rated points are typed).
+
+## 🔧 Integration of Briefs 130–139 — IN REVIEW 4 Dec 2026 on `sim2/capabilities-all`
+
+The ten overnight capability branches (#90–#99) merged together in one branch, conflicts resolved keeping both sides, plus glue the separate branches could not see. Report: `docs/audit/capabilities_integration/` (regression, everything-on example).
+- **Glue:** one hourly end-use read path (`accounts.ts hourlyEndUseLines`) for carbon, cost, peaks and load profiles, checked against the end-use lines (Rule 9; store/pipe losses and latent lines reach carbon and cost); curve heat pumps and chillers make their pipe losses and latent heat at the hour's COP, once (was Infinity/NaN or double-counted); labels where capabilities do not meet (PV not shaded by obstructions; daylight's stated obstruction angle; moisture not carried by air between rooms or a transfer's make-up air).
+- **Checks:** `vitest src/thermal src/sim2` 792 passed / 7 skipped; seam.test alone passes on main and here (~73 s each), its earlier failures only under load; `vite build` clean. Example plans with none of the new fields give main's numbers value for value (one wording change, #91's "store standing loss (none stated)").
+- **Everything on (extended school, London TMYx):** 121,437 kWh (EUI 89.3) against 123,403 (90.7) as drawn; 19.5 tCO2e and £14,529 (illustrative tariff, with 20 kWp PV) against 24.3 t and £21,449; EnergyPlus runs it with 0 severe errors (118,981 kWh against 121,147).
+- **Follow-ups:** moisture through air between rooms; PV arrays placed on the site for overshading; daylight obstruction angle from the obstructions; pipe losses against a plant's capacity; no TypeScript typecheck step in the repo.
+
+## 🔧 Brief 131: carbon, running cost, peak demand and solar PV — IN REVIEW 4 Dec 2026 on `sim2/131-carbon-cost-pv`
+
+Linzie, 4 Dec 2026 (overnight capability round). Brief: `docs/briefs/active/131_carbon-cost-peak-pv.md`; referee: `docs/audit/131/referee.md`.
+- **Engine (new files, `systems.ts` not edited):** `thermal/engine/pv.ts` (PVWatts v5 as SSC/EnergyPlus Generator:PVWatts: POA from `solar.ts` with the run's options, De Soto cover, Fuentes cell temperature, PVWatts inverter and clipping), `peak.ts` (electricity, gas and grid-import peaks by year and month, hour and end-use lines, hourly mean), `carbon.ts` (carbon and cost lines per end use × fuel, standing charges, PV self-use and export as their own lines), `accounts.ts` (orchestrates; `hourlyEndUseLines` moved here from the seam, unchanged).
+- **Document:** optional `energy` (`thermal/schema/energy.ts`), no schema bump; nothing filled in, refusals by path; "Use defaults" only from named sources (`data/carbonFactors.js`, the UK grid trajectory via `utils/carbonReads.js`, PVWatts v5 defaults). No tariff is bundled.
+- **UI:** results panel, under Energy used: Peak demand, Solar PV, Carbon, Running cost (each with method and source; every term a line). Systems step: "Carbon, cost, PV" inputs.
+- **Referee:** hand calcs exact / within 0.0002 % (clear-sky hour) / −0.30 % (annual); EnergyPlus 25.2 PVWatts, London TMYx: annual AC −0.03 %, −0.46 %, +0.05 % (gate 3 %); every gated month within 1.9 % (gate 5 %); hourly CV(RMSE) ≤ 0.96 % (gate 15 %); POA within 0.4 % (gate 2 %). All gates pass.
+- **Example:** community centre (London TMYx): 13.9 tCO2e, £13,991 a year (illustrative tariff); with 20 kWp: 24.9 MWh, 80 % used on site, 9.75 tCO2e, £8,352; electricity peak 9.8 kW (9 May 14:00), grid peak 8.6 kW.
+- **Known issues / suggestions:** no hourly grid carbon factor (no published hourly set bundled); monthly factors only via the document; review M1: "Use today's factors" fills electricity 0.207 (grid generation only, no T&D or WTT) and gas 0.183 (gross CV, no WTT) only, labelled so; oil, biomass and district heat/cooling from `data/carbonFactors.js` are not filled (not verifiable here, gov.uk unreachable; biomass 0.039 looks wrong) and are refused until typed; gas 0.183 differs from the trajectory's 0.184; time-of-use bands use the weather file's standard time (no BST), labelled; overshading of PV out of scope (Brief 136 builds obstructions).
+
+## 🔧 Brief 139: future weather (morphing) — IN REVIEW 4 Dec 2026 on `sim2/139-future-weather`
+
+Linzie's overnight list, item J: overheating checks on future weather (CIBSE TM49). Brief: `docs/briefs/active/139_future-weather.md`.
+- `thermal/engine/morph.ts`: Belcher, Hacker & Powell (2005) shift and stretch from twelve stated monthly change factors; writes a morphed EPW that the run, the instant estimate and EnergyPlus all read. No change factors ship (UKCP18 monthly tables were not reachable; none invented).
+- Site weather panel: "Future weather": as the file / morph by stated factors (source, scenario, period, pasted table) / the file is already future weather (CIBSE TM49 DSY/TRY, stated). Every result is labelled "weather: <file> morphed by <source, scenario, period>".
+- Referee: hand calc A1–A7 pass; EnergyPlus on the community centre: identical outdoor weather (0.000 K), Δ heating −5,105 vs −4,828 kWh, Δ cooling +2,619 vs +2,742 kWh, all gates pass (`docs/audit/139/referee.md`).
+
+## 🔧 Brief 138: air between rooms (doors, grilles, open-plan links, transfers): IN REVIEW 4 Dec 2026 on `sim2/138-interzone-air`
+
+Linzie 4 Dec 00:35 (overnight capability build, item I). Brief: `docs/briefs/active/138_interzone-air.md`; referee: `docs/audit/138/referee.md`.
+- **Engine:** new `thermal/engine/interzone.ts`. Two-way buoyancy flow through doors, grilles and open-plan links (Brown and Solvason; CIBSE AM10), stated transfer flows, each stating where its air goes back to (review M2): `'returns'` (cross mixing) or `'receiver_extract'` (refused unless the receiving room's extract fans draw at least it every hour; that much of their make-up air moves to the source room, its own line `transfer_make_up`, so the building balances). Document field `interzone_air[]`, optional, no schema bump. `network.ts` couples it implicitly in the zone-air system (stable at any step); one breakdown line per opening (`interzone_air`, labelled with its method).
+- **EnergyPlus:** ZoneRefrigerationDoorMixing (doors etc.; it moves about 20 % more air, F_Flow 1.1, noted), ZoneCrossMixing (returning transfers), ZoneMixing plus the fan's reduced exhaust and the source's make-up infiltration (fan-drawn transfers).
+- **Checks:** hand calc a1–a6 pass. EnergyPlus: cross mixing all gates pass (heat −0.17 %); door heat −2.7 %, free-room mean −0.016 K pass; formula gate fails (EnergyPlus moves 1.204× our air at Cd 0.6, predicted 1.105; cause: EnergyPlus's doorway factor F_Flow 1.1, left out of the prediction). Review fix M2: fan-drawn transfer (b3) all gates pass (heat +2.4 %, change in A −0.45 %), the building's air lines sum to zero. Existing documents hash-identical to main. Thermal suite passes.
+- **Example:** extended school, 31 doors open in school hours: heating −9.8 % (EnergyPlus −10.4 %), cooling −14.0 % (−14.1 %).
+- **Not done:** instant monthly estimate (monthly.ts is PR #86's; the estimate says so in its notes); a transfer from a room with a supply fan (no supply-only kind exists); fan-drawn transfers with weather-driven air (refused); openings between floors; wind-driven flow between rooms; plan editor UI for placing doors (document field only).
+
+## 🔧 Brief 137: daylight-linked lighting: IN REVIEW 4 Dec 2026 on `sim2/137-daylight`
+
+Linzie's overnight capability list, item H. Brief: `docs/briefs/active/137_daylight-linked-lighting.md`.
+- **New engine file `thermal/engine/daylight.ts`.** Split-flux daylight at reference points in a side-lit room:
+  - the CIE overcast sky component over the window band;
+  - EnergyPlus's split-flux balance for the reflected light (sky, sun, ground);
+  - EnergyPlus's Daylighting:Controls equations (continuous, continuous-off, stepped, on-off);
+  - EN 15193-1 F_O, stated.
+- **New optional fields, no schema bump:** `zones[].daylight`, `system_groups[].daylight_control` and `occupancy_factor_fo`.
+- **One multiplier.** `gains.ts` multiplies the lighting's electricity before the gain fraction, so heat and kWh move together. Systems exposes `lighting_controls` lines (without, saved, left). The Results panel shows "Lighting controls" with the method label.
+- **Refereed.** Hand calculations a1 to a4 pass. EnergyPlus SplitFlux: continuous +2.0 % south and −3.6 % north; hourly multiplier within 0.02. South on-off is +21 %, 1 point over its ± 20 % gate. That is recorded, with its cause: EnergyPlus's intermediate sky in bright overcast hours. See `docs/audit/137/referee.md`.
+- **Not done:**
+  - "Run in EnergyPlus" carries our dimmed lighting (noted), not EnergyPlus's own daylighting.
+  - No editor for the fields yet.
+  - VT from U and SHGC.
+
+## 🔧 Brief 136: overshading by neighbouring buildings, trees and the building's own wings: IN REVIEW 4 Dec 2026 on `sim2/136-overshading`
+
+Brief: `docs/briefs/active/136_overshading.md` (referee gates committed first, 57dbbd7). Referee: `docs/audit/136/referee.md`.
+
+- **Document (optional, no schema bump):** `obstructions` holds `self_shading`, neighbour `blocks` (extruded footprints with bottom and top heights) and `trees` (crowns with a stated summer and winter transmittance). A document without it gives bit-identical results in the hourly run and the monthly estimate (test A5).
+- **Engine (`thermal/engine/obstructions.ts`):** the zones are placed as prisms, and so are the blocks and trees. Each outside surface gets a sunlit-fraction table on a 3° sun grid, interpolated bilinearly at each hour's sun. The table applies to the beam only. Sky diffuse is cut by the surface's sky view ratio (Perez isotropic and horizon parts), and so is the sky long-wave view. Ground-reflected light is not shaded. Used in the 15-minute and hourly runs and in the monthly estimate; in the monthly estimate the long-wave view is not cut, and this is labelled.
+- **EnergyPlus:** Shading:Site:Detailed and Shading:Building:Detailed are placed round each surface, using EnergyPlus's default shadow calculation. Each tree face gets √τ, from a Schedule:File.
+- **UI:** the results panel shows each facade's direct-sun % and sky % with the method label. Plan obstructions are drawn in the 3D view. There is no editor yet.
+- **Referee:**
+  - The hand calculation passes A1, A2, A4 and A5. A3 misses at 2 of 22 hours (grazing sun, 4.3° up).
+  - EnergyPlus passes every B1 gate.
+  - B2 (the L) and B3 (the tree) miss per window and per wall, because the window's position along the wall is not in the document; wall and window together agree. B2 main misses on Δcooling for the same reason. B3's sky ratio with a transmitting crown is an open item.
+  - Timing: +8 % on the engine run.
+- **After review (M1, L2, L5):** the result label and the facade panel now say that each window is taken as spread along its whole wall, and that this was the largest difference from EnergyPlus. A basement is now placed below ground. The referee numbers are committed as JSON.
+- **Checks:** `vitest run src/thermal src/sim2` passes and the build is clean. The browser has not been checked.
+
+## 🔧 Brief 133: ground floors by ISO 13370 — IN REVIEW 4 Dec 2026 on `sim2/133-ground-iso13370`
+
+Overnight capability build (Linzie, 4 Dec). Brief `docs/briefs/active/133_ground-iso13370.md`; referee `docs/audit/133/referee.md`.
+- New `thermal/engine/ground.ts`: ISO 13370:2017 slab on ground (7.1), edge insulation (Annex D), periodic coefficients and monthly heat flow (Annex H, C), suspended floors (7.2, steady); B' from the ground-floor polygons' exposed perimeter or stated; soil Table 7 or stated. New optional `building.site.ground.method 'iso13370'` (no schema bump); basements refused by name.
+- Hourly run: Annex F equivalent floor (layers + 0.5 m soil + virtual layer) against a monthly virtual ground temperature per floor, started on its steady line. Monthly estimate: same U and monthly temperature. EnergyPlus: same construction, OtherSideCoefficients at the monthly temperature, warm-up 2.3 τ. Fabric, ground floor: method picker; results notes and design heat loss show "ISO 13370, B' = …, clay or silt (Table 7)" and the effective U.
+- Referee: hand calculation exact (PASS); Kiva annual within 10 % FAIL in every case (Kiva itself spans ×6 with its deep-ground and grade assumptions; quantified), peak month FAIL, zone heating closer to Kiva than today's PASS; EP-translated within 3 % of the run in 3 of 4.
+- Examples (London): school heating −11.0 %, community centre −8.5 %; school gap to EnergyPlus unchanged (+6.8 → +6.3 %). `annual_mean_outdoor` documents unchanged (regression test against ab836e7).
+- Review follow-up (PR #94): H_pi corrected to A·λ/d_t·√(2/((1+δ/d_t)²+1)) (reported only; no number moves). U, H_pe, monthly Φ and θ_vi equal EURAC pybuildingenergy 2.4.0's own expressions (`docs/audit/133/pbe_crosscheck.py`, tested). Kiva probe (`scripts/133_kiva_probe.mts`): domain size moves L1 by 1 %. Kiva's first year is unsettled: floor loss rises every year, L1 9,460 → 14,626 kWh by year 12, leaving ISO +15 %, still closing; the rest is open. The insulated slabs' EnergyPlus floor-loss peak is May, not ISO's March (Annex F's 0.5 m soil). The suspended floor's flat ground temperature is now said in the run's note; it is document-only (UI: slab).
+- Open: basements, Annex E per-room edge/centre, suspended-floor periodic part, ground water, Kiva's settled value; the run's floor loses 6–13 % less than ISO's hand sum in a convectively heated room (inside film).
+
+## 🔧 Brief 132: hot water store and pipe losses, and pipe heat into rooms: IN REVIEW 4 Dec 2026 on `sim2/132-distribution-losses`
+
+Overnight capability round (Linzie, 3–4 Dec). Brief: `docs/briefs/active/132_distribution-losses.md`. Referee: `docs/audit/132/referee.md`.
+- **Inputs (optional, no schema bump):** a hot water system's `store_loss` (BS EN 12897 declared kWh/24h, a UA, or its insulation) and a heating or hot water system's `pipework[]` (length or m per m², water temperature, U' stated or by BS EN ISO 12241 from pipe and insulation, hours and season), each in a zone, at a fixed temperature or outdoors.
+- **Run:** a loss in a room is a held-temperature source in its air, solved with it (`engine/distribution.ts`, `network.ts source`), one balance line each. **Systems:** three end-use lines (hot water store loss, hot water circulation loss, heating pipework loss) at the system's efficiency, with method and source; a water heater meets its own losses first. **EnergyPlus:** each loss in a room as a `WaterHeater:Mixed`.
+- **Checked:** A1 store 486.67 against 486.7 kWh; A3 pipe 1,278.96 against 1,279.0 kWh, the room's net demand falls by exactly that. A2 BS 5422 Table 17: every row 0.88–1.007 of its limit. EnergyPlus: losses within 0.05 %, room temperatures within 0.09 K, heated rooms' fall within 3.4 %. Community centre and school bit-identical to main.
+- **Review M2 fix (4 Dec):** a heating system's pipework hot continuously must state its `season_months` (refused by path otherwise), so it no longer heats rooms and burns fuel in summer. This keeps the pumps' stated-months rule (Brief 114); their months-with-load fallback can't be used here because the pipe heat changes the load. Systems also notes an equipment or auxiliary gain named for pipes or circulation in a room that has a stated loss (a possible double count).
+- **Not done:** no editor UI to enter the losses yet (document fields only; the results panel shows them); dead legs; primary pipework; losses not taken from a plant's capacity (listed as not modelled).
+
+## 🔧 Brief 134: fans that follow the airflow — IN REVIEW 4 Dec 2026 on `sim2/134-fans`
+
+Overnight list item E (Linzie, 4 Dec). Brief: `docs/briefs/active/134_fans-follow-airflow.md`; referee `docs/audit/134/referee.md`.
+- **Engine (`thermal/engine/fans.ts`, new):** a fan's design power from the stated SFP or from pressure and efficiency (SFP = Δp/η, EN 13779 category shown); fans on demand follow the people or a steady-state CO₂ balance (`demand_co2`); fan power at part flow from a named curve (fan laws with a static-pressure setpoint, EnergyPlus's VAV quartic, ASHRAE 90.1 G). `SystemsResults.fans` per entry with a method label; kWh stays the 'fans' line (`readEntryKwh`, now optionally by zone). `ventilation.ts`: two lines, so the run's heat follows the CO₂ flow too. Optional schema fields, no version bump; documents without them unchanged hour by hour (test).
+- **Referee:** hand table exact; EnergyPlus 25.2 fan electricity 0.000 % annual and hourly on 7 cases; DCV on people: outdoor air 0.00 %, heating saving −0.16 %. CO₂ outdoor air failed its gate at first (+27 %: EnergyPlus counts infiltration as dilution); follow-up: one CO₂ balance per room (no double count across entries) less the room's leakage, vents and other ventilation from the run (`ZoneResults.co2_air`): +2.6 % against the same 15 % gate, heating saving −0.9 %. Weather-driven leakage is not counted (labelled, open).
+- **Workspace:** Systems → ventilation "Fans" block (power from SFP or pressure, curve, year's kWh and method); Controls: demand follows people or CO₂. Community centre (London TMYx): as drawn unchanged (16,281 kWh heating); office MVHR on demand cuts its fans 3,125 → 1,436 kWh and heating 16,281 → 15,010; on CO₂ with the fan laws, 264 kWh and 14,906.
+- **Review of PR #93 (4 Dec):** M3 fixed: an MVHR states its supply and extract fans' pressure and efficiency separately (both required, SFPs add; UI rows "Supply fan" / "Extract fan", label "both fans"); before, one fan's figures gave half the power. L7 fixed: VAV curve cited as EnergyPlus's Fan:VariableVolume example (Engineering Reference, Air System Fans). M4 open: weather-driven leakage not in the CO₂ balance (in the brief). Referee and example numbers unchanged.
+- **Checks:** `vitest run src/thermal` all pass; `src/sim2` all pass (run tests with a 60 s timeout; at the 5 s default some seam tests time out under container load); build clean. Not checked in a browser.
+
+## 🔧 Brief 130: heat pump and chiller performance curves — IN REVIEW 4 Dec 2026 on `sim2/130-plant-curves`
+
+Overnight capability list (Linzie, 4 Dec). Brief: `docs/briefs/active/130_plant-curves.md`; referee: `docs/audit/130/referee.md`.
+- **Engine (`thermal/engine/plantCurves.ts`, new):** optional `SystemGroup.performance` (no schema bump). A heat pump's rated points (BS EN 14511 style, bilinear in source and flow temperature, held at the edges and counted) or a library curve (Ruhnau et al. 2019 Sci Data 6:189, labelled), design or weather-compensated flow, BS EN 14825 part load (Cd 0.9 water / 0.25 air by default, labelled). Chiller / VRF / split: EER and output by outdoor dry bulb.
+- **In the run:** the curve's output each hour is the Brief 120 plant limit (`NetworkPlant.cap_w_h`), so rooms go short and other systems top up as before; a short wet heat pump's COP is read at the run's lowered flow (`PlantResults.flow_c_h`).
+- **Results:** `SystemsResults.curves[]` (hourly COP, hours cycling / outside the table, labels), seasonal COP read once (`readSeasonalCop`); Systems results show "seasonal COP x.xx from the curve" beside the stated SCOP, the hours short and the method.
+- **Checks:** BS EN 14825 bin SCOP_on hand calcs 0.000 % (cooling −0.06 %); EnergyPlus HeatPump:PlantLoop:EIR:Heating: isolated electricity −0.11 % / −0.07 %, seasonal COP −0.26 % / +0.38 %, unmet hours pass; **annual electricity −3.35 % / −3.44 % misses the 3 % gate** (the model's known −3.6 % heat gap, predicted) and the short case's hourly COP 2.11 % misses 2 %. Example plans byte-identical to main without curves. Thermal suite passes.
+- **Review fixes (PR #98, 4 Dec):** M1 "Run in EnergyPlus" names each curve system in its notes and says its hourly output is not carried (test added); M2 the library curve's label now says the paper's 0.85 is a field-measurement factor, not applied, so its seasonal COP can be above a stated or measured SCOP; L1 stale out-of-scope line fixed; L2 `PlantCurves` moved off `plainMissing`'s comment.
+- **Known issues:** seam.test's slow simulate tests time out at 5 s when the machine is loaded (pass alone, on main too). Not done: input UI for the curve (document field only), chiller against EnergyPlus, inverter part-load gains, a `water` source.
+
+## 🔧 Brief 135: moisture and latent loads: IN REVIEW 4 Dec 2026 on `sim2/135-moisture`
+
+Brief: `docs/briefs/active/135_moisture-and-latent-loads.md`. Referee record: `docs/audit/135/referee.md`.
+
+- **What it adds (optional `zone.moisture`, no schema version bump):** an hourly humidity balance per room in `thermal/engine/moisture.ts`. It follows EnergyPlus's own moisture method (exact solution each step, capacitance multiplier 1 by default).
+  - **Moisture in and out:**
+    - outdoor air from infiltration, vents, opening windows and mechanical ventilation;
+    - MVHR with no moisture recovery unless `recovery_latent_pct` is stated;
+    - people's latent heat by activity (ASHRAE Fundamentals 2017 Ch. 18 Table 1, labelled);
+    - stated sources in g/h with schedules.
+  - **Controls:**
+    - drying to a max RH, a max humidity ratio or by SHR;
+    - optional humidification to a min RH;
+    - optional `cooling_coil_supply_c`, the room unit's coil drying the air as EnergyPlus's ideal loads does.
+  - **Results:**
+    - hourly RH and humidity ratio;
+    - hours above 70 % and below 30 % RH;
+    - latent cooling kWh and humidification kWh, each its own line (Rule 9).
+  - **Systems:** they turn latent cooling (÷ SEER) and humidification (÷ efficiency) into fuel on their own `latent_kwh` line, checked against the room totals.
+  - **Results panel:** shows all of it with the method label.
+- **Changes nothing** for a room with no `moisture` block. The regression test is bit-for-bit, and the anchor is untouched.
+- **Checks:**
+  - Hand calcs A1–A3 exact.
+  - EnergyPlus referee (one room, London, Tampa and Golden) passes all gates written beforehand. Humidity ratio mean error is at most 2.9e-5 kg/kg; drying latent is within 0.5 %; SHR latent is within 0.24 %; humidification is within 1.6 %.
+  - Thermal + sim2 suites pass. One seam test timed out once under full parallel load and passes on its own.
+  - Build clean.
+- **Open:**
+  - Golden SHR +5.2 % and drying +1.6 % (reported, not gated).
+  - The outdoor humidity ratio is EnergyPlus's here, but the sensible run still uses its own.
+  - Latent results do not feed back into the sensible run.
+  - No moisture between rooms.
+  - The EnergyPlus translator does not carry moisture yet.
+  - ADP coils are refused.
+  - Capacity does not limit latent.
+  - A humidifier's own efficiency is not modelled.
+- **Review fix M6 (Rule 9):** the fuel for latent cooling and humidification now has its own end-use lines, `cooling_latent` and `humidification`. Those lines are no longer folded into `cooling` / `heating`. They carry through the systems totals, the hourly lines, the explorer, the load profiles and the Sankey (drying and humidifying nodes). A test checks that the lines sum to the fuel totals and the meters.
+- **Suggestion (queued brief, review M7, Rule 11): unify the outdoor humidity ratio.**
+  - Today there are two:
+    - `moisture.ts` takes EnergyPlus's: from RH, with Hyland–Wexler, read between hours.
+    - The sensible run (`airflow.ts humidityRatio`) uses Magnus from the dew point, for air density, the wet bulb and the window films. The two differ by about 1e-4 kg/kg (mean absolute; bias +6e-5).
+  - The moisture paths' air densities also use the Magnus value.
+  - A brief of its own should move the sensible run to the one Hyland–Wexler read, with a regression note, because it moves existing numbers slightly.
+## 🔧 Brief 129 left pillar and working profiles — IN REVIEW 25 Nov 2026 on `sim2/four-areas` (PR #80)
+
+Linzie 25 Nov 10:32/10:35: a left pillar exactly like today's NZA Sim, nothing along the top; Site is "Project"; "Group by" just a dropdown; every profile type, window opening included, proven to work in the model; a design system next.
+- Pillar: Projects; Project, Building, Fabric, Profiles, Spaces, Systems, Controls; a line; Results; Library at the bottom (`Sidebar.jsx`, `steps.ts INPUT_STEPS/OUTPUT_STEPS`). The Building view tabs from Brief 128 are gone. Site is named Project and Shape is named Building (ids unchanged); on-screen hints follow.
+- The left list's grouping is one unlabelled dropdown.
+- Engine: hot water may follow a hot water profile (`thermal/engine/hotWater.ts`: `services.dhw.load_shape` may name a schedule profile; yearly total unchanged, shared out by its hours). Before this, the Hot water profile type was offered in the editor but ignored by the run. Systems > Hot water "Used" lists the hot water profiles; `toDocument` writes the profile. Test `hotWaterProfile.test.ts`.
+- Library: window opening template `general_window_opening_day` drafted in `docs/audit/102/library_additions.json` (pending Chris), snapshot regenerated.
+- Proof on the clubhouse (sample Chicago weather; `__tests__/profileProof.ts`, opt-in test `profileTypesProof.test.ts`, script `scripts/sim2_profile_proof.ts`): each type's template moves its figure (occupancy, lighting, equipment, hot water timing, heating and cooling setpoints, window opening, availability). Table in `/mnt/project-files/nza-sim/design-system/profile_proof.json`.
+- Design system proposal for Linzie: https://claude.ai/artifact/6qepSJFap8MVEJK8bhn5YP (not yet built into the code).
+- Checks: vitest 637 passed / 7 skipped; vite build clean; pillar checked in the browser at 1440×900.
+
+## 🔧 Brief 128 four areas and the building canvas — IN REVIEW 25 Nov 2026 on `sim2/four-areas` (off `sim2/phase1-cleanup`)
+
+Linzie 25 Nov 10:11 ("four areas is right … don't take the prototype's full look … NZA Sim"), from the ChatGPT/Codex design review. UI only; no engine, schema or Plan change. Brief `docs/briefs/active/128_four-areas-canvas.md`.
+- Four areas in the sidebar: Site, Building, Library, Results (`steps.ts AREAS/areaOf`, `Sidebar.jsx`); the bottom link is now "NZA library". Building reopens its last view (localStorage `nza-sim.building-view`). `?step=` addresses unchanged.
+- Building's five views (Shape, Fabric, Spaces, Systems, Controls) are a view switch over the canvas (`ModelWorkspace .mw-views`).
+- Results is a new step `results`: whole model, Heat flow / Monthly / Load profiles / Explore; left list "Results for" whole building or a zone. Load profiles and Explore left the Building views (`layout.ts STEP_TABS`, test updated).
+- Group by: the icon tabs are one list (`ApplyPanels.ChooseList .ap-groupby`).
+- Selection bar: what's chosen, Apply (Linzie's word kept, not "Assign"), Edit (opens the details), Clear, To the whole building (`ClearChoice` context).
+- Details lie over the drawing's edge instead of narrowing it (`.mw-over`).
+- 3D "Floors apart": floors lifted, roofs off, every floor's room colours (`Plan3D apart`).
+- Checks: vitest 635 passed / 6 skipped; vite build clean; browser on the clubhouse at 1440×900 (Systems, Results heat flow + load profiles, Spaces floors apart).
+
+## 🔧 Phase 1 clean-up — IN REVIEW 19 Nov 2026 on `sim2/phase1-cleanup` (off `sim2/explore-tab`)
+
+Linzie 19 Nov 19:16 ("Start building phase one"), from the close-out plan (https://claude.ai/artifact/SccdEWHkakPyyQxkhtFX38). UI only; no engine change.
+- No "Results include" switch: the step decides (Fabric the fabric alone, Spaces adds use, Systems/Controls the whole model). Fabric keeps "Rooms at __ °C" in the bar (`ResultsPanel.LevelSwitch`).
+- Status as one chip (`ResultsPanel.StatusChip`): "3 inputs to set", "No weather file", "Run failed"; it opens to the list and the way to fix it (Show on Heat flow, Go to Site).
+- The centre tabs are one "View" dropdown at the end of the results bar (`ModelWorkspace`), wrapping under it when the middle is narrow.
+- Details panel on demand: each step opens with it shut (Shape keeps it); choosing an item only shows it on the drawing; ⤢ beside an item opens its details (`ApplyPanels.ExpandDetails`). Choosing a thing whose rooms are all on another floor moves to that floor (`GeometryLab.toFloorOf`).
+- Flat 3D: no shadows, even light, unlit ground (`Plan3D`).
+- Saving and examples in one row; "Examples" is the one way to open an example (`ModelExamples`).
+- Drawing tool bar and its tip only on Shape; elsewhere Undo/Redo sit in the drawing's corner.
+- Check and Interventions hidden from the navigation until built (`steps.ts SHOWN_STEPS`); their addresses still open the placeholder.
+- Checked: `vitest run` 634 pass; build clean; browser on the clubhouse at 1280×800 (Systems, ⤢ details, 3D caretaker's combi jumps to the first floor, Fabric, Spaces, Site).
+
+## ✅ Merge day: #74, #75, #77, #76 into main — 19 Nov 2026
+
+Linzie 19 Nov 15:27: "merge everything that's been done so far". Merged in order #74 (clubhouse, stacked floors), #75 (step clean-up, saving without sign-in), #77 (inputs), #76 (Explore); 632 tests pass on the combination, build clean; Bridgewater 133.2 on IT15. Fix after the merge: #75's per-step tab lists (`workspace/layout.ts STEP_TABS`) had no 'explore', so the Explore tab showed nowhere; it is now on Systems and Controls beside Load profiles (`workspace/__tests__/layout.test.ts`).
+## 🔧 Overheating (BB101 2018 / TM52), the teaching block, window frames by sun position — IN REVIEW 3 Dec 2026 on `sim2/overheating-bb101`
+
+Linzie, 3 Dec 22:15 (overnight test builds): "can we calculate overheating … go with BB101 criteria for a classroom". Report: `/mnt/project-files/nza-sim/overnight-dec/school_bb101.md`.
+- **Adaptive comfort** (`thermal/engine/comfort.ts`, pure functions): running mean, θcomf = 0.33·θrm + 18.8, category I/II/III, TM52's three criteria and both pass rules (BB101: criterion 1 ≤ 40 h; TM52: two of three). 12 hand-checked tests.
+- **In the run** (`seam.ts summary.overheating`, `run/Overheating.tsx`): every free-running occupied room, all categories, both standards; the panel picks. Cooled rooms are listed as not assessed.
+- **"Open less when cold"** on a window rule (`plan.ts WindowRule.modulation` → the document's venting modulation, Controls step).
+- **Window frames by sun position** (`engine/shading.ts frameBeamFraction / frameDiffuseFactor`, `RunOptions.shading: 'geometric'` on the product run): the plan's shading (fins, overhang and sill round each window) now shades the beam each hour by the sun and the sky by the frame's view; ground-reflected unshaded, as EnergyPlus. Carried into EnergyPlus as shading surfaces round each window at its own size (`toEnergyPlus.ts`). The instant estimate, the referee options and overhangs or fins from today's tool (no window size) keep today's single factor, labelled. Teaching block, Gatwick: sun through framed windows 61.0 MWh vs EnergyPlus 62.3 (unframed 108.6 vs 108.3). 6 hand-calc tests.
+- **Teaching block example** (`docs/examples/teaching_block.plan.json`, from `scripts/example_teaching_block_plan.mts`): 3 storeys, L-shape, 84 rooms, 69 classrooms on four facades, BB101 gains and hours. Sweep: `scripts/overheating_school.mts`.
+- **Classroom referee** (`validation/energyplus/bb101_classroom_*`, `scripts/bb101_classroom_referee.mts`): one classroom against EnergyPlus's airflow network, four window cases; summer BB101 gates pass; winter heating own effect of full-width opening misses (Brief 115's known control-step gap), within 1 % with "open less when cold".
+- Checked: `vitest run src/thermal src/sim2` all pass bar one test updated for the frame; build clean. No change to Bridgewater's anchor (no frames there; the factor path is unchanged).
+- **Heating-season lock-out on window rules** (`ControlEntry.open_min_outdoor_c`, `airflow.ts`, Controls step "Shut below outdoor"): refereed on the classroom against EnergyPlus's airflow network (venting availability from the weather file): heating 1,079 vs 1,101 kWh. Teaching block at 12 °C: heating 17.6 vs EnergyPlus 18.2 MWh (109 without), 41 vs 37 classrooms fail.
+- **The 37 vs 30 gap, found and closed (EnergyPlus side):** the EnergyPlus translator lays every partition and interzone floor/ceiling out at azimuth 0, so in rooms with many partitions (the corridors) EnergyPlus's approximate view factors could not close ("FixViewFactors … unenclosed zone") and its inside long-wave leaked 7.9 MWh a year in four corridors, leaving EnergyPlus about 0.3 K cool. `toEnergyPlus.ts` now gives every zone `ZoneProperty:UserViewFactors:BySurfaceName` with F_ij = A_j/ΣA (the hourly run's own area-weighted star; reciprocal, rows sum to 1), labelled in the notes. Constant-weather gap 0.57 → 0.25 K; teaching block base case now 37 failing classrooms vs EnergyPlus 36 (was 30), heating 108.9 vs 103.2 MWh. This changes EnergyPlus figures for every building; the tower's 243-zone run had no such warning (bedroom peaks within 0.2 K). Remaining ~0.25 K not yet attributed (Rule 13).
+- Not done: DSY weather (CIBSE-licensed); bridging 4× too high on this block waits for PR #85. #86 (office: blinds) conflicts in the glazing loop; agreed #86 first, then #87 combined (frame shades first, blind closes on the shaded sun).
+## 🔧 Student tower stress test — IN REVIEW 3 Dec 2026 on `sim2/student-tower` (includes PR #85's bridging fix)
+
+- Shape: "Copy floor up" copies the active floor N times (new rooms, zones, windows; space types and systems kept).
+- `thermal/engine/tm59.ts`: TM59 Criteria A/B, mechanical 26 °C and corridor 28 °C tests over hourly results (not on screen yet). `comfort.ts` cherry-picked from `sim2/overheating-bb101`.
+- Fixes: false "no space type states hot water" note on stacked plans; the opening-windows-without-a-rule refusal names the room and Controls.
+- Example: `scripts/example_student_tower_plan.mts` (Calder Court, 243 zones), runner `student_tower_run.mts`, `student_tower_tm59.mts`; plan in `docs/examples/student_tower.plan.json`.
+- Checked: fabric 39.5 vs EnergyPlus 39.6 MWh; steady 0 °C within 0.4 %; bridging 235 vs 239 W/K by hand. Report: project files `nza-sim/overnight-dec/student_tower.md`.
+- Known issues: MVHR summer bypass refused by the engine; Spaces level has no fresh air for MVHR buildings; instant estimate omits mechanical ventilation and windows.
+
 ## 🔧 Brief 127: the results explorer (Explore tab): IN REVIEW 19 Nov 2026 on `sim2/127-results-explorer`
 
 Linzie asked on 18 Nov at 12:34 and again on 19 Nov at 00:30 to "layer lots of different data points" at room level, IES-style, and to see load shapes to check the tool is working. Brief: `docs/briefs/active/127_results-explorer.md`. Plan page: https://claude.ai/artifact/39XRDnugLYCShBYXxRfiHF.

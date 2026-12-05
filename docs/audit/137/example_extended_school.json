@@ -1,0 +1,123 @@
+{
+ "source": "scripts/137_daylight_example.mts",
+ "plan": "extended_school.plan.json",
+ "weather": "london_sjp.epw",
+ "assumptions": "see the script header: example daylight geometry, not the building's",
+ "dimmed_zones": [
+  "Entrance and reception",
+  "School office and head",
+  "Classroom 1",
+  "Classroom 2",
+  "Classroom 3",
+  "Classroom 4",
+  "Classroom 5",
+  "Staff room",
+  "Pupil WCs",
+  "Corridor (original)"
+ ],
+ "skipped": [
+  "Store and plant: no windows",
+  "Link corridor: no windows",
+  "Server room: no windows",
+  "lighting system LED (extension): serves rooms without daylight geometry, so not dimmed"
+ ],
+ "legacy_daylight_factor_set_to_1": [
+  "School — Lighting (School office and staff room): 0.6 → 1",
+  "School — Lighting (Classroom): 0.6 → 1",
+  "School — Lighting (ICT suite): 0.6 → 1",
+  "School — Lighting (Classroom (cooled)): 0.6 → 1"
+ ],
+ "not_counted": [
+  "zones[0].daylight.window_surface_ids: daylight through z1_glazing_5, z1_glazing_6 (not on the room's window wall, so not counted: the dimming is conservative)",
+  "zones[1].daylight.window_surface_ids: daylight through z2_glazing_5 (not on the room's window wall, so not counted: the dimming is conservative)"
+ ],
+ "before": {
+  "heating_kwh": 32148,
+  "cooling_kwh": 17960,
+  "lighting_kwh": 10269,
+  "heating_fuel_kwh": 33766,
+  "cooling_fuel_kwh": 5612,
+  "eui": 90.7,
+  "lighting_controls": []
+ },
+ "after": {
+  "heating_kwh": 32464,
+  "cooling_kwh": 18065,
+  "lighting_kwh": 8839,
+  "heating_fuel_kwh": 34165,
+  "cooling_fuel_kwh": 5645,
+  "eui": 90,
+  "lighting_controls": [
+   {
+    "zone": "Entrance and reception",
+    "label": "daylight dimming, split-flux, CIE overcast sky (BRE / CIBSE LG10; EnergyPlus split-flux balance), continuous to 100 lux",
+    "without_kwh": 258,
+    "saved_kwh": 163,
+    "kwh": 95
+   },
+   {
+    "zone": "School office and head",
+    "label": "daylight dimming, split-flux, CIE overcast sky (BRE / CIBSE LG10; EnergyPlus split-flux balance), continuous to 300 lux",
+    "without_kwh": 775,
+    "saved_kwh": 379,
+    "kwh": 396
+   },
+   {
+    "zone": "Classroom 1",
+    "label": "daylight dimming, split-flux, CIE overcast sky (BRE / CIBSE LG10; EnergyPlus split-flux balance), continuous to 300 lux",
+    "without_kwh": 775,
+    "saved_kwh": 446,
+    "kwh": 328
+   },
+   {
+    "zone": "Classroom 2",
+    "label": "daylight dimming, split-flux, CIE overcast sky (BRE / CIBSE LG10; EnergyPlus split-flux balance), continuous to 300 lux",
+    "without_kwh": 775,
+    "saved_kwh": 446,
+    "kwh": 328
+   },
+   {
+    "zone": "Classroom 3",
+    "label": "daylight dimming, split-flux, CIE overcast sky (BRE / CIBSE LG10; EnergyPlus split-flux balance), continuous to 300 lux",
+    "without_kwh": 775,
+    "saved_kwh": 446,
+    "kwh": 328
+   },
+   {
+    "zone": "Classroom 4",
+    "label": "daylight dimming, split-flux, CIE overcast sky (BRE / CIBSE LG10; EnergyPlus split-flux balance), continuous to 300 lux",
+    "without_kwh": 775,
+    "saved_kwh": 446,
+    "kwh": 328
+   },
+   {
+    "zone": "Classroom 5",
+    "label": "daylight dimming, split-flux, CIE overcast sky (BRE / CIBSE LG10; EnergyPlus split-flux balance), continuous to 300 lux",
+    "without_kwh": 775,
+    "saved_kwh": 446,
+    "kwh": 328
+   },
+   {
+    "zone": "Staff room",
+    "label": "daylight dimming, split-flux, CIE overcast sky (BRE / CIBSE LG10; EnergyPlus split-flux balance), continuous to 300 lux",
+    "without_kwh": 581,
+    "saved_kwh": 313,
+    "kwh": 267
+   },
+   {
+    "zone": "Pupil WCs",
+    "label": "daylight dimming, split-flux, CIE overcast sky (BRE / CIBSE LG10; EnergyPlus split-flux balance), continuous to 200 lux",
+    "without_kwh": 387,
+    "saved_kwh": 127,
+    "kwh": 260
+   },
+   {
+    "zone": "Corridor (original)",
+    "label": "daylight dimming, split-flux, CIE overcast sky (BRE / CIBSE LG10; EnergyPlus split-flux balance), continuous to 100 lux",
+    "without_kwh": 559,
+    "saved_kwh": 333,
+    "kwh": 226
+   }
+  ]
+ }
+}

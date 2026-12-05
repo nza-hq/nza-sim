@@ -21,25 +21,32 @@
  * cooling, per zone and for the building, the building's breakdown (Rule 9: every term, summed over the zones;
  * heat between zones cancels and is left out) and each zone's own breakdown, heat from the other zones included (Brief 106).
  */
+import { capabilityWords } from './capabilityWords'
 import { siteTerrain } from '../../thermal/engine/airflow'
+import { assessAdaptive, mayToSeptember, type AdaptiveResult, type ComfortCategory } from '../../thermal/engine/comfort'
+import { zoneGains } from '../../thermal/engine/gains'
 import { rainInputs, skyInfrared } from '../../thermal/engine/outsideConvection'
 import { REFEREE_OPTIONS, runModel, UNMET_K, zoneSetpointHours, type RunOptions, type ZoneSetpointHours } from '../../thermal/engine/model'
 import { runMonthly, type MonthlyOptions, type MonthlyResults } from '../../thermal/engine/monthly'
+import type { ObstructionResults } from '../../thermal/engine/obstructions'
 import { zoneEmitters, zoneSizing, type ZoneSizing as EngineZoneSizing } from '../../thermal/engine/emitters'
 import { CATALOGUES, checkCatalogueRefs, suggestItem } from '../../thermal/catalogue'
 import { DesignError, designHeatLoss, systemRoomsDesignW, type DesignTerm } from '../../thermal/engine/designHeatLoss'
-import { FUELS, readDocFloorM2, readEntryKwh, readSystemsEui, readSystemsTotalKwh, runSystems, ServedError, type EndUse, type Fuel, type OtherLoadResult, type PumpResult, type WaterHeaterResult } from '../../thermal/engine/systems'
+import type { FanResult } from '../../thermal/engine/fans'
+import { FUELS, readDocFloorM2, readEntryKwh, readSeasonalCop, readSystemsEui, readSystemsTotalKwh, runSystems, ServedError, type EndUse, type Fuel, type LightingControlResult, type OtherLoadResult, type PumpResult, type WaterHeaterResult } from '../../thermal/engine/systems'
 import {
-  readBuildingCoolingKwh, readBuildingHeatingKwh, readBuildingHourlyW, readBuildingPeakW, readZoneMinControlC, type BreakdownLine, type ModelResults,
+  readBuildingCoolingKwh, readBuildingHeatingKwh, readBuildingHourlyW, readBuildingPeakW, readZoneMinControlC, readZoneMoisture, type BreakdownLine, type ModelResults,
 } from '../../thermal/engine/results'
 import { COOLING_KINDS, ModelDocument, type Surface } from '../../thermal/schema/model'
 type SurfaceKind = Surface['kind']
 import { upgradeDocument } from '../../thermal/schema/upgrade'
 import { CONSTRUCTIONS, resolveConstructions, type LibraryItem, type Missing } from './library'
-import type { WeatherChoice } from './weather'
+import { weatherLabel, type WeatherChoice } from './weather'
 import type { Weather } from '../../thermal/engine/types'
 import { seriesCatalogue, type SeriesSet } from './series'
 import type { SystemsResults } from '../../thermal/engine/systems'
+import { hourlyEndUseLines, runEnergyAccounts, type EnergyAccounts } from '../../thermal/engine/accounts'
+import type { PvArrayResult } from '../../thermal/engine/pv'
 
 export type { Missing } from './library'
 
@@ -60,6 +67,8 @@ export const QUARTER_HOUR_OPTIONS: RunOptions = {
   // its Simple Window Model's glass, and outdoor air's own heat capacity.
   surface_physics: { ...RUN_OPTIONS.surface_physics!, outside_convection: 'doe2', inside_convection: 'tarp', outside_longwave: 'energyplus', window: 'energyplus' },
   air_heat_capacity: 'outdoor',
+  // Dec 2026: window frames shade by the sun's position each hour (shading.ts), as EnergyPlus does with the same frame.
+  shading: 'geometric',
 }
 export function runOptionsFor(doc: ModelDocument): RunOptions {
   // Linzie 17 Nov 10:27, "Instant, 15 minutes, then Energy+": the monthly estimate is the instant tier (Brief 122), so
@@ -138,7 +147,7 @@ export function levelDocument(doc: ModelDocument, level: Level, heatC: number | 
   d.controls = d.controls.filter((c) => c.target.kind !== 'window')
   // 17 Nov 2026 (example school): the control map names systems; at these levels the systems are gone, so their entries
   // go too (they are recorded only and change no number). Without this, any plan with a control map failed the instant
-  // estimate on Site, Shape and Fabric ("no heating, cooling, hot water or other system").
+  // estimate on Project, Shape and Fabric ("no heating, cooling, hot water or other system").
   const kept = new Set(d.zones.flatMap((z) => z.ventilation.map((v) => v.id)))
   d.controls = d.controls.filter((c) => c.target.kind === 'window' || (c.target.kind === 'ventilation' && kept.has(c.target.ref)))
   if (level === 'fabric') {
@@ -158,9 +167,12 @@ export interface Summary {
   run_ms: number
   /** Steps the year was run in per hour: 4 from the product (runOptionsFor, Linzie 17 Nov 10:27); a caller's own options may differ. */
   steps_per_hour: number
-  weather: { file_name: string; station: string; sha256: string }
+  /** Brief 139: `label` "weather: <file>" or "weather: <file> morphed by <source, scenario, period>" (weatherLabel). */
+  weather: { file_name: string; station: string; sha256: string; label: string }
   /** Brief 125: how the run treated what is not in the model's inputs, in words (shown under its balance). */
   method_notes: string[]
+  /** Brief 136: overshading by neighbours, trees and the building's own wings, as the run worked it out; null when none is stated. */
+  obstructions: ObstructionResults | null
   building: { floor_m2: number; heating_kwh: number; cooling_kwh: number; peak_heating_w: number; peak_cooling_w: number; monthly: Monthly }
   /** `heated` / `cooled`: false where the zone has no setpoint for it (heated only, or cooled only). */
   zones: {
@@ -185,6 +197,15 @@ export interface Summary {
      * a room with no outside wall keeps today's leakage. Null under the fixed method.
      */
     air: { leakage: 'weather' | 'q50_over_20'; hours_windows_open: number } | null
+    /**
+     * Brief 135: the room's moisture balance, read from the run (readZoneMoisture, Rule 11), with its method and what it
+     * assumes in words. Null when the room states no moisture balance.
+     */
+    moisture: {
+      method: string; people: string | null; coil: string | null; dehumidify: string | null; humidify: string | null
+      rh_mean: number; rh_max: number; hours_above_70: number; hours_below_30: number
+      latent_cooling_kwh: number; humidification_kwh: number; assumes: string[]
+    } | null
   }[]
   /** Brief 120 P3: each heating or cooling system with a capacity, in the document's order (empty: none states one). */
   plants: PlantSummary[]
@@ -202,6 +223,14 @@ export interface Summary {
   series: SeriesSet | null
   /** Constructions used that are drafts awaiting review (not yet in the library), by display name. */
   drafts: string[]
+  /**
+   * Overheating by adaptive comfort (Dec 2026, Linzie 3 Dec: "BB101 criteria for a classroom"), from each zone's own
+   * operative temperature in this run: CIBSE TM52's three criteria (BB101 2018 takes them for free-running teaching
+   * spaces), for each comfort category, under both pass rules. A zone is listed when people are in it at some hour of
+   * 1 May to 30 September; occupied hours are those its occupancy profile is above zero. Null at 'fabric' (no people).
+   * The figures are comfort.ts's; nothing is worked out in the panel (Rule 11).
+   */
+  overheating: OverheatingSummary | null
   /** Brief 111: what this run includes, and for 'fabric' the temperature every zone was heated to. */
   level: Level
   fabric_heat_c: number | null
@@ -214,7 +243,12 @@ export interface Summary {
         ok: true; eui_kwh_per_m2: number; total_kwh: number
         by_fuel: { fuel: Fuel; kwh: number }[]
         end_uses: { end_use: EndUse; fuel: Fuel; kwh: number }[]
-        systems: { id: string; label: string; service: EndUse; fuel: Fuel; efficiency: number | null; served_kwh: number; fuel_kwh: number }[]
+        /**
+         * Brief 135: `latent_kwh` the latent heat it also serves (dehumidification or humidification), its own line; null:
+         * none. `latent_fuel_kwh` the part of `fuel_kwh` drawn for it, which the end uses show as 'cooling_latent' /
+         * 'humidification' (review M6); null: none.
+         */
+        systems: { id: string; label: string; service: EndUse; fuel: Fuel; efficiency: number | null; served_kwh: number; fuel_kwh: number; latent_kwh: number | null; latent_fuel_kwh: number | null }[]
         /** Inputs stated but not used yet, in words (review F4). */
         not_modelled: string[]
         /** True when no hot water system or hot water use is stated, so hot water is not in the total (review F1). */
@@ -225,12 +259,32 @@ export interface Summary {
         pumps: (PumpResult & { label: string; kwh: number })[]
         /** Brief 114: lifts, external lighting and other loads outside the rooms. */
         other_loads: (OtherLoadResult & { kwh: number })[]
+        /** Brief 137: lighting dimmed to daylight or by occupancy sensing, per zone and profile, with its method label and saving lines. */
+        lighting_controls: (LightingControlResult & { zone_name: string })[]
+        /**
+         * Brief 132: each hot water store and pipe run: its heat lost, the part into a room and the part that room took in
+         * place of heating, the fuel its system used to make it (its end-use line), and its method and source in words.
+         */
+        losses: { label: string; system: string; kind: 'store' | 'pipe'; end_use: EndUse; room: string | null; heat_kwh: number; into_room_kwh: number; useful_kwh: number; fuel_kwh: number; method: string; default_from: string | null }[]
+        /** Brief 134: each ventilation entry's fans, with its method label; kWh read through readEntryKwh (Rule 11). */
+        fans: (FanResult & { kwh: number })[]
         /**
          * 17 Nov 2026 (load profiles, Linzie's end goal): each end use's energy by fuel hour by hour, W (8,760 values),
          * regrouped from the systems engine's own hourly draws in the same way as `end_uses` (each line sums to its
          * `end_uses` kWh; Rule 9, Rule 11). Not a second calculation.
          */
         hourly: { end_use: EndUse; fuel: Fuel; w: Float64Array }[]
+        /**
+         * Brief 131: peak demand (always), and solar PV, carbon and running cost when the document states them
+         * (`energy`), from the systems engine's own hourly draws (thermal/engine/accounts.ts). Each labelled with its
+         * method and the source its inputs name. Null parts: not stated.
+         */
+        accounts: AccountsSummary
+        /**
+         * Brief 130: each heat pump or chiller with a performance curve: the seasonal COP (EER) the curve gave (read once,
+         * readSeasonalCop), the stated one beside it, its hours, and its method label. Hours short are its plant's own.
+         */
+        curves: CurveSummary[]
       }
     | { ok: false; missing: Missing[] }
     /** Brief 111: no systems at this level, so no energy. */
@@ -439,6 +493,9 @@ const profileLabel = (d: ModelDocument | null, i: string) => d?.profiles[Number(
 
 /** One missing input in plain words; the engine's own message when there is no wording for its path. */
 export function explain(path: string, message: string, doc: ModelDocument | null): Missing {
+  // Briefs 130–138: their refusals name the thing and where it is typed (capabilityWords.ts).
+  const cw = capabilityWords(path, message, doc)
+  if (cw) return { path, what: cw }
   // Brief 109: heating hours and setbacks, in words (the engine's refusals in zoneSetpointHours).
   const hz = path.match(/^zones\[(\d+)\]\.setpoints(\.hours_ref|\.setback_c)?$/)
   if (hz && message !== 'required') {
@@ -450,6 +507,18 @@ export function explain(path: string, message: string, doc: ModelDocument | null
     }
     if (hz[2] === '.setback_c') return { path, what: `In ${zn}, ${message}.` }
     return { path, what: `Set a heating or cooling setpoint for ${zn}, or take away its hours.` }
+  }
+  // Brief 137: daylight dimming and occupancy sensing refusals carry their own reason; name the owner, keep the reason.
+  const dl = path.match(/^zones\[(\d+)\]\.daylight/) ?? path.match(/^system_groups\[(\d+)\]\.(daylight_control|occupancy_factor_fo)/)
+  const dlp = path.match(/^profiles\[(\d+)\]\.(daylight_factor|relationship_to_occupancy)$/)
+  if (dl || (dlp && /daylight dimming|F_O/.test(message)) || (path === 'weather' && /daylight/.test(message))) {
+    const owner = path.startsWith('zones') ? `Daylight in ${zoneName(doc, dl![1])}` : path.startsWith('system_groups') ? `The lighting system "${doc?.system_groups[Number(dl![1])]?.label || doc?.system_groups[Number(dl![1])]?.id}"` : dlp ? `The lighting "${profileLabel(doc, dlp[1])}"` : 'The weather file'
+    return { path, what: `${owner} (${path.split('.').slice(1).join('.') || path}): ${message}.` }
+  }
+  // 3 Dec 2026 (student tower): the engine names the zone by its id ("z9") and "the control map"; say the room and the step.
+  const ow = path.match(/^zones\[(\d+)\]$/)
+  if (ow && message.includes('has opening windows')) {
+    return { path, what: `The windows in ${zoneName(doc, ow[1])} open, but nothing says when. On Controls, give its space type a window rule (who opens them and when), or make its glazing type one that does not open.` }
   }
   const dt = path.match(/^profiles\[(\d+)\]\.day_types\.(\w+)$/)
   if (dt) return { path, what: `The schedule "${profileLabel(doc, dt[1])}", ${message.replace(/^\w+ hour/, (x) => `${x.split(' ')[0]}, hour`)}.` }
@@ -539,6 +608,19 @@ export function readRunDocument(input: unknown): { ok: true; doc: ModelDocument 
   return { ok: true, doc }
 }
 
+/**
+ * Brief 133: the ground floor's method and effective U in words, read from the run's one `ground` block (absent under
+ * today's method, which says nothing new).
+ */
+export function groundNotes(results: ModelResults): string[] {
+  const g = results.ground
+  if (!g) return []
+  const A = g.floors.reduce((t, f) => t + f.area_m2, 0)
+  const u = g.floors.reduce((t, f) => t + f.u_iso_w_per_m2k * f.area_m2, 0) / A, uL = g.floors.reduce((t, f) => t + f.u_layers_w_per_m2k * f.area_m2, 0) / A
+  const tv = g.floors[0].theta_virtual_c
+  return [`Ground floor: ${g.label}; exposed perimeter ${g.exposed_perimeter_m.toFixed(1)} m (${g.perimeter_source === 'stated' ? 'stated' : 'from the drawing'}), walls ${(g.wall_thickness_m * 1000).toFixed(0)} mm. Effective U ${u.toFixed(3)} W/m²K (its layers alone ${uL.toFixed(3)}), ${Math.max(...tv) - Math.min(...tv) < 1e-9 ? `against a ground held at the annual mean outdoor temperature, ${tv[0].toFixed(1)} °C, all year (suspended floor: steady part only)` : `against a ground that runs ${Math.min(...tv).toFixed(1)} to ${Math.max(...tv).toFixed(1)} °C over the year, a little behind the seasons (ISO 13370 Annex F)`}. Not modelled: ${g.not_modelled.join('; ')}.`]
+}
+
 /** Brief 125: the run's outside film in words: how it was worked out, the terrain it took, and whether rain was known. */
 function methodNotes(doc: ModelDocument, w: Weather, options: RunOptions): string[] {
   if (options.surface_physics?.outside_convection !== 'doe2') return []
@@ -546,7 +628,7 @@ function methodNotes(doc: ModelDocument, w: Weather, options: RunOptions): strin
   const words = { Country: 'open country', Suburbs: 'suburbs', City: 'a city centre' }[terrain]
   const rain = rainInputs(w.hours)
   const notes = [
-    `Outside surfaces lose heat to the air as EnergyPlus works it out (its DOE-2 method): from the wind at each surface's height${stated ? `, for ${words}` : `, for ${words} (the site states no terrain; set it on Site)`}, and whether the wind is on that face.`
+    `Outside surfaces lose heat to the air as EnergyPlus works it out (its DOE-2 method): from the wind at each surface's height${stated ? `, for ${words}` : `, for ${words} (the site states no terrain; set it on Project)`}, and whether the wind is on that face.`
       + (rain.rain_code || rain.precipitation_mm ? ' Surfaces are wet while it rains, from the weather file.' : ' This weather file has no rain information, so surfaces are never wet.'),
   ]
   if (options.surface_physics?.outside_longwave === 'energyplus') {
@@ -557,6 +639,52 @@ function methodNotes(doc: ModelDocument, w: Weather, options: RunOptions): strin
   if (options.surface_physics?.window === 'energyplus') notes.push("Windows are modelled as EnergyPlus's simple glazing: the glass's own resistance from the stated U, and a glass emissivity of 0.84.")
   if (options.air_heat_capacity === 'outdoor') notes.push('Outdoor air coming in carries heat by its own density and humidity each quarter hour, as EnergyPlus does.')
   return notes
+}
+
+/** One zone's adaptive-comfort result under one pass rule, without the hourly arrays. */
+export type OverheatingVerdict = Omit<AdaptiveResult, 'hourly_delta_k' | 'daily_running_mean_c' | 'daily_max_c' | 'period'>
+export interface OverheatingZone {
+  id: string; name: string
+  /** True where the zone has a cooling setpoint: TM52 and BB101's adaptive method is for free-running rooms only. */
+  cooled: boolean
+  occupied_hours: number
+  /** By comfort category, then pass rule. */
+  by_category: Record<ComfortCategory, { bb101: OverheatingVerdict; tm52: OverheatingVerdict }>
+}
+export interface OverheatingSummary {
+  period: { from_day: number; to_day: number }
+  /** Daily running mean outdoor temperature, °C (one per day of the weather year): the same for every zone. */
+  running_mean_c: number[]
+  zones: OverheatingZone[]
+}
+
+/** Every occupied zone's TM52 / BB101 criteria from the run's operative temperatures (see Summary.overheating). */
+export function overheatingOf(doc: ModelDocument, results: ModelResults, weather: Weather): OverheatingSummary | null {
+  const te = weather.hours.dry_bulb
+  const days = weather.hours.count / 24
+  const period = mayToSeptember(days)
+  let gains: ReturnType<typeof zoneGains>
+  try { gains = zoneGains(doc, weather.hours) } catch { return null }
+  const zones: OverheatingZone[] = []
+  let trm: number[] = []
+  results.zones.forEach((z, i) => {
+    const pres = gains[i]?.occupancy?.presence
+    if (!pres) return
+    const occ = Float64Array.from(pres, (x) => (x > 0 ? 1 : 0))
+    let any = false
+    for (let h = period.from_day * 24; h < (period.to_day + 1) * 24 && !any; h++) any = occ[h] > 0
+    if (!any) return
+    const strip = (a: AdaptiveResult): OverheatingVerdict => { const { hourly_delta_k: _h, daily_running_mean_c: _r, daily_max_c: _m, period: _p, ...v } = a; return v }
+    const by = {} as OverheatingZone['by_category']
+    for (const category of ['I', 'II', 'III'] as const) {
+      const one = (method: 'bb101' | 'tm52') => assessAdaptive({ operative_c: z.hourly.theta_operative_c, outdoor_c: te, occupied: occ, category, method })
+      const b = one('bb101')
+      if (!trm.length) trm = Array.from(b.daily_running_mean_c)
+      by[category] = { bb101: strip(b), tm52: strip(one('tm52')) }
+    }
+    zones.push({ id: z.zone_id, name: doc.zones[i].name, cooled: doc.zones[i].setpoints.cool_c != null, occupied_hours: by.II.bb101.occupied_hours, by_category: by })
+  })
+  return zones.length ? { period, running_mean_c: trm, zones } : null
 }
 
 export function simulate(
@@ -625,8 +753,10 @@ export function simulate(
   const kept: { systems?: SystemsResults } = {}
   const summary: Summary = {
     engine: results.engine, run_ms: results.run_ms, steps_per_hour: options.time_step?.steps_per_hour ?? 1,
-    weather: { file_name: weather.file_name, station: weather.station, sha256: weather.sha256 },
-    method_notes: methodNotes(doc, weather.weather, options),
+    weather: { file_name: weather.file_name, station: weather.station, sha256: weather.sha256, label: weatherLabel(weather) },
+    // Brief 139: a morphed year says how it was made, with the rest of the method. Brief 133: the ground's method notes.
+    method_notes: [...methodNotes(doc, weather.weather, options), ...groundNotes(results), ...(weather.future?.kind === 'morphed' ? weather.future.notes.map((n) => `Future weather. ${n}`) : weather.future?.kind === 'stated' ? [`Future weather: a file stated to be ${weather.future.stated}; read as any EPW.`] : [])],
+    obstructions: results.obstructions ?? null,
     building: {
       floor_m2: readDocFloorM2(doc),
       heating_kwh: readBuildingHeatingKwh(results), cooling_kwh: readBuildingCoolingKwh(results),
@@ -643,6 +773,14 @@ export function simulate(
         cooling: z.annual.system_short_cooling_hours_in_use == null ? null : split(z.annual.unmet_cooling_hours_in_use ?? 0, z.annual.system_short_cooling_hours_in_use, z.annual.both_short_cooling_hours_in_use ?? 0),
       },
       air: z.air ? { leakage: z.air.leakage, hours_windows_open: z.air.hours_windows_open } : null,
+      moisture: (() => {
+        const m = readZoneMoisture(z)
+        return m ? {
+          method: m.method, people: m.people ? `${m.people.latent_w_per_person} W latent a person (${m.people.source})` : null, coil: m.cooling_coil, dehumidify: m.dehumidify, humidify: m.humidify,
+          rh_mean: m.annual.rh_pct.mean, rh_max: m.annual.rh_pct.max, hours_above_70: m.annual.hours_rh_above_70, hours_below_30: m.annual.hours_rh_below_30,
+          latent_cooling_kwh: m.annual.latent_cooling_kwh, humidification_kwh: m.annual.humidification_kwh, assumes: m.assumes,
+        } : null
+      })(),
     })),
     plants: results.plants.map((p) => {
       const g = doc.system_groups.find((x) => x.id === p.id)!
@@ -662,6 +800,7 @@ export function simulate(
     energy: level === 'systems' ? energyOf(doc, results, weather, kept) : null,
     emitters: null,
     design_heat_loss: null,
+    overheating: level === 'fabric' ? null : overheatingOf(doc, results, weather.weather),
   }
   summary.emitters = emitterSummary(doc, results, options, run, weather, deps.what_if ?? null)
   if (deps.series) summary.series = seriesCatalogue(doc, results, weather.weather, hoursOf, kept.systems ?? null)
@@ -889,6 +1028,8 @@ const SERVICE_WORDS: Record<string, string> = { heating: 'heating', cooling: 'co
 
 /** A systems gap in plain words, naming the system or zone. */
 function explainSystems(path: string, message: string, doc: ModelDocument): Missing {
+  const cw = capabilityWords(path, message, doc)
+  if (cw) return { path, what: cw }
   const g = path.match(/^system_groups\[(\d+)\]\.(\w+)$/)
   if (g) {
     const sg = doc.system_groups[Number(g[1])]
@@ -918,8 +1059,17 @@ function explainSystems(path: string, message: string, doc: ModelDocument): Miss
   const ax = path.match(/^profiles\[(\d+)\]$/)
   if (ax && message.includes('counted twice')) return { path, what: `${message.charAt(0).toUpperCase()}${message.slice(1)}.` }
   const v = path.match(/^zones\[(\d+)\]\.ventilation\[(\d+)\]\.sfp_w_per_l_s$/)
-  if (v) return { path, what: `Set the fan power (SFP) for the ventilation in ${zoneName(doc, v[1])}.` }
+  if (v) return { path, what: `${message.startsWith('state the SFP') ? 'State the fan power as an SFP or as pressure and efficiency, not both,' : 'Set the fan power (SFP)'} for the ventilation in ${zoneName(doc, v[1])}.` }
+  const vf = path.match(/^zones\[(\d+)\]\.ventilation\[(\d+)\]\.(fan|demand_co2)\./)
+  if (vf) return { path, what: `The ventilation fans in ${zoneName(doc, vf[1])}: ${message}.` }
   return { path, what: `${message.charAt(0).toUpperCase()}${message.slice(1)}.` }
+}
+
+export interface CurveSummary {
+  id: string; label: string; kind: 'heat_pump' | 'chiller'; method: string; assumes: string[]
+  seasonal: number | null; stated_metric: number | null
+  hours_running: number; hours_cycling: number; hours_outside_table: number; hours_short: number | null
+  cap_min_kw: number; cap_max_kw: number; cop_min: number | null; cop_max: number | null
 }
 
 /** `keep` (Brief 127): hands back the systems engine's own result, so the explorer reads the same arrays (no second run). */
@@ -934,7 +1084,7 @@ export function energyOf(doc: ModelDocument, results: ModelResults, weather: Wea
       design = new Map(doc.system_groups.filter((g) => g.service === 'heating').map((g) => [g.id, systemRoomsDesignW(doc, r, g.id)]))
     } catch (e) { if (!(e instanceof DesignError)) throw e }
   }
-  try { a = runSystems(doc, results, weather.weather.hours, design) } catch (e) {
+  try { a = runSystems(doc, results, weather.weather.hours, design, weather.weather.header) } catch (e) {
     // The served-equals-demand check (Rule 9) failing is a fault in the tool, never a number to show.
     if (e instanceof ServedError) return { ok: false, missing: [{ path: 'systems', what: `The energy check failed (${e.message}). This is a fault in the tool; please report it.` }] }
     throw e
@@ -942,11 +1092,20 @@ export function energyOf(doc: ModelDocument, results: ModelResults, weather: Wea
   if (!a.ok) return { ok: false, missing: a.missing.map((m) => explainSystems(m.path, m.message, doc)) }
   const s = a.systems
   if (keep) keep.systems = s
+  // Integration (Rule 9): the hourly end-use lines are checked against the end-use totals (accounts.ts); a miss is a fault.
+  let hourly: ReturnType<typeof hourlyEndUseLines>, accounts: AccountsSummary
+  try {
+    hourly = hourlyEndUseLines(s)
+    accounts = accountsSummary(runEnergyAccounts(doc.energy, s, weather.weather, runOptionsFor(doc).solar, doc.obstructions != null))
+  } catch (e) {
+    if (e instanceof ServedError) return { ok: false, missing: [{ path: 'systems', what: `The energy check failed (${e.message}). This is a fault in the tool; please report it.` }] }
+    throw e
+  }
   return {
     ok: true, eui_kwh_per_m2: readSystemsEui(s), total_kwh: readSystemsTotalKwh(s),
     by_fuel: FUELS.filter((f) => s.by_fuel[f] > 0).map((fuel) => ({ fuel, kwh: s.by_fuel[fuel] })),
     end_uses: s.end_uses.filter((l) => l.kwh > 0),
-    systems: s.groups.map((g) => ({ id: g.id, label: g.label || `${SERVICE_WORDS[g.service] ?? g.service} system`, service: g.service, fuel: g.fuel, efficiency: g.efficiency, served_kwh: g.served_kwh, fuel_kwh: g.fuel_kwh })),
+    systems: s.groups.map((g) => ({ id: g.id, label: g.label || `${SERVICE_WORDS[g.service] ?? g.service} system`, service: g.service, fuel: g.fuel, efficiency: g.efficiency, served_kwh: g.served_kwh, fuel_kwh: g.fuel_kwh, latent_kwh: g.latent_kwh ?? null, latent_fuel_kwh: g.latent_fuel_kwh ?? null })),
     not_modelled: s.not_modelled.map((n) => {
       const m = n.path.match(/^system_groups\[(\d+)\]/)
       const v = n.path.match(/^zones\[(\d+)\]\.ventilation/)
@@ -959,29 +1118,67 @@ export function energyOf(doc: ModelDocument, results: ModelResults, weather: Wea
     // Review F8: the kWh is the end-use line's (Rule 11), read through readEntryKwh.
     pumps: s.pumps.map((p) => { const g = doc.system_groups.find((x) => x.id === p.id)!; return { ...p, kwh: readEntryKwh(s, 'pumps', p.id), label: g.label || `${SERVICE_WORDS[g.service] ?? g.service} system` } }),
     other_loads: s.other_loads.map((o) => ({ ...o, kwh: readEntryKwh(s, 'auxiliary', o.id) })),
-    hourly: hourlyLines(s),
+    lighting_controls: s.lighting_controls.map((l) => { const z = doc.zones.find((x) => x.id === l.zone_id); return { ...l, zone_name: z?.name || l.zone_id } }),
+    losses: s.losses.map((l) => {
+      const g = doc.system_groups.find((x) => x.id === l.group_id)!
+      const system = g.label || `${SERVICE_WORDS[g.service] ?? g.service} system`
+      const z = l.zone_id == null ? null : doc.zones.find((x) => x.id === l.zone_id)!
+      return {
+        label: l.kind === 'store' ? `${system}: store` : `${system}: ${l.label || l.id}`, system, kind: l.kind, end_use: l.end_use, room: z ? z.name || z.id : null,
+        heat_kwh: l.heat_kwh, into_room_kwh: l.into_room_kwh, useful_kwh: l.useful_kwh, fuel_kwh: l.fuel_kwh, method: l.method, default_from: l.default_from,
+      }
+    }),
+    fans: s.fans.map((f) => ({ ...f, kwh: readEntryKwh(s, 'fans', f.id, f.zone_id) })),
+    hourly,
+    accounts,
+    curves: s.curves.map((c) => ({
+      id: c.id, label: doc.system_groups.find((g) => g.id === c.id)!.label || (c.kind === 'heat_pump' ? 'heat pump' : 'chiller'), kind: c.kind, method: c.method, assumes: c.assumes,
+      seasonal: readSeasonalCop(s, c.id), stated_metric: c.stated_metric, hours_running: c.hours_running, hours_cycling: c.hours_cycling, hours_outside_table: c.hours_outside_table,
+      hours_short: results.plants.find((p) => p.id === c.id)?.hours_short ?? null,
+      cap_min_kw: c.cap_min_w / 1000, cap_max_kw: c.cap_max_w / 1000, cop_min: c.cop_min, cop_max: c.cop_max,
+    })),
   }
 }
 
-/** The systems engine's hourly draws grouped as its end-use lines are (systems.ts, Totals): groups by service and fuel, the rest as electricity. */
-function hourlyLines(s: Extract<ReturnType<typeof runSystems>, { ok: true }>['systems']): { end_use: EndUse; fuel: Fuel; w: Float64Array }[] {
-  const H = s.electricity_w.length
-  const m = new Map<string, { end_use: EndUse; fuel: Fuel; w: Float64Array }>()
-  const at = (end_use: EndUse, fuel: Fuel) => { const k = `${end_use}|${fuel}`; let l = m.get(k); if (!l) { l = { end_use, fuel, w: new Float64Array(H) }; m.set(k, l) } return l.w }
-  for (const g of s.groups) { const w = at(g.service, g.fuel); for (let h = 0; h < H; h++) w[h] += g.fuel_w[h] }
-  for (const u of s.ungrouped) { const w = at(u.end_use, 'electricity'); for (let h = 0; h < H; h++) w[h] += u.w[h] }
-  const order = s.end_uses.map((l) => `${l.end_use}|${l.fuel}`)
-  return [...m.entries()].filter(([k, l]) => order.includes(k) && l.w.some((v) => v > 0)).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([, l]) => l)
+/**
+ * Brief 131: what the panel shows of the accounts: everything but the PV's hourly arrays (the explorer reads those from
+ * the engine's result). A refusal becomes the run's Missing, its path kept.
+ */
+export interface AccountsSummary {
+  peaks: EnergyAccounts['peaks']
+  pv: ({ ok: true } & Omit<Extract<NonNullable<EnergyAccounts['pv']>, { ok: true }>['value'], 'arrays' | 'ac_w' | 'use'> & {
+    arrays: Omit<PvArrayResult, 'poa_w_m2' | 'tcell_c' | 'dc_w' | 'ac_w'>[]
+    self_kwh: number; export_kwh: number; grid_import_kwh: number
+  }) | { ok: false; missing: Missing[] } | null
+  carbon: ({ ok: true } & Extract<NonNullable<EnergyAccounts['carbon']>, { ok: true }>['value']) | { ok: false; missing: Missing[] } | null
+  cost: ({ ok: true } & Extract<NonNullable<EnergyAccounts['cost']>, { ok: true }>['value']) | { ok: false; missing: Missing[] } | null
+}
+const ACCOUNT_WORDS = { pv: 'Solar PV', carbon: 'Carbon', cost: 'Running cost' } as const
+function accountsSummary(a: EnergyAccounts): AccountsSummary {
+  const miss = (k: keyof typeof ACCOUNT_WORDS, m: { path: string; message: string }[]) => ({ ok: false as const, missing: m.map((x) => ({ path: x.path, what: `${ACCOUNT_WORDS[k]}: ${x.message} (${x.path}).` })) })
+  return {
+    peaks: a.peaks,
+    pv: a.pv == null ? null : !a.pv.ok ? miss('pv', a.pv.missing) : (() => {
+      const { arrays, ac_w: _ac, use, ...rest } = a.pv.value
+      void _ac
+      return { ok: true as const, ...rest, arrays: arrays.map(({ poa_w_m2: _p, tcell_c: _t, dc_w: _d, ac_w: _a, ...x }) => { void _p; void _t; void _d; void _a; return x }), self_kwh: use.self_kwh, export_kwh: use.export_kwh, grid_import_kwh: use.grid_import_kwh }
+    })(),
+    carbon: a.carbon == null ? null : a.carbon.ok ? { ok: true, ...a.carbon.value } : miss('carbon', a.carbon.missing),
+    cost: a.cost == null ? null : a.cost.ok ? { ok: true, ...a.cost.value } : miss('cost', a.cost.missing),
+  }
 }
 
+
 /**
- * Brief 122 P3: the monthly estimate (static), the instant tier on Site, Shape and Fabric. Rule 7: a Static engine,
+ * Brief 122 P3: the monthly estimate (static), the instant tier on Project, Shape and Fabric. Rule 7: a Static engine,
  * labelled as such; Rule 11: its own result, never merged with the hourly run's `Summary`. The shapes mirror Summary's
  * so the workspace can reuse its balance rows and Monthly chart. The caller passes the document as the level it shows
  * (`levelDocument(doc, 'fabric', heatC)` on Fabric only): nothing is levelled here.
  */
 export interface InstantEstimate {
   label: 'Monthly estimate (static)'
+  /** Brief 139: the weather it was worked out on (weatherLabel). */
+  weather_label: string
   engine: 'monthly-static'
   run_ms: number
   building: { floor_m2: number; heating_kwh: number; cooling_kwh: number }
@@ -1014,13 +1211,15 @@ export function instantEstimate(doc: ModelDocument, deps: { weather: WeatherChoi
   return {
     ok: true,
     estimate: {
-      label: 'Monthly estimate (static)', engine: r.engine, run_ms: r.run_ms,
+      label: 'Monthly estimate (static)', weather_label: weatherLabel(deps.weather!), engine: r.engine, run_ms: r.run_ms,
       building: { floor_m2: readDocFloorM2(doc), heating_kwh: r.zones.reduce((s, z) => s + z.heating_kwh, 0), cooling_kwh: r.zones.reduce((s, z) => s + z.cooling_kwh, 0) },
       monthly: { heating_kwh: sum12((z) => z.monthly.heating_kwh), cooling_kwh: sum12((z) => z.monthly.cooling_kwh) },
       breakdown: byTerm(r.zones),
       zones: r.zones.map((z, i) => ({ id: z.zone_id, name: doc.zones[i].name, floor_m2: z.floor_m2, heating_kwh: z.heating_kwh, cooling_kwh: z.cooling_kwh, monthly: z.monthly, breakdown: byTerm([z]) })),
       // Brief 125: the full-year run takes the outside film from the wind and rain; this estimate keeps ISO's fixed one.
-      notes: [...r.notes, 'Surfaces give and lose heat at ISO\'s fixed rates here, with a sky 11 °C below the air; the full-year run and EnergyPlus work them out from the wind, rain, the sky and each surface\'s temperature, so old, single-glazed or uninsulated fabric at a sheltered site can read lower there.'],
+      notes: [...r.notes, 'Surfaces give and lose heat at ISO\'s fixed rates here, with a sky 11 °C below the air; the full-year run and EnergyPlus work them out from the wind, rain, the sky and each surface\'s temperature, so old, single-glazed or uninsulated fabric at a sheltered site can read lower there.',
+        // Brief 138: stated, not used here (not_modelled).
+        ...(doc.interzone_air?.length ? ['Air between rooms (doors, grilles, open-plan links, stated transfers) is not in this estimate yet; the full-year run and EnergyPlus carry it.'] : [])],
     },
   }
 }
