@@ -750,7 +750,7 @@ export function simulate(
   const split = (unmet: number, sys: number, both: number): ShortSplit => ({ unmet_hours: unmet, system_short_hours: sys, both_short_hours: both, own_short_hours: unmet - sys - both })
   const bHeat = readBuildingHourlyW(results, 'heating'), bCool = readBuildingHourlyW(results, 'cooling')
   const hoursOf = zoneSetpointHours(doc, weather.weather.hours)
-  const kept: { systems?: SystemsResults } = {}
+  const kept: { systems?: SystemsResults; accounts?: EnergyAccounts } = {}
   const summary: Summary = {
     engine: results.engine, run_ms: results.run_ms, steps_per_hour: options.time_step?.steps_per_hour ?? 1,
     weather: { file_name: weather.file_name, station: weather.station, sha256: weather.sha256, label: weatherLabel(weather) },
@@ -803,7 +803,7 @@ export function simulate(
     overheating: level === 'fabric' ? null : overheatingOf(doc, results, weather.weather),
   }
   summary.emitters = emitterSummary(doc, results, options, run, weather, deps.what_if ?? null)
-  if (deps.series) summary.series = seriesCatalogue(doc, results, weather.weather, hoursOf, kept.systems ?? null)
+  if (deps.series) summary.series = seriesCatalogue(doc, results, weather.weather, hoursOf, kept.systems ?? null, kept.accounts ?? null)
   // The design heat loss sizes the installed kit, so only the full run has one (as energy): the fabric and spaces copies
   // have no emitters and no mechanical ventilation, and their heat loss would leave those out.
   summary.design_heat_loss = level === 'systems' ? designSummary(doc, results, weather, deps.what_if ?? null) : null
@@ -1073,7 +1073,7 @@ export interface CurveSummary {
 }
 
 /** `keep` (Brief 127): hands back the systems engine's own result, so the explorer reads the same arrays (no second run). */
-export function energyOf(doc: ModelDocument, results: ModelResults, weather: WeatherChoice, keep?: { systems?: SystemsResults }): Summary['energy'] {
+export function energyOf(doc: ModelDocument, results: ModelResults, weather: WeatherChoice, keep?: { systems?: SystemsResults; accounts?: EnergyAccounts }): Summary['energy'] {
   let a: ReturnType<typeof runSystems>
   // Brief 114 review F4: a heating system's pumps with no capacity are sized on its rooms' design heat loss, when the
   // building states its design conditions (one calculation, designHeatLoss; a refusal there is the design line's).
@@ -1096,7 +1096,9 @@ export function energyOf(doc: ModelDocument, results: ModelResults, weather: Wea
   let hourly: ReturnType<typeof hourlyEndUseLines>, accounts: AccountsSummary
   try {
     hourly = hourlyEndUseLines(s)
-    accounts = accountsSummary(runEnergyAccounts(doc.energy, s, weather.weather, runOptionsFor(doc).solar, doc.obstructions != null))
+    const acc = runEnergyAccounts(doc.energy, s, weather.weather, runOptionsFor(doc).solar, doc.obstructions != null)
+    if (keep) keep.accounts = acc  // the explorer's PV layers read the same arrays (no second run)
+    accounts = accountsSummary(acc)
   } catch (e) {
     if (e instanceof ServedError) return { ok: false, missing: [{ path: 'systems', what: `The energy check failed (${e.message}). This is a fault in the tool; please report it.` }] }
     throw e

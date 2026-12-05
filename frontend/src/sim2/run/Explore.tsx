@@ -29,7 +29,7 @@ const MAX = SLOTS.length
 const OUTDOOR = 'weather.dry_bulb'
 const fmt = (v: number, d = 1) => (Number.isFinite(v) ? (Math.abs(v) < 1e-9 ? 0 : v).toLocaleString('en-GB', { minimumFractionDigits: 0, maximumFractionDigits: d }) : '–')
 const dayLabel = (set: SeriesSet, d: number) => { const h = d * 24; return `${DOW[set.day_of_week[h]!]} ${set.day_of_month[h]} ${MONTHS[set.month[h]! - 1]}` }
-const UNIT_WORDS: Record<SeriesUnit, string> = { kW: 'kW', kWh: 'kWh', '°C': '°C', 'W/m²': 'W/m²', 'm/s': 'm/s', '%': '%', 'kg/h': 'kg/h', 'in use': 'in use (100 = yes)' }
+const UNIT_WORDS: Record<SeriesUnit, string> = { kW: 'kW', kWh: 'kWh', '°C': '°C', 'W/m²': 'W/m²', 'm/s': 'm/s', '%': '%', 'kg/h': 'kg/h', 'in use': 'in use (100 = yes)', COP: 'COP / EER' }
 
 function niceStep(span: number) { const p = 10 ** Math.floor(Math.log10(span / 4 || 1)); for (const m of [1, 2, 2.5, 5, 10]) if (span / (m * p) <= 5) return m * p; return 10 * p }
 function extent(arrs: ArrayLike<number>[], zero: boolean): [number, number] {
