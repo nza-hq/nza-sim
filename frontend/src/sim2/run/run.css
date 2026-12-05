@@ -149,6 +149,8 @@ button.rp-strip-msg { cursor: pointer; text-decoration: underline; text-underlin
 .ex-side { display: flex; flex-direction: column; gap: 2px; max-height: 70vh; overflow-y: auto; padding-right: 6px; border-right: 1px solid #E5E7EB; }
 .ex-side-h { margin: 10px 0 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #6B7280; }
 .ex-group { display: flex; flex-direction: column; gap: 2px; }
+.ex-preset { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #374151; margin: 0 0 8px; }
+.ex-preset select { flex: 0 1 auto; min-width: 0; max-width: 100%; font: 13px Inter, system-ui, sans-serif; padding: 5px 8px; border: 1px solid #D1D5DB; border-radius: 6px; background: #fff; }
 .ex-room { font-size: 12px; padding: 4px 6px; border: 1px solid #D1D5DB; border-radius: 6px; margin-bottom: 4px; max-width: 100%; }
 .ex-pick { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; color: #374151; padding: 2px 0; cursor: pointer; }
 .ex-pick input { margin: 0; }

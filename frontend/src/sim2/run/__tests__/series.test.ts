@@ -9,6 +9,7 @@ import { buildDocument } from '../../geometry/toDocument'
 import { upgradePlan } from '../../geometry/plan'
 import { MOS, readMos } from '../../../thermal/engine/__tests__/denver'
 import { simulate } from '../seam'
+import { presets, weekOf } from '../Explore'
 
 const repo = (p: string) => fileURLToPath(new URL(`../../../../../${p}`, import.meta.url))
 const W = readMos(readFileSync(MOS))
@@ -92,6 +93,15 @@ describe('series catalogue: new capabilities (results views)', () => {
     const rh = get('room.z14.rh').values, z = s.zones.find((x) => x.id === 'z14')!
     for (let h = 0; h < 8760; h++) { expect(rh[h]!).toBeGreaterThan(29.9); expect(rh[h]!).toBeLessThan(60.1) }
     expect(sum(get('room.z14.humidify').values)).toBeCloseTo(z.moisture!.humidification_kwh, 0)
+  })
+  it('"See the impact of…" offers the curve, the room and PV sets, each naming only datasets the run holds', () => {
+    const ps = presets(set, 'z14'), ids = new Set(set.series.map((x) => x.id))
+    for (const p of ps) for (const id of p.ids) expect(ids.has(id)).toBe(true)
+    const keys = ps.map((p) => p.key)
+    expect(keys).toEqual(expect.arrayContaining(['curve-heating_y3', 'curve-out-heating_y3', 'rh-z14', 'pv', 'demand']))
+    expect(ps.find((p) => p.key === 'curve-heating_y3')!.ids).toEqual(['weather.dry_bulb', 'system.heating_y3.given', 'system.heating_y3.fuel', 'system.heating_y3.cop'])
+    const t = get('weather.dry_bulb').values, mean = (d: number) => { let m = 0; for (let h = d * 24; h < (d + 7) * 24; h++) m += t[h]!; return m / 168 }
+    expect(mean(weekOf(set, false))).toBeLessThan(mean(weekOf(set, true)))
   })
   it('PV: generated = used in the building + exported, each hour and over the year', () => {
     const g = get('building.pv.generated').values, u = get('building.pv.self').values, x = get('building.pv.export').values
