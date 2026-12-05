@@ -2,6 +2,13 @@
 
 > **Reconciled 2026-05-28** as part of Brief 72 Part 1. Source: `git log --oneline 9fde212..286f57c` (Brief 64 close → tip-of-main at brief landing). Sections below for Briefs 65–71 are git-grounded — every claim is anchored to one or more commit SHAs from that range. The Brief-64-and-earlier sections that follow stay as a historical snapshot (Brief 23-tagged in CLAUDE.md is now technically out of date for that tag; the canonical sources remain `git log`, `docs/briefs/active/`, `docs/briefs/archive/`).
 
+## 🔧 Brief 128: MVHR summer bypass, and the rooms' fresh air at + Spaces — IN REVIEW 3 Dec 2026 on `sim2/mvhr-bypass-fresh-air` (off `sim2/student-tower`)
+
+- Summer bypass: an MVHR states the room temperature it opens above and the least outdoor temperature (Systems step); each step from the room's air at the step before; the lost recovery is in the MVHR's own line. Hand case in `ventilation.test.ts`. EnergyPlus is given the run's open hours (labelled).
+- + Spaces keeps each ventilation system's fresh air as plain outdoor air (no recovery, no fans); the system itself is removed (Rule 8).
+- Checked (4-storey tower, London): bedroom peak air temperatures match EnergyPlus within 0.2 K with and without bypass; + Spaces heating 23.3 vs EnergyPlus 23.0 MWh (was 0.3 MWh with no fresh air); TM59 Criterion A failures 39 → 2 of 42 with the bypass.
+- Known: Criterion B (nights above 26 °C) still fails everywhere with 100 mm restrictors; a bypass set at or below the heating setpoint throws heat away (said on screen).
+
 ## 🔧 Brief 140: inputs for the overnight capabilities — IN REVIEW 4 Dec 2026 on `sim2/capabilities-inputs`
 
 Linzie, 4 Dec 2026: the capabilities merged on `sim2/capabilities-all` (#100) must be usable without editing a document by hand. Brief: `docs/briefs/active/140_capability-inputs.md`. UI and plan → document only; no engine or schema change.

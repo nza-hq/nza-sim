@@ -5,7 +5,9 @@
  * - Analytic MVHR: a free-floating zone with a steady gain settles where the gain equals the conductances including
  *   ρc·q·(1 − η); heating at a setpoint equals the hand value.
  * - Bridgewater's entries (MVHR 80 %, two extracts) give today's per-system UA, and five storeys add up to one zone.
- * - Missing inputs are named; summer bypass is refused, not ignored.
+ * - Missing inputs are named; a summer bypass needs its two temperatures (Brief 128).
+ * - Summer bypass (Brief 128): open, the recovered heat ρc·q·η·ΔT is lost too, in the MVHR's own line; shut below its
+ *   outdoor least or with the room under its temperature, nothing changes.
  * - runModel with ventilation closes per zone with one line per entry (Rule 9).
  */
 import { readFileSync } from 'node:fs'
@@ -71,7 +73,7 @@ describe('the conductance per entry', () => {
     expect(v[1].h_w_per_k[0]).toBeCloseTo(rc * (10 * occ.density.value * z.rooms * occ.occupancy_rate) / 1000, 9)
     expect(v[2].h_w_per_k[0]).toBeCloseTo(rc * (0.7 * z.area_m2 * z.height_m) / 3600, 9)
   })
-  it('names each missing input; refuses summer bypass and recovery on extract', async () => {
+  it('names each missing input; a summer bypass needs its two temperatures; refuses recovery on extract', async () => {
     const doc = await bridgewater()
     const at = (f: (d: any) => void) => { const d: any = structuredClone(doc); f(d); return () => zoneVentilation(d, WEATHER.hours) }
     expect(at((d) => { d.zones[0].ventilation[0].flow_rate = null })).toThrow('zones[0].ventilation[0].flow_rate: required')
@@ -81,7 +83,10 @@ describe('the conductance per entry', () => {
     expect(at((d) => { d.zones[0].ventilation[1].recovery_sensible_pct = 50 })).toThrow('extract ventilation has no heat recovery')
     expect(at((d) => { d.zones[0].ventilation[0].control_schedule_ref = null })).toThrow('control_schedule_ref: required')
     expect(at((d) => { d.zones[0].ventilation[0].control_schedule_ref = 'nope' })).toThrow('schedule profile "nope" does not exist')
-    expect(at((d) => { d.zones[0].ventilation[0].summer_bypass = true })).toThrow('summer bypass is not modelled yet')
+    // Brief 128: a bypass states the room temperature it opens above and the least outdoor temperature.
+    expect(at((d) => { d.zones[0].ventilation[0].summer_bypass = true })).toThrow('bypass_above_c: required')
+    expect(at((d) => { d.zones[0].ventilation[0].summer_bypass = true; d.zones[0].ventilation[0].bypass_above_c = 22 })).toThrow('bypass_outdoor_min_c: required')
+    expect(at((d) => { d.zones[0].ventilation[1].summer_bypass = true })).toThrow('only an MVHR has a heat recovery to bypass')
     expect(at((d) => { d.zones[0].ventilation[1].flow_rate_basis = 'per_person'; d.zones[0].profile_refs.occupancy = null })).toThrow('zones[0].profile_refs.occupancy')
   })
 })
@@ -104,6 +109,47 @@ describe('analytic MVHR', () => {
     const lines = on.zones[0].breakdown.filter((l) => l.term === 'mechanical_ventilation')
     expect(lines.map((l) => l.ventilation_id)).toEqual(doc.zones[0].ventilation.map((v: any) => v.id))
     expect(on.zones[0].closure.max_wh).toBeLessThanOrEqual(1)
+  })
+})
+
+describe('MVHR summer bypass (Brief 128)', () => {
+  // Bridgewater one zone, held at a steady 15 °C outside, no sun, no wind; the room heated to its setpoint.
+  async function steady(te: number) {
+    const doc: any = await bridgewater()
+    const w = structuredClone(WEATHER)
+    w.hours.dry_bulb.fill(te); w.hours.wind_speed.fill(0)
+    for (const k of Object.keys(w.hours)) if (/(_wh|horizontal|normal|irradiance)/.test(k)) (w.hours as any)[k].fill?.(0)
+    doc.zones[0].setpoints.cool_c = 40
+    return { doc, w }
+  }
+  const opts = { ...REFEREE_OPTIONS, ventilation: 'document' as const }
+  it('open (room above its temperature, outside cooler and above its least): heating rises by ρc·q·η·ΔT, in the MVHR line', async () => {
+    const { doc, w } = await steady(15)
+    const shut = runModel(doc, w, LIB, opts)
+    const v = doc.zones[0].ventilation[0]
+    expect(v.kind).toBe('mvhr')
+    Object.assign(v, { summer_bypass: true, bypass_above_c: doc.zones[0].setpoints.heat_c - 1, bypass_outdoor_min_c: 12 })
+    const open = runModel(doc, w, LIB, opts)
+    const last = w.hours.count - 1
+    const dT = doc.zones[0].setpoints.heat_c - 15
+    const hand = K.rho_c_air * (1425 * 0.8 / 1000) * dT  // Bridgewater's MVHR: 1,425 l/s at 80 %, always on
+    expect(open.zones[0].hourly.heating_w[last] - shut.zones[0].hourly.heating_w[last]).toBeCloseTo(hand, 3)
+    const line = (r: typeof open) => r.zones[0].breakdown.find((l) => l.term === 'mechanical_ventilation' && l.ventilation_id === v.id)!.kwh
+    expect(line(open) - line(shut)).toBeCloseTo(-open.zones[0].annual.heating_kwh + shut.zones[0].annual.heating_kwh, 3)
+    expect(open.zones[0].mvhr_bypass!.hours_open).toBe(w.hours.count)
+    expect(open.zones[0].closure.max_wh).toBeLessThanOrEqual(1)
+  })
+  it('shut when outside is below its least, or the room under its temperature: as with no bypass', async () => {
+    const { doc, w } = await steady(10)
+    const none = runModel(doc, w, LIB, opts)
+    const v = doc.zones[0].ventilation[0]
+    Object.assign(v, { summer_bypass: true, bypass_above_c: doc.zones[0].setpoints.heat_c - 1, bypass_outdoor_min_c: 12 })
+    const cold = runModel(doc, w, LIB, opts)
+    expect(cold.zones[0].annual.heating_kwh).toBeCloseTo(none.zones[0].annual.heating_kwh, 6)
+    expect(cold.zones[0].mvhr_bypass!.hours_open).toBe(0)
+    v.bypass_outdoor_min_c = 5; v.bypass_above_c = doc.zones[0].setpoints.heat_c + 1
+    const cool = runModel(doc, w, LIB, opts)
+    expect(cool.zones[0].annual.heating_kwh).toBeCloseTo(none.zones[0].annual.heating_kwh, 6)
   })
 })
 

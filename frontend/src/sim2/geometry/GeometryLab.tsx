@@ -3013,6 +3013,21 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
                   <div className="gl-row gl-typed"><span>Specific fan power</span><Num value={x.sfp ?? ''} unit="W/(l/s)" step={0.1} min={0} onCommit={(v) => { const n = Number.isFinite(v) && v >= 0 ? v : null; if (n !== (x.sfp ?? null)) dSys(x.id, { sfp: n }) }} /></div>
                   <p className="gl-hint">From the unit's data sheet; empty uses the template's.</p>
                 </>}
+                {system(x.template)?.type === 'mvhr' && <>
+                  <h4>Summer bypass</h4>
+                  <div className="gl-row gl-librow"><span>Bypass</span>
+                    <select className="gl-sel" aria-label="Summer bypass" value={x.bypass == null ? '' : x.bypass ? 'on' : 'off'} onChange={(e) => dSys(x.id, { bypass: e.target.value === '' ? null : e.target.value === 'on' })}>
+                      <option value="">Not stated (no bypass)</option>
+                      <option value="off">None</option>
+                      <option value="on">Opens in warm weather</option>
+                    </select>
+                  </div>
+                  {x.bypass && <>
+                    <div className="gl-row gl-typed"><span>Opens when the room is above (°C)</span><Num value={x.bypass_above_c ?? ''} step={0.5} onCommit={(v) => { const n = Number.isFinite(v) ? v : null; if (n !== (x.bypass_above_c ?? null)) dSys(x.id, { bypass_above_c: n }) }} /></div>
+                    <div className="gl-row gl-typed"><span>and outside is at least (°C)</span><Num value={x.bypass_outdoor_min_c ?? ''} step={0.5} onCommit={(v) => { const n = Number.isFinite(v) ? v : null; if (n !== (x.bypass_outdoor_min_c ?? null)) dSys(x.id, { bypass_outdoor_min_c: n }) }} /></div>
+                    <p className="gl-hint">Each quarter hour: open when the room is above its temperature and the outside air is cooler than the room but not below its least; then fresh air comes in with no heat recovered. Set it above the heating setpoint, or it throws away heat the heating has just given.</p>
+                  </>}
+                </>}
         </>}
         {x && x.service === 'lighting' && <>
           <h4>Switching</h4>

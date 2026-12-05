@@ -70,7 +70,7 @@ if (epArg === 'ep') {
       heating_kwh: r0(e.building.heating_kwh), cooling_kwh: r0(e.building.cooling_kwh), peak_heating_kw: r1(e.building.peak_heating_w / 1000),
       monthly_heating_kwh: e.building.monthly.heating_kwh.map(r0), notes: e.notes,
       eui: e.energy && (e.energy as any).ok ? r1((e.energy as any).eui_kwh_per_m2) : null,
-      zones: e.zones.map((z: any, i: number) => ({ name: s.zones[i]?.name, heating_kwh: r0(z.heating_kwh), cooling_kwh: r0(z.cooling_kwh), op: hourly(z.hourly?.theta_operative_c ?? z.operative_c) })),
+      zones: e.zones.map((z: any, i: number) => ({ name: s.zones[i]?.name, heating_kwh: r0(z.heating_kwh), cooling_kwh: r0(z.cooling_kwh), min_air_c: z.min_air_c, max_air_c: z.max_air_c })),
       raw_zone_keys: Object.keys(e.zones[0] ?? {}),
     }
   }

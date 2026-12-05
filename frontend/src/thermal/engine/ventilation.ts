@@ -23,8 +23,10 @@
  * - **No fallbacks.** Today reads a missing recovery as 0 and a missing basis as 'constant'. Here MVHR needs its
  *   recovery stated; MEV and natural ventilation may state none or 0 (they have no heat exchanger); flow, basis and
  *   schedule are required.
- * - **Summer bypass** (today: recovery off in hours after a cooling hour when outside is cooler than the zone) is not
- *   modelled yet: a system with `summer_bypass: true` is refused rather than run without it.
+ * - **Summer bypass** (Brief 128): an MVHR with `summer_bypass: true` states the room temperature it opens above and
+ *   the least outdoor temperature it opens at. The decision is each step's, from the room's air at the step before
+ *   (model.ts, an air line); here the entry carries the two temperatures. Today's engine (recovery off in hours after
+ *   a cooling hour) is not followed: a heated-only room never has a cooling hour.
  * - **Per zone.** A building's flow (`constant`) belongs to the zone whose entry states it; the per-storey converter
  *   shares Bridgewater's out by floor area.
  *
@@ -58,6 +60,8 @@ export interface ZoneVentilation {
   h_w_per_k: Float64Array
   /** The fraction of each hour the system runs, 0 to 1, from its schedule (Brief 107: fan hours follow it too). */
   running: Float64Array
+  /** Brief 128: an MVHR's summer bypass, its two temperatures (°C); null: none. */
+  bypass: { above_c: number; outdoor_min_c: number } | null
 }
 
 /** Each zone's ventilation entries that run (enabled, kind not 'none'), with their hourly conductance. */
@@ -76,7 +80,14 @@ export function zoneVentilation(doc: ModelDocument, hours: Weather['hours'], dil
     co2Order(zone.ventilation).forEach((j) => { const v = zone.ventilation[j]
       const p = `zones[${zi}].ventilation[${j}]`
       if (!v.enabled || v.kind === 'none') return
-      if (v.summer_bypass === true) throw new VentilationError('summer bypass is not modelled yet (Brief 105 Part 3)', `${p}.summer_bypass`)
+      let bypass: ZoneVentilation['bypass'] = null
+      if (v.summer_bypass === true) {
+        if (v.kind !== 'mvhr') throw new VentilationError('only an MVHR has a heat recovery to bypass', `${p}.summer_bypass`)
+        const a = v.bypass_above_c, m = v.bypass_outdoor_min_c
+        if (a == null || !Number.isFinite(a)) throw new VentilationError('required: the room temperature the bypass opens above (°C)', `${p}.bypass_above_c`)
+        if (m == null || !Number.isFinite(m)) throw new VentilationError('required: the least outdoor temperature the bypass opens at (°C)', `${p}.bypass_outdoor_min_c`)
+        bypass = { above_c: a, outdoor_min_c: m }
+      }
       const rate = v.flow_rate
       if (rate == null || !Number.isFinite(rate)) throw new VentilationError('required', `${p}.flow_rate`)
       if (rate < 0) throw new VentilationError('must be ≥ 0', `${p}.flow_rate`)
@@ -103,7 +114,7 @@ export function zoneVentilation(doc: ModelDocument, hours: Weather['hours'], dil
       // schedule, as before.
       if (v.runs === 'continuous') {
         hw.fill(h0); run.fill(1)
-        out.push({ id: v.id, kind: v.kind, flow_m3s: q, recovery: eta, h_w_per_k: hw, running: run })
+        out.push({ id: v.id, kind: v.kind, flow_m3s: q, recovery: eta, h_w_per_k: hw, running: run, bypass })
         return
       }
       if (v.runs === 'demand') {
@@ -123,7 +134,7 @@ export function zoneVentilation(doc: ModelDocument, hours: Weather['hours'], dil
           const f = on * share[h]
           hw[h] = h0 * f; run[h] = f
         }
-        out.push({ id: v.id, kind: v.kind, flow_m3s: q, recovery: eta, h_w_per_k: hw, running: run })
+        out.push({ id: v.id, kind: v.kind, flow_m3s: q, recovery: eta, h_w_per_k: hw, running: run, bypass })
         return
       }
       if (ref == null) throw new VentilationError(`required: when the system runs ('${ALWAYS_ON}' or a schedule profile)`, `${p}.control_schedule_ref`)
@@ -138,7 +149,7 @@ export function zoneVentilation(doc: ModelDocument, hours: Weather['hours'], dil
         }
       } else if (ref === ALWAYS_ON) { hw.fill(h0); run.fill(1) }
       else throw new VentilationError(`schedule profile "${ref}" does not exist`, `${p}.control_schedule_ref`)
-      out.push({ id: v.id, kind: v.kind, flow_m3s: q, recovery: eta, h_w_per_k: hw, running: run })
+      out.push({ id: v.id, kind: v.kind, flow_m3s: q, recovery: eta, h_w_per_k: hw, running: run, bypass })
     })
     return out
   })

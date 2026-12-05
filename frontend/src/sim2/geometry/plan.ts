@@ -82,6 +82,10 @@ export type PlanSystem = {
   /** Brief 114: ventilation, how the fans are told to run, and with demand the least share of the flow. */
   runs?: 'continuous' | 'schedule' | 'demand' | null
   demand_min?: number | null
+  /** Brief 128: an MVHR's summer bypass: on (with both temperatures, °C), off (false) or not stated (null/absent). */
+  bypass?: boolean | null
+  bypass_above_c?: number | null
+  bypass_outdoor_min_c?: number | null
   /** Brief 134: ventilation, the fans stated by pressure and efficiency (in place of the template's SFP) and their curve at part flow.
    * MVHR: `pressure_pa`/`total_efficiency` the supply fan, `extract_*` the extract fan. Extract only: the one fan. */
   fan?: { by?: 'sfp' | 'pressure'; pressure_pa: number | null; total_efficiency: number | null; extract_pressure_pa?: number | null; extract_total_efficiency?: number | null; part_load: 'affinity' | 'energyplus_vav' | 'ashrae_90_1' | null; static_fraction: number | null } | null

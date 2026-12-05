@@ -57,6 +57,9 @@ export type TowerOptions = {
   coarseZones?: boolean
   /** Use the shaded south: overhang depth on the south windows, m. */
   southShade?: number
+  /** Brief 128: the MVHR's summer bypass (default on: room above 23 °C, outside 12 °C or warmer); false: none. */
+  bypass?: boolean
+  bypassAboveC?: number
 }
 
 export function buildTower(o: TowerOptions = {}): Plan {
@@ -252,7 +255,7 @@ export function buildTower(o: TowerOptions = {}): Plan {
   const systems: PlanSystem[] = [
     { id: 'y1', service: 'heating', name: 'Electric panel heaters (bedrooms, kitchens)', template: 'electric_panel_heating' },
     { id: 'y2', service: 'heating', name: 'ASHP on radiators (ground floor), 45/35 °C', template: 'ashp_heating', design_flow_c: 45, design_return_c: 35, capacity_kw: 40 },
-    { id: 'y3', service: 'ventilation', name: 'MVHR, one unit per cluster (continuous)', template: 'mvhr_standard', flow: 0.5, schedule: null, runs: 'continuous' },
+    { id: 'y3', service: 'ventilation', name: 'MVHR, one unit per cluster (continuous, summer bypass)', template: 'mvhr_standard', flow: 0.5, schedule: null, runs: 'continuous', ...(o.bypass === false ? { bypass: false } : { bypass: true, bypass_above_c: o.bypassAboveC ?? 23, bypass_outdoor_min_c: 12 }) },
     { id: 'y4', service: 'dhw', name: 'Communal hot water, ASHP (COP 2.8) with cylinders', template: 'ashp_dhw', capacity_kw: 120, storage_litres: 6000 },
     { id: 'y5', service: 'lighting', name: 'LED', template: null, efficacy: 1.6 },
     { id: 'y6', service: 'heating', name: 'Frost protection panel heaters (bike store, plant)', template: 'electric_panel_heating' },

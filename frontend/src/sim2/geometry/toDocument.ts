@@ -628,6 +628,8 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
       // recovery or fan power typed on the system goes over the template's.
       sfp_w_per_l_s: v.fan && [v.fan.pressure_pa, v.fan.total_efficiency, v.fan.extract_pressure_pa, v.fan.extract_total_efficiency].some((x) => x != null) ? null : v.sfp ?? t.sfp, ...(v.fan ? { fan: (({ by: _by, ...f }) => f)(v.fan) } : {}), recovery_sensible_pct: ((r) => (r != null ? r3(r * 100) : null))(kind === 'mvhr' ? v.heat_recovery ?? t.heat_recovery : t.heat_recovery), legacy_v25: null,
       ...runs,
+      // Brief 128: an MVHR's summer bypass, as typed (the run asks for a missing temperature).
+      ...(kind === 'mvhr' && v.bypass != null ? { summer_bypass: v.bypass, ...(v.bypass ? { bypass_above_c: v.bypass_above_c ?? null, bypass_outdoor_min_c: v.bypass_outdoor_min_c ?? null } : {}) } : {}),
     })
     // 19 Nov 2026: the fresh air the space type needs (demand), counted its way; the engine reads each basis itself.
     const sp = spaceOf.get(zid)
