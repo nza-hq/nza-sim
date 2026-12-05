@@ -53,10 +53,15 @@ type Props = {
   roomColour?: (r: PlanRoom) => string | null
   /** The rooms chosen (on the floor being edited), drawn lit as on the plan. */
   chosenRooms?: ReadonlySet<string>
+  /** Brief 128 ("floors separated in 3D"): each floor lifted by a gap and the roofs left off, so every floor's rooms show. */
+  apart?: boolean
 }
 
-export default function Plan3D({ plan, runs, placed, chosen, crossers, bands, onPickWall, roofOn = false, floorOn = false, roofs, labels = true, solidRoofs = false, roomColour, chosenRooms }: Props) {
+export default function Plan3D({ plan, runs, placed, chosen, crossers, bands, onPickWall, roofOn = false, floorOn = false, roofs, labels = true, solidRoofs = false, roomColour, chosenRooms, apart = false }: Props) {
   const H = plan.storey_height_m
+  /** Each floor's base: stacked, or lifted apart by a storey and a half per floor. */
+  const GAP = apart ? H * 1.5 : 0
+  const baseOf = (i: number) => i * (H + GAP)
   // Stacked floors (18 Nov 2026, Linzie: "see the whole building in 3D"): every floor at its height, the one being
   // edited as before (walls to choose, labels), the others drawn with their walls, windows and roofs.
   const floors = useMemo(() => floorsOf(plan), [plan])
@@ -70,8 +75,12 @@ export default function Plan3D({ plan, runs, placed, chosen, crossers, bands, on
     const c: XY = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]
     return { c, r: Math.max(10, Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) }
   })
-  const target: [number, number, number] = [start.c[0], (H * floors.length) / 3, -start.c[1]]
-  const cam: [number, number, number] = [start.c[0] + start.r * 0.55, start.r * 0.95, -start.c[1] + start.r * 0.95]
+  const target: [number, number, number] = [start.c[0], ((H + GAP) * floors.length) / 3, -start.c[1]]
+  // Floors apart: a lower, side-on view, so the gaps between the floors read.
+  const tall = (H + GAP) * floors.length
+  const cam: [number, number, number] = apart
+    ? [start.c[0] + start.r * 0.6, start.r * 0.5 + tall * 0.6, -start.c[1] + start.r * 1.1]
+    : [start.c[0] + start.r * 0.55, start.r * 0.95, -start.c[1] + start.r * 0.95]
 
   const partitions = useMemo(() => {
     const seen = new Set<string>()
@@ -94,32 +103,21 @@ export default function Plan3D({ plan, runs, placed, chosen, crossers, bands, on
   const joins = useMemo(() => wallJoins(ordered(runs, cw)), [runs, cw])
 
   return (
-    <Canvas shadows camera={{ position: cam, fov: 40, near: 0.1, far: 2000 }} gl={{ antialias: true }} style={{ position: 'absolute', inset: 0, background: '#E4EEF2' }}>
-      <ambientLight intensity={0.55} color="#EEF2FF" />
-      <hemisphereLight args={['#F4F8FF', '#D9DDD8', 0.35]} />
-      {/* Sun from the south-west, as in BuildingViewer3D (+Z is south). */}
-      <directionalLight
-        position={[start.c[0] - start.r, start.r * 1.4, -start.c[1] + start.r]}
-        intensity={1.3}
-        color="#FFF8F0"
-        castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-start.r * 1.5}
-        shadow-camera-right={start.r * 1.5}
-        shadow-camera-top={start.r * 1.5}
-        shadow-camera-bottom={-start.r * 1.5}
-        shadow-camera-far={start.r * 5}
-        shadow-bias={-0.0005}
-      />
-      <directionalLight position={[start.c[0] + start.r, start.r * 0.6, -start.c[1] - start.r]} intensity={0.25} color="#D6E8F7" />
+    <Canvas camera={{ position: cam, fov: 40, near: 0.1, far: 2000 }} gl={{ antialias: true }} style={{ position: 'absolute', inset: 0, background: '#E4EEF2' }}>
+      {/* Flat light, no shadows (Linzie, 19 Nov 2026: "really hard to see because of all the shadow"): coloured rooms
+          read the same wherever they are; two soft lights keep the walls' faces apart. */}
+      <ambientLight intensity={1.5} color="#FFFFFF" />
+      <hemisphereLight args={['#FFFFFF', '#E6E9E6', 0.35]} />
+      <directionalLight position={[start.c[0] - start.r, start.r * 1.4, -start.c[1] + start.r]} intensity={0.7} color="#FFFFFF" />
+      <directionalLight position={[start.c[0] + start.r, start.r * 0.6, -start.c[1] - start.r]} intensity={0.2} color="#FFFFFF" />
 
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[start.c[0], -SLAB - 0.01, -start.c[1]]} receiveShadow>
         <planeGeometry args={[start.r * 8, start.r * 8]} />
-        <meshStandardMaterial color={C.ground} roughness={0.95} />
+        <meshBasicMaterial color={C.ground} />
       </mesh>
 
-      {floors.map((f, i) => (i === act ? null : <OtherFloor key={`f${i}`} plan={plan} floor={f} above={floors[i + 1]} y={i * H} H={H} solid={solidRoofs} roomColour={roomColour} />))}
-      <group position={[0, act * H, 0]}>
+      {floors.map((f, i) => (i === act ? null : <OtherFloor key={`f${i}`} plan={plan} floor={f} above={floors[i + 1]} y={baseOf(i)} H={H} solid={solidRoofs} roomColour={roomColour} noRoof={apart} />))}
+      <group position={[0, baseOf(act), 0]}>
       {plan.blocks.map((b, i) => <Slab key={`s${i}`} ring={smooth(b, i)} on={floorOn} />)}
       {plan.rooms.map((r) => (
         <RoomFloor key={r.id} ring={curves.length ? displayRoomRing(r.ring, plan.blocks, curves) : r.ring} colour={roomColour?.(r) ?? zoneTint(zoneIndex(r.zone)).fill} tone={!!roomColour?.(r)} lit={!!chosenRooms?.has(r.id)} />
@@ -133,7 +131,7 @@ export default function Plan3D({ plan, runs, placed, chosen, crossers, bands, on
           </Html>
         )
       })}
-      {roofPieces(plan).map((p, i, all) => { const br = roofs?.[i] ?? blockRoof(p.ring, p.recipe); return br.style === 'flat' ? <Roof key={`r${i}`} ring={p.part ? p.ring : smooth(p.ring, p.block)} cut={restCut(p, all, floors[act + 1])} H={H} on={roofOn} solid={solidRoofs} hide={floorOn && !roofOn} /> : <Pitched key={`r${i}`} roof={br} H={H} on={roofOn} solid={solidRoofs} hide={floorOn && !roofOn} /> })}
+      {!apart && roofPieces(plan).map((p, i, all) => { const br = roofs?.[i] ?? blockRoof(p.ring, p.recipe); return br.style === 'flat' ? <Roof key={`r${i}`} ring={p.part ? p.ring : smooth(p.ring, p.block)} cut={restCut(p, all, floors[act + 1])} H={H} on={roofOn} solid={solidRoofs} hide={floorOn && !roofOn} /> : <Pitched key={`r${i}`} roof={br} H={H} on={roofOn} solid={solidRoofs} hide={floorOn && !roofOn} /> })}
       {partitions.map((p, i) => <Partition key={`p${i}`} a={p.a} b={p.b} H={H} />)}
       {cw.segments.map((g, i) => <Wall key={`cw${i}`} run={g.run} H={H} windows={g.windows} chosen={null} crossers={crossers} bands={[]} onPick={() => {}} join={joins.get(g.run.index)} />)}
       {runs.filter((run) => !cw.replaced.has(run.index)).map((run) => (
@@ -141,7 +139,8 @@ export default function Plan3D({ plan, runs, placed, chosen, crossers, bands, on
       ))}
       </group>
 
-      <FitToPane target={target} radius={start.r * 0.72} />
+      {plan.obstructions && <Obstructions o={plan.obstructions} />}
+      <FitToPane target={target} radius={apart ? Math.max(start.r * 0.72, tall * 0.75) : start.r * 0.72} />
       <OrbitControls target={target} enableDamping dampingFactor={0.08} maxPolarAngle={Math.PI / 2 - 0.05} minDistance={3} maxDistance={start.r * 6} makeDefault />
     </Canvas>
   )
@@ -248,7 +247,7 @@ function Pitched({ roof, H, on, hide, solid = false }: { roof: BlockRoof; H: num
 
 /** A floor other than the one being edited: slab, room colours, walls with their windows and its roof, drawn at its
  * height and not chosen from here (switch floors to edit it). */
-function OtherFloor({ plan, floor, above, y, H, solid, roomColour }: { plan: Plan; floor: PlanFloor; above?: PlanFloor; y: number; H: number; solid: boolean; roomColour?: (r: PlanRoom) => string | null }) {
+function OtherFloor({ plan, floor, above, y, H, solid, roomColour, noRoof = false }: { plan: Plan; floor: PlanFloor; above?: PlanFloor; y: number; H: number; solid: boolean; roomColour?: (r: PlanRoom) => string | null; noRoof?: boolean }) {
   const sub = useMemo(() => ({ ...plan, blocks: floor.blocks, rooms: floor.rooms, windows: floor.windows, wall_spans: floor.wall_spans, roof_parts: floor.roof_parts, roof: floor.roof ?? plan.roof }), [plan, floor])
   const runs = useMemo(() => wallRuns(sub.blocks), [sub])
   const placed = useMemo(() => allWindows(sub).windows, [sub])
@@ -261,7 +260,7 @@ function OtherFloor({ plan, floor, above, y, H, solid, roomColour }: { plan: Pla
     <group position={[0, y, 0]}>
       {sub.blocks.map((b, i) => <Slab key={`s${i}`} ring={smooth(b, i)} />)}
       {sub.rooms.map((r) => <RoomFloor key={r.id} ring={curves.length ? displayRoomRing(r.ring, sub.blocks, curves) : r.ring} colour={roomColour?.(r) ?? zoneTint(zoneIndex(r.zone)).fill} tone={!!roomColour?.(r)} />)}
-      {roofPieces(sub, true).map((p, i, all) => { const br = blockRoof(p.ring, p.recipe); return br.style === 'flat' ? <Roof key={`r${i}`} ring={p.part ? p.ring : smooth(p.ring, p.block)} cut={restCut(p, all, above)} H={H} on={false} solid={solid} hide={false} /> : <Pitched key={`r${i}`} roof={br} H={H} on={false} solid={solid} hide={false} /> })}
+      {!noRoof && roofPieces(sub, true).map((p, i, all) => { const br = blockRoof(p.ring, p.recipe); return br.style === 'flat' ? <Roof key={`r${i}`} ring={p.part ? p.ring : smooth(p.ring, p.block)} cut={restCut(p, all, above)} H={H} on={false} solid={solid} hide={false} /> : <Pitched key={`r${i}`} roof={br} H={H} on={false} solid={solid} hide={false} /> })}
       {cw.segments.map((g, i) => <Wall key={`cw${i}`} run={g.run} H={H} windows={g.windows} chosen={null} crossers={NONE} bands={[]} onPick={() => {}} join={joins.get(g.run.index)} />)}
       {runs.filter((run) => !cw.replaced.has(run.index)).map((run) => <Wall key={run.index} join={joins.get(run.index)} run={run} H={H} windows={placed.filter((w) => w.wall === run.index)} chosen={null} crossers={NONE} bands={[]} onPick={() => {}} />)}
     </group>
@@ -478,5 +477,22 @@ function Window({ w, bad }: { w: PlacedWindow; bad: boolean }) {
         </>
       )}
     </>
+  )
+}
+
+/** Brief 136: the neighbouring blocks (grey) and tree crowns (green, see-through) that shade the building. */
+function Obstructions({ o }: { o: NonNullable<Plan['obstructions']> }) {
+  const solid = (fp: [number, number][], b: number, t: number) => {
+    const sh = new THREE.Shape(fp.map(([x, y]) => new THREE.Vector2(x, y)))
+    const g = new THREE.ExtrudeGeometry(sh, { depth: t - b, bevelEnabled: false })
+    g.rotateX(-Math.PI / 2)
+    g.translate(0, b, 0)
+    return g
+  }
+  return (
+    <group>
+      {o.blocks.filter((k) => k.footprint.length >= 3 && k.top_m > k.bottom_m).map((k) => <mesh key={`ob${k.id}`} geometry={solid(k.footprint, k.bottom_m, k.top_m)}><meshStandardMaterial color="#A7AEB1" /></mesh>)}
+      {o.trees.filter((k) => k.footprint.length >= 3 && k.top_m > k.bottom_m).map((k) => <mesh key={`ot${k.id}`} geometry={solid(k.footprint, k.bottom_m, k.top_m)}><meshStandardMaterial color="#6E9E62" transparent opacity={0.55} /></mesh>)}
+    </group>
   )
 }

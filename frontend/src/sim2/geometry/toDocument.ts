@@ -22,6 +22,8 @@
  * room count). They stay in the editor's plan; the Engine 1 thread holds window positions for schema 2.2.
  */
 import pc from 'polygon-clipping'
+import { energyToDocument } from './energy'
+import { type Bands, obstructionsToDocument, withCapabilities } from './capabilities'
 import { ModelDocument, SCHEMA_VERSION } from '../../thermal/schema/model'
 import { TODAY } from '../../thermal/schema/upgrade'
 import { ALWAYS, FINISH_KEY, finishesOf, floorsOf, type PlanFloor, WINDOW_STYLES, allWindows, edgesOf, facade4, type FabricElement, hotWaterOnSpaces, isWet, lightingBy, roomLuminaires, coolingKind, profileOf, isTemperature, tempRange, noDhw, type Plan, type PlanSystem, SERVICES, type Service, type SpaceType, ringArea, wallRuns, noBuildingInputs } from './plan'
@@ -47,6 +49,8 @@ export type Built = {
   /** Plain-words problems from the plan itself (a window set that no longer fits, a gap between zones). */
   notes: string[]
   totals: { zones: number; rooms: number; floor_m2: number; walls: number; wall_net_m2: number; glazing: number; glazing_m2: number; windows: number; doors: number; door_m2: number; partitions: number; systems: number }
+  /** Brief 137: each glazing surface's lowest sill and highest head, from the drawing (for a room's daylight). */
+  bands?: Bands
 }
 
 /**
@@ -76,7 +80,8 @@ export function freshAirOf(sp: SpaceType | undefined | null): Array<{ basis: 'pe
  */
 export function buildDocument(plan0: Plan, roofsIn?: readonly BlockRoof[]): Built {
   const floors = floorsOf(plan0)
-  return floors.length > 1 ? buildStacked(plan0, floors) : buildFloor(plan0, roofsIn)
+  // Briefs 130–138: curves, losses, moisture, daylight and openings between rooms, added once on the whole building.
+  return withCapabilities(plan0, floors.length > 1 ? buildStacked(plan0, floors) : buildFloor(plan0, roofsIn))
 }
 
 /**
@@ -193,6 +198,7 @@ function buildStacked(plan0: Plan, floors: PlanFloor[]): Built {
     doc,
     ok: res.success,
     issues: res.success ? [] : res.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+    bands: Object.assign({}, ...subs.map((s) => s.bands ?? {})),
     // 3 Dec 2026 (student tower): each floor is built with its own rooms, so a floor with no bedrooms said "no space type
     // states how much [hot water] is used" while the floors above did. That note is the building's: kept only if no room
     // anywhere states hot water use.
@@ -302,14 +308,22 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
     return n === 1 ? base : `${base}_${n}`
   }
 
-  const shade = (ws: Array<{ shading_m: number }>) => {
+  // Dec 2026: the plan's shading is a frame round each window (fins, overhang and sill, as the 3D view draws it), carried
+  // with one window's size so the run shades by the sun's position (engine/shading.ts). Today's correlation reads its
+  // depth as an overhang at the window head, as before.
+  const shade = (ws: Array<{ shading_m: number; width_m: number; height_m: number }>) => {
     const d = ws[0]?.shading_m ?? 0
     if (!(d > 0)) return {}
     if (ws.some((x) => Math.abs(x.shading_m - d) > 1e-9)) {
       notes.push('Windows with different shading depths share one glazing surface; its shading is left out')
       return {}
     }
-    return { shading: { overhang: { depth_m: r3(d), offset_m: 0 } } }
+    const W = ws[0].width_m, Hh = ws[0].height_m
+    if (ws.some((x) => Math.abs(x.width_m - W) > 1e-9 || Math.abs(x.height_m - Hh) > 1e-9)) {
+      notes.push('Shaded windows of different sizes share one glazing surface; its shading is left out')
+      return {}
+    }
+    return { shading: { frame: { depth_m: r3(d), window_width_m: r3(W), window_height_m: r3(Hh) } } }
   }
   const doorIds = new Set<string>()
   let windowsPlaced = 0
@@ -351,6 +365,7 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
     return out
   }
   const taken = new Set<number>()
+  const bands: Bands = {}
   for (const w of walls) {
     // Windows whose middle falls on this zone's stretch of the run (each window once: a middle exactly on a zone line
     // goes to the first zone that claims it).
@@ -384,8 +399,10 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
       }, 'wall'))
     }
     if (wins.length) {
+      const gid = uid(`${w.zone}_glazing_${w.run + 1}`)
+      bands[gid] = { sill_m: Math.min(...wins.map((x) => x.sill_m)), head_m: Math.max(...wins.map((x) => x.sill_m + x.height_m)) }
       add(w.zone, ext({
-        id: uid(`${w.zone}_glazing_${w.run + 1}`), kind: 'glazing', zone_a: w.zone, zone_b: 'outside', facade: facade4(w.azimuth_deg),
+        id: gid, kind: 'glazing', zone_a: w.zone, zone_b: 'outside', facade: facade4(w.azimuth_deg),
         area_m2: r3(glz), azimuth_deg: w.azimuth_deg, tilt_deg: 90,
         construction_ref: constructionOf(w.glazing), g_value: gOf(w.glazing),
         wwr: r3(glz / gross), window_count: wins.length, openings: openingsOf(w.glazing, wins),
@@ -478,7 +495,7 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
     return best.run >= 0 ? typeAt(plan, best.run, best.t) : firstType(plan, 'wall')
   }
   const slopeRef = (i: number) => { const t = recOf(i)?.loft_slope_type; return t ? constructionOf(t) : { key: 'unassigned:roof:loft_slopes' } }
-  if (pieces.some((_, i) => pitched(i) && coldOf(i) && !recOf(i)!.loft_slope_type)) notes.push('The loft\'s roof slopes have no construction yet: choose what they are made of on Shape, Roof')
+  if (pieces.some((_, i) => pitched(i) && coldOf(i) && !recOf(i)!.loft_slope_type)) notes.push('The loft\'s roof slopes have no construction yet: choose what they are made of on Building, Roof')
   /** Warm roof: the extra height each zone gets from its share of the roof space. */
   const roofSpace = new Map<string, number>()
   const roofFace = (zone: string, i: number, share: number, type: string, f: BlockRoof['faces'][number], n: number, onLoft: boolean) => {
@@ -600,15 +617,16 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
     // least share, inside its hours: review F1). Not stated: the schedule decides, as before.
     const runs = (() => {
       const r = v.runs ?? null
-      if (r === 'demand') return { runs: r, demand_min_fraction: v.demand_min ?? null, control_schedule_ref: scheduleRef(v.schedule) }
+      if (r === 'demand') return { runs: r, demand_min_fraction: v.demand_min ?? null, control_schedule_ref: scheduleRef(v.schedule), ...(v.demand_co2 ? { demand_co2: v.demand_co2 } : {}) }
       if (r === 'continuous') return { runs: r, control_schedule_ref: 'always_on' }
       return { ...(r ? { runs: r } : {}), control_schedule_ref: scheduleRef(v.schedule) }
     })()
     const entry = (suffix: string, flow_rate: number | null, flow_rate_basis: string | null) => ({
       id: `${v.id}_vent${suffix}`, label: v.name, kind, enabled: true, share_pct: 100,
       flow_rate, flow_rate_basis,
-      // 3 Dec 2026: a recovery or fan power typed on the system goes over the template's.
-      sfp_w_per_l_s: v.sfp ?? t.sfp, recovery_sensible_pct: ((r) => (r != null ? r3(r * 100) : null))(kind === 'mvhr' ? v.heat_recovery ?? t.heat_recovery : t.heat_recovery), legacy_v25: null,
+      // Brief 134: a fan stated by pressure and efficiency replaces the template's SFP (one design power). 3 Dec 2026: a
+      // recovery or fan power typed on the system goes over the template's.
+      sfp_w_per_l_s: v.fan && [v.fan.pressure_pa, v.fan.total_efficiency, v.fan.extract_pressure_pa, v.fan.extract_total_efficiency].some((x) => x != null) ? null : v.sfp ?? t.sfp, ...(v.fan ? { fan: (({ by: _by, ...f }) => f)(v.fan) } : {}), recovery_sensible_pct: ((r) => (r != null ? r3(r * 100) : null))(kind === 'mvhr' ? v.heat_recovery ?? t.heat_recovery : t.heat_recovery), legacy_v25: null,
       ...runs,
       // Brief 128: an MVHR's summer bypass, as typed (the run asks for a missing temperature).
       ...(kind === 'mvhr' && v.bypass != null ? { summer_bypass: v.bypass, ...(v.bypass ? { bypass_above_c: v.bypass_above_c ?? null, bypass_outdoor_min_c: v.bypass_outdoor_min_c ?? null } : {}) } : {}),
@@ -904,7 +922,7 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
       id: 'building_1',
       name: 'Geometry prototype',
       decoded_building_key: null,
-      site: { lat: null, lon: null, name: null, exposure: bi.exposure, ...(is21 ? { ground: { method: 'annual_mean_outdoor' } } : {}), terrain: am === 'weather_driven' ? bi.terrain ?? null : null },
+      site: { lat: null, lon: null, name: null, exposure: bi.exposure, ...(is21 ? { ground: bi.ground_soil ? { method: 'iso13370', floor_type: 'slab_on_ground', soil: bi.ground_soil, exposed_perimeter_m: bi.ground_perimeter_m ?? null, wall_thickness_m: null, edge_insulation: null, suspended: null } : { method: 'annual_mean_outdoor' } } : {}), terrain: am === 'weather_driven' ? bi.terrain ?? null : null },
       orientation_deg: 0,
       reported_floor_area_m2: null,
       thermal_bridging: bi.tb_multiplier != null ? { mode: 'iso14683_auto', multiplier: bi.tb_multiplier, alpha_pct: null } : { mode: null, multiplier: null, alpha_pct: null },
@@ -921,7 +939,7 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
     services: {
       heating: { setpoint_mode: 'follow_comfort', setpoint_c: null },
       cooling: { setpoint_mode: 'follow_comfort', setpoint_c: null },
-      dhw: { storage_setpoint_c: hw.storage_c, tap_outlet_temp_c: hw.tap_c, cold_supply_temp_c: hw.cold_c, load_shape: hw.shape === undefined ? 'flat' : hw.shape, circulation_pump_w: hw.pump_w },
+      dhw: { storage_setpoint_c: hw.storage_c, tap_outlet_temp_c: hw.tap_c, cold_supply_temp_c: hw.cold_c, load_shape: hw.shape === undefined ? 'flat' : hw.shape === null || hw.shape === 'flat' || hw.shape === 'follow_occupancy' ? hw.shape : scheduleRef(hw.shape), circulation_pump_w: hw.pump_w },
     },
     profiles,
     // Brief 114: loads outside the rooms, written once stated; their heat warms no room.
@@ -955,13 +973,19 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
           id: `ctl_window_${z.id}`, target: { kind: 'window', ref: z.id as string }, controller: wr.controller,
           hours_ref: wr.hours && wr.hours !== 'always_on' ? scheduleRef(wr.hours) : null, note: null,
           rule: wr.rule, open_fraction: wr.open_fraction, open_above_c: wr.rule === 'temperature' ? wr.open_above_c : null,
+          ...(wr.rule === 'temperature' && wr.modulation ? { modulation: { ...wr.modulation } } : {}),
+          ...(wr.rule === 'temperature' && wr.open_min_outdoor_c != null ? { open_min_outdoor_c: wr.open_min_outdoor_c } : {}),
           operation: wr.controller === 'manual' ? 'by_hand' : 'automated',
         } as never)
       }
       return ctl.length ? { controls: ctl } : {}
     })(),
+    // Brief 131: carbon factors, tariffs and PV, written once something complete is typed.
+    ...(() => { const energy = energyToDocument(plan.energy, notes); return energy ? { energy } : {} })(),
     weather_ref: { kind: 'legacy', id: 'unassigned' },
     library_refs: libraryRefs(),
+    // Brief 136: what shades the building, as stated on the plan (absent: nothing).
+    ...(plan.obstructions ? { obstructions: obstructionsToDocument(plan.obstructions, notes) } : {}),
   }
 
   const res = ModelDocument.safeParse(doc)
@@ -972,6 +996,7 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
     ok: res.success,
     issues,
     notes,
+    bands,
     totals: {
       zones: zones.length,
       rooms: plan.rooms.length,

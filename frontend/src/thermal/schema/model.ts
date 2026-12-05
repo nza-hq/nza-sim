@@ -12,6 +12,7 @@
  * string is accepted and the engine stays the judge, so a valid project is never refused by the schema.
  */
 import { z } from 'zod'
+import { EnergyInputs } from './energy'
 
 const finite = z.number().finite()
 const nonNeg = finite.nonnegative()
@@ -213,6 +214,11 @@ export const Shading = z
   .object({
     overhang: z.object({ depth_m: nonNeg, offset_m: finite }).strict().optional(),
     fins: z.object({ left_depth_m: nonNeg, right_depth_m: nonNeg }).strict().optional(),
+    /**
+     * Dec 2026: a frame round each window on the surface (overhang, two fins and a sill of one depth, flush with the
+     * window's edges), with the size of one window, so the run can shade by the sun's position (engine/shading.ts).
+     */
+    frame: z.object({ depth_m: nonNeg, window_width_m: finite.positive(), window_height_m: finite.positive() }).strict().optional(),
   })
   .strict()
 
@@ -329,6 +335,35 @@ export const Ventilation = z
     runs: z.enum(['continuous', 'schedule', 'demand']).nullable().default(null),
     /** Schema 2.10: with `runs: 'demand'` only, and required for it: the least share of the flow, 0 to 1. */
     demand_min_fraction: fraction.nullable().default(null),
+    /**
+     * Brief 134 (optional, no version bump): the fans. Design power from pressure and efficiency (fan × motor × drive),
+     * SFP = Δp/η, in place of `sfp_w_per_l_s` (state one). `pressure_pa` and `total_efficiency` are the SUPPLY fan of
+     * an MVHR, or the one fan of an extract-only system; an MVHR also states its EXTRACT fan's `extract_pressure_pa`
+     * and `extract_total_efficiency`, and its SFP is the two added (review M3: one figure for both would halve it). `part_load`: the fan power at part flow on
+     * demand (engine/fans.ts PART_LOAD); null or absent: in proportion to the flow, as before. `static_fraction`: with
+     * 'affinity', the duct static-pressure setpoint as a share of the design pressure (0: the cube law).
+     */
+    fan: z
+      .object({
+        pressure_pa: finite.nullable(),
+        total_efficiency: finite.nullable(),
+        extract_pressure_pa: finite.nullable().optional(),
+        extract_total_efficiency: finite.nullable().optional(),
+        part_load: z.enum(['affinity', 'energyplus_vav', 'ashrae_90_1']).nullable(),
+        static_fraction: finite.nullable(),
+      })
+      .strict()
+      .nullable()
+      .optional(),
+    /**
+     * Brief 134 (optional): with `runs: 'demand'`, the flow follows a steady-state CO₂ balance of the people present,
+     * q = N·G / (C_set − C_out), between `demand_min_fraction` and the design flow, in place of the people's share.
+     */
+    demand_co2: z
+      .object({ setpoint_ppm: finite.nullable(), outdoor_ppm: finite.nullable(), l_s_per_person: finite.nullable() })
+      .strict()
+      .nullable()
+      .optional(),
     legacy_v25: z
       .object({
         name: z.string().optional(),
@@ -402,6 +437,61 @@ export const Emitter = z
   .strict()
 export type Emitter = z.infer<typeof Emitter>
 
+/**
+ * Brief 137 (optional; no schema bump): the room's daylight geometry, for a lighting system that dims to daylight
+ * (`system_groups[].daylight_control`). Read only by thermal/engine/daylight.ts. A side-lit room: its window wall is the
+ * listed outside glazing (one way facing), its glass spread as one band between `sill_m` and `head_m` above the floor;
+ * the reference points (as EnergyPlus's Daylighting:ReferencePoint) lie on the room's centre line `depth_m` from the
+ * window wall at `working_plane_m`, each controlling `fraction` of the lighting. `obstruction_deg`: a long obstruction
+ * opposite, its top seen at that angle above the horizontal (0: none). `visible_transmittance`: stated, or the glazing's
+ * g × a stated light-to-solar-gain ratio. `maintenance_factor`: the share of light the dirt on the glass lets through
+ * (1: clean). Nothing is filled: absent means no daylight geometry.
+ */
+export const ZoneDaylight = z
+  .object({
+    window_surface_ids: z.array(id).min(1),
+    depth_m: finite.positive(),
+    sill_m: nonNeg,
+    head_m: finite.positive(),
+    working_plane_m: nonNeg,
+    obstruction_deg: finite.min(0).lt(90),
+    reflectance: z.object({ floor: fraction, walls: fraction, ceiling: fraction }).strict(),
+    ground_reflectance: fraction,
+    visible_transmittance: z.union([z.object({ stated: fraction }).strict(), z.object({ light_to_solar_gain: finite.positive() }).strict()]),
+    maintenance_factor: fraction,
+    reference_points: z.array(z.object({ depth_m: finite.positive(), fraction }).strict()).min(1),
+  })
+  .strict()
+export type ZoneDaylight = z.infer<typeof ZoneDaylight>
+
+/**
+ * Brief 135 (optional, no schema bump): the room's moisture balance (engine/moisture.ts). Absent: no moisture balance,
+ * today's numbers. `people_activity` names a row of the engine's ASHRAE table when the occupancy profile states no
+ * `latent_w_per_person`; `sources` other moisture (g/h on a schedule, null: always); `capacitance_multiplier` EnergyPlus's
+ * humidity capacity multiplier (null: 1, its default); `dehumidify` in the cooling hours, `humidify` in the heating hours;
+ * `cooling_coil_supply_c` the coil's leaving air temperature (the coil dries the air while cooling; null: it does not).
+ */
+export const ZoneMoisture = z
+  .object({
+    people_activity: z.string().min(1).nullable().default(null),
+    sources: z.array(z.object({ id, label: z.string().optional(), g_per_h: nonNeg, schedule_ref: z.string().nullable().default(null) }).strict()).default([]),
+    capacitance_multiplier: finite.nullable().default(null),
+    dehumidify: z
+      .discriminatedUnion('control', [
+        z.object({ control: z.literal('max_rh'), max_rh_pct: finite }).strict(),
+        z.object({ control: z.literal('max_w'), max_w_kg_per_kg: finite }).strict(),
+        z.object({ control: z.literal('shr'), shr: finite }).strict(),
+        z.object({ control: z.literal('adp'), apparatus_dew_point_c: finite, bypass_factor: finite }).strict(),
+      ])
+      .nullable()
+      .default(null),
+    humidify: z.object({ min_rh_pct: finite }).strict().nullable().default(null),
+    /** The cooling coil's supply (leaving) air temperature, °C: while cooled, the supply air is at most saturated at it. */
+    cooling_coil_supply_c: finite.nullable().default(null),
+  })
+  .strict()
+export type ZoneMoisture = z.infer<typeof ZoneMoisture>
+
 export const Zone = z
   .object({
     id,
@@ -474,6 +564,10 @@ export const Zone = z
     conditioning: z.enum(['conditioned', 'unconditioned']).default('conditioned'),
     /** Brief 123: what the unconditioned space is ('ventilated_loft'); null for a conditioned zone. */
     unconditioned_kind: z.enum(['ventilated_loft']).nullable().default(null),
+    /** Brief 137: the room's daylight geometry (optional). */
+    daylight: ZoneDaylight.optional(),
+    /** Brief 135: the room's moisture balance; absent: none (today's numbers). */
+    moisture: ZoneMoisture.optional(),
   })
   .strict()
 export type Zone = z.infer<typeof Zone>
@@ -509,6 +603,113 @@ export const Pumps = z
   })
   .strict()
 export type Pumps = z.infer<typeof Pumps>
+
+/**
+ * Brief 137 (optional; no schema bump): a lighting system's daylight control, EnergyPlus Daylighting:Controls' fields.
+ * `kind`: 'on_off' (off when the daylight meets the setpoint), 'continuous' (dims to `min_light_fraction` of its light
+ * at `min_power_fraction` of its power, and stays there), 'continuous_off' (as continuous, then off), 'stepped' (`steps`
+ * equal steps, excluding off). `setpoint`: a stated illuminance, or 'space_lux', the lux the space's lighting profile
+ * states. Absent or null: no daylight control.
+ */
+export const DaylightControl = z
+  .object({
+    kind: z.enum(['on_off', 'continuous', 'continuous_off', 'stepped']),
+    setpoint: z.union([z.object({ lux: finite.positive() }).strict(), z.literal('space_lux')]),
+    min_power_fraction: fraction.nullable().optional(),
+    min_light_fraction: fraction.nullable().optional(),
+    steps: z.number().int().positive().nullable().optional(),
+  })
+  .strict()
+export type DaylightControl = z.infer<typeof DaylightControl>
+
+/**
+ * Brief 132: where a hot water store or a run of pipe loses its heat. 'zone': in that room (a heat gain to it, worked out
+ * each step at the room's air temperature); 'fixed': an unheated space held at a stated temperature; 'outdoor': the
+ * outdoor air, hour by hour. Only a loss in a zone warms a room.
+ */
+export const LossLocation = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('zone'), zone_id: id }).strict(),
+  z.object({ kind: z.literal('fixed'), ambient_c: finite }).strict(),
+  z.object({ kind: z.literal('outdoor') }).strict(),
+])
+export type LossLocation = z.infer<typeof LossLocation>
+
+/**
+ * Brief 132: a hot water store's standing loss (engine/distribution.ts). `loss`: the declared standing loss, kWh in 24 h
+ * (BS EN 12897:2016, the ErP label's figure, measured at 65 °C in 20 °C air); or its heat loss coefficient UA, W/K; or
+ * its insulation (area, thickness, conductivity) as a flat layer with BS EN ISO 6946's 0.13 m²K/W surface resistance.
+ * The store is at `services.dhw.storage_setpoint_c` all year. Hot water systems only.
+ */
+export const StoreLoss = z
+  .object({
+    loss: z.union([
+      z.object({ declared_kwh_per_24h: nonNeg }).strict(),
+      z.object({ ua_w_per_k: nonNeg }).strict(),
+      z.object({ area_m2: nonNeg, insulation_mm: finite.positive(), conductivity_w_mk: finite.positive() }).strict(),
+    ]),
+    location: LossLocation,
+    default_from: z.string().min(1).nullable().default(null),
+  })
+  .strict()
+export type StoreLoss = z.infer<typeof StoreLoss>
+
+/**
+ * Brief 132: one run of a heating or hot water system's pipework (engine/distribution.ts). `length` in metres, or metres
+ * per m² of its zone's floor (zone location only). `water_c`: the run's mean water temperature. `loss`: the linear heat
+ * loss coefficient stated, W per metre per kelvin; or the pipe and its insulation, worked out by BS EN ISO 12241
+ * (cylindrical conduction and the outer surface film, the method BS 5422 is calculated with). Hot while `runs` says:
+ * 'continuous' every hour of its season, or 'schedule' the fraction of each hour in `schedule_ref`; `season_months`
+ * (1–12), null for all year. A heating system's run hot continuously must state its months (review M2: it follows the
+ * heating season, as the system's pumps do; the engine refuses it without them).
+ */
+export const PipeRun = z
+  .object({
+    id,
+    label: z.string().optional(),
+    location: LossLocation,
+    length: z.union([z.object({ m: nonNeg }).strict(), z.object({ m_per_m2: nonNeg }).strict()]),
+    water_c: finite,
+    loss: z.union([
+      z.object({ w_per_m_k: nonNeg }).strict(),
+      z.object({ outside_diameter_mm: finite.positive(), insulation_mm: nonNeg, conductivity_w_mk: finite.positive(), emissivity: finite.min(0).max(1) }).strict(),
+    ]),
+    runs: z.enum(['continuous', 'schedule']),
+    schedule_ref: id.nullable().default(null),
+    season_months: z.array(z.number().int().min(1).max(12)).min(1).nullable().default(null),
+    default_from: z.string().min(1).nullable().default(null),
+  })
+  .strict()
+export type PipeRun = z.infer<typeof PipeRun>
+
+/**
+ * Optional (Brief 130, no schema bump): a heat pump's or chiller's performance curve, in place of one fixed SCOP / SEER.
+ * Worked out in thermal/engine/plantCurves.ts (its header gives the sources). Heating and cooling systems only.
+ * - 'heat_pump' (heating, source ambient_air or ambient_ground): `points` (rated points as in manufacturer data / BS EN
+ *   14511: source and flow temperature, COP, heat output kW; a full grid, bilinear) or a named `library` curve (COP
+ *   only; the system's capacity_kw is its output). Flow temperature: `flow_curve` (weather compensation, linear between
+ *   two outdoor points), else the system's design_flow_c. Source: outdoor air, or the stated `source_c` (ground / water).
+ * - 'chiller' (cooling: chiller, VRF, split): `points` of outdoor dry bulb, EER and cooling output kW.
+ * `delivers_to` sets the BS EN 14825 part-load formula; `min_modulation_ratio` the lowest continuous output (1 = on/off);
+ * `cd` the degradation coefficient (null: BS EN 14825's default for `delivers_to`, labelled).
+ */
+export const HEAT_PUMP_LIBRARY = ['ruhnau2019_ashp', 'ruhnau2019_gshp', 'ruhnau2019_wshp'] as const
+const PartLoad = { delivers_to: z.enum(['water', 'air']), min_modulation_ratio: finite, cd: finite.nullable().default(null) }
+export const PlantPerformance = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('heat_pump'),
+    points: z.array(z.object({ source_c: finite, flow_c: finite, cop: finite, capacity_kw: finite }).strict()).min(1).nullable().default(null),
+    library: z.enum(HEAT_PUMP_LIBRARY).nullable().default(null),
+    flow_curve: z.object({ outdoor_lo_c: finite, flow_at_lo_c: finite, outdoor_hi_c: finite, flow_at_hi_c: finite }).strict().nullable().default(null),
+    source_c: finite.nullable().default(null),
+    ...PartLoad,
+  }).strict(),
+  z.object({
+    kind: z.literal('chiller'),
+    points: z.array(z.object({ outdoor_c: finite, eer: finite, capacity_kw: finite }).strict()).min(1),
+    ...PartLoad,
+  }).strict(),
+])
+export type PlantPerformance = z.infer<typeof PlantPerformance>
 
 /** One installed system serving a service over a set of zones, with its share of that service's demand. */
 export const SystemGroup = z
@@ -552,6 +753,19 @@ export const SystemGroup = z
     efficacy_w_m2_per_100lux: nonNeg.nullable().default(null),
     /** Schema 2.10 (Brief 114): the system's pumps; heating, cooling and hot water only. Null: none stated. */
     pumps: Pumps.nullable().default(null),
+    /** Brief 137: a lighting system's daylight control (optional; lighting only). */
+    daylight_control: DaylightControl.nullable().optional(),
+    /**
+     * Brief 137: a lighting system's occupancy sensing, EN 15193-1:2017's occupancy dependency factor F_O, stated, 0 to 1
+     * (optional; lighting only). Multiplies every lit hour; not with a profile that already follows the people.
+     */
+    occupancy_factor_fo: fraction.nullable().optional(),
+    /** Brief 132: a hot water system's store standing loss. Absent or null: not stated (no loss modelled, as before). */
+    store_loss: StoreLoss.nullable().optional(),
+    /** Brief 132: a heating or hot water system's pipework runs. Absent: none stated (no loss modelled, as before). */
+    pipework: z.array(PipeRun).optional(),
+    /** Brief 130 (optional): a heat pump's or chiller's performance curve (PlantPerformance). Absent: the fixed efficiency_metric. */
+    performance: PlantPerformance.optional(),
   })
   .strict()
 export type SystemGroup = z.infer<typeof SystemGroup>
@@ -635,8 +849,37 @@ export const Building = z
         /**
          * Schema 2.1 (Brief 103 Part 2): the ground's boundary temperature. 'annual_mean_outdoor' is today's engine
          * (a constant equal to the EPW's annual mean dry bulb); ISO 13370 methods are later options.
+         * Brief 133 (optional, no version bump): 'iso13370', ISO 13370:2017 heat transfer via the ground
+         * (thermal/engine/ground.ts). `soil` a Table 7 class or stated λ and ρc; `exposed_perimeter_m` and
+         * `wall_thickness_m` null to read them from the geometry; basements are refused by name (not built).
          */
-        ground: z.object({ method: z.literal('annual_mean_outdoor') }).strict(),
+        ground: z.union([
+          z.object({ method: z.literal('annual_mean_outdoor') }).strict(),
+          z.object({
+            method: z.literal('iso13370'),
+            floor_type: z.enum(['slab_on_ground', 'suspended', 'heated_basement', 'unheated_basement']),
+            soil: z.union([
+              z.enum(['clay_silt', 'sand_gravel', 'rock']),
+              z.object({ conductivity_w_per_mk: finite.positive(), heat_capacity_j_per_m3k: finite.positive() }).strict(),
+            ]),
+            exposed_perimeter_m: finite.positive().nullable().default(null),
+            wall_thickness_m: finite.positive().nullable().default(null),
+            edge_insulation: z.object({
+              orientation: z.enum(['horizontal', 'vertical']),
+              width_or_depth_m: finite.positive(),
+              resistance_m2k_per_w: finite.positive(),
+              thickness_m: nonNeg,
+            }).strict().nullable().default(null),
+            suspended: z.object({
+              void_height_m: nonNeg,
+              void_wall_u_w_per_m2k: nonNeg,
+              vent_area_per_perimeter_m2_per_m: nonNeg,
+              wind_speed_m_s: nonNeg.nullable(),
+              wind_shield_factor: nonNeg,
+              void_ground_resistance_m2k_per_w: nonNeg,
+            }).strict().nullable().default(null),
+          }).strict(),
+        ]),
         /**
          * Schema 2.11 (Brief 115): the terrain around the site, for the wind's profile with height (EnergyPlus's
          * terrain classes). Required by weather-driven air; null otherwise.
@@ -734,11 +977,81 @@ export const ControlEntry = z
     min_closed_h: nonNeg.nullable().default(null),
     operation: z.enum(['by_hand', 'automated']).nullable().default(null),
     modulation: z.object({ full_open_below_dk: finite, min_open_above_dk: finite, min_fraction: fraction }).strict().nullable().default(null),
+    /**
+     * Dec 2026 (BB101 school test): a window that opens by temperature stays shut while it is colder outside than this,
+     * °C (a heating-season lock-out, as a BMS's outdoor limit or EnergyPlus's minimum outdoor temperature for venting).
+     * Null: no outdoor limit.
+     */
+    open_min_outdoor_c: finite.nullable().default(null),
     adaptive_category: z.enum(['I', 'II', 'III']).nullable().default(null),
   })
   .strict()
 export type ControlEntry = z.infer<typeof ControlEntry>
-const WINDOW_FIELDS = ['rule', 'open_fraction', 'open_above_ref', 'open_above_c', 'min_open_h', 'min_closed_h', 'operation', 'modulation', 'adaptive_category'] as const
+const WINDOW_FIELDS = ['rule', 'open_fraction', 'open_above_ref', 'open_above_c', 'min_open_h', 'min_closed_h', 'operation', 'modulation', 'open_min_outdoor_c', 'adaptive_category'] as const
+
+/**
+ * Brief 138 (optional, no version bump): an opening between two rooms that carries air. 'door', 'grille' and
+ * 'open_link' carry two-way buoyancy flow (thermal/engine/interzone.ts); any may carry a stated `transfer`;
+ * 'transfer' is a stated flow only. A transfer states where its air goes back to or comes from (`balance`, PR #92
+ * review M2): 'returns' (the same flow comes back the other way) or 'receiver_extract' (the receiving room's extract
+ * fan draws it; its make-up air then enters the source room from outdoors). The engine checks each kind's fields and
+ * refuses what is missing, by path.
+ */
+export const INTERZONE_OPENING_KINDS = ['door', 'grille', 'open_link', 'transfer'] as const
+export const InterzoneOpening = z
+  .object({
+    id,
+    label: z.string().optional(),
+    kind: z.enum(INTERZONE_OPENING_KINDS),
+    zone_a: id,
+    zone_b: id,
+    width_m: nonNeg.nullable().optional(),
+    height_m: nonNeg.nullable().optional(),
+    free_area_m2: nonNeg.nullable().optional(),
+    cd: finite.nullable().optional(),
+    open_fraction: fraction.nullable().optional(),
+    /** The share of each hour it is open: a schedule profile, or 'always_on'. */
+    hours_ref: id.nullable().optional(),
+    transfer: z.object({ from_zone: id, flow_ls: nonNeg, hours_ref: id, balance: z.enum(['returns', 'receiver_extract']).nullable().optional() }).strict().nullable().optional(),
+  })
+  .strict()
+export type InterzoneOpening = z.infer<typeof InterzoneOpening>
+
+/**
+ * Brief 136 (optional, no version change): what shades the building's outside surfaces besides its own overhangs and
+ * fins. Footprints are site metres, x east, y north, with the zones' polygons' origin; the zones turn by
+ * `building.orientation_deg` about it, obstructions do not. Heights are above the ground (the ground floor's level).
+ * - `self_shading`: the building's own zones (their floor outlines extruded) shade its outside surfaces (L-shapes,
+ *   courtyards, wings). Stated, never assumed.
+ * - `blocks`: neighbouring buildings or walls, opaque.
+ * - `trees`: a crown as an extruded solid passing a stated share of the sun: `transmittance_summer` in
+ *   `summer_months` (in leaf), `transmittance_winter` in the others.
+ * Worked out in thermal/engine/obstructions.ts.
+ */
+const Footprint = z.array(z.tuple([finite, finite])).min(3)
+const ObstructionBlock = z
+  .object({ id, label: z.string().optional(), footprint: Footprint, bottom_m: nonNeg, top_m: finite.positive() })
+  .strict()
+  .refine((b) => b.top_m > b.bottom_m, { message: 'top_m must be above bottom_m', path: ['top_m'] })
+const ObstructionTree = z
+  .object({
+    id, label: z.string().optional(), footprint: Footprint, bottom_m: nonNeg, top_m: finite.positive(),
+    transmittance_summer: fraction, transmittance_winter: fraction,
+    summer_months: z.array(z.number().int().min(1).max(12)),
+  })
+  .strict()
+  .refine((b) => b.top_m > b.bottom_m, { message: 'top_m must be above bottom_m', path: ['top_m'] })
+export const Obstructions = z
+  .object({ self_shading: z.boolean(), blocks: z.array(ObstructionBlock), trees: z.array(ObstructionTree) })
+  .strict()
+  .superRefine((o, ctx) => {
+    const ids = new Set<string>()
+    ;[...o.blocks.map((b, i) => ['blocks', i, b.id] as const), ...o.trees.map((b, i) => ['trees', i, b.id] as const)].forEach(([k, i, bid]) => {
+      if (ids.has(bid)) ctx.addIssue({ code: 'custom', path: [k, i, 'id'], message: `obstruction id "${bid}" is used twice` })
+      ids.add(bid)
+    })
+  })
+export type Obstructions = z.infer<typeof Obstructions>
 
 export const SCHEMA_VERSION = '2.12' as const
 
@@ -757,6 +1070,12 @@ export const ModelDocument = z
     other_loads: z.array(OtherLoad).default([]),
     /** Schema 2.10 (Brief 114): the control map, one entry per controlled thing. */
     controls: z.array(ControlEntry).default([]),
+    /** Brief 131: carbon factors, tariffs and solar PV (schema/energy.ts). Optional, no default: absent is today's document. */
+    energy: EnergyInputs.optional(),
+    /** Brief 138 (optional, no version bump): openings between rooms that carry air (doors, grilles, open-plan links, transfers). */
+    interzone_air: z.array(InterzoneOpening).optional(),
+    /** Brief 136: neighbours, trees and the building's own wings that shade it (optional; absent: nothing shades). */
+    obstructions: Obstructions.optional(),
   })
   .strict()
   .superRefine((doc, ctx) => {
@@ -903,7 +1222,7 @@ export const ModelDocument = z
         if (g.service !== 'heating') ctx.addIssue({ code: 'custom', path: at, message: `a ${g.service} system heats no hot water first; leave empty` })
         else if (!d) ctx.addIssue({ code: 'custom', path: at, message: `"${g.id}" heats hot water system "${g.dhw_priority_group_id}" first, which does not exist` })
         else if (d.service !== 'dhw') ctx.addIssue({ code: 'custom', path: at, message: `"${d.id}" is a ${d.service} system, not hot water` })
-        else if (g.capacity_kw == null) ctx.addIssue({ code: 'custom', path: ['system_groups', i, 'capacity_kw'], message: `"${g.id}" heats hot water first, so it needs its capacity (kW)` })
+        else if (g.capacity_kw == null && !(g.performance?.kind === 'heat_pump' && g.performance.points)) ctx.addIssue({ code: 'custom', path: ['system_groups', i, 'capacity_kw'], message: `"${g.id}" heats hot water first, so it needs its capacity (kW)` })
       }
       // Brief 120: a water heater's store is a hot water system's, and needs the heater's output to refill it.
       if (g.storage_litres != null) {
@@ -917,6 +1236,7 @@ export const ModelDocument = z
         const by = doc.system_groups.find((x) => x.dhw_priority_group_id === g.id)
         if (by) ctx.addIssue({ code: 'custom', path: ['system_groups', i, 'capacity_kw'], message: `"${g.id}" is heated first by "${by.id}", whose capacity is its limit; leave this empty, or give it its own water heater` })
       }
+      if (g.service !== 'lighting' && (g.daylight_control != null || g.occupancy_factor_fo != null)) ctx.addIssue({ code: 'custom', path: ['system_groups', i, g.daylight_control != null ? 'daylight_control' : 'occupancy_factor_fo'], message: `a ${g.service} system has no lighting controls; leave empty` })
       if (g.service !== 'lighting' && g.efficacy_w_m2_per_100lux != null) ctx.addIssue({ code: 'custom', path: ['system_groups', i, 'efficacy_w_m2_per_100lux'], message: `a ${g.service} system has no luminaire efficacy; leave empty` })
     })
     // Brief 114: pumps on heating, cooling and hot water systems; a schedule only when they run to one.
@@ -935,6 +1255,29 @@ export const ModelDocument = z
       const sm = g.pumps.season_months
       if (sm != null && g.pumps.runs !== 'continuous') ctx.addIssue({ code: 'custom', path: [...at, 'season_months'], message: 'only pumps that run continuously have a season; leave empty' })
       if (sm != null && new Set(sm).size !== sm.length) ctx.addIssue({ code: 'custom', path: [...at, 'season_months'], message: 'a month is given twice' })
+    })
+    // Brief 132: a store's loss on a hot water system; pipework on heating or hot water; each place exists.
+    const lossZones = new Set(doc.zones.map((z0) => z0.id))
+    const lossAt = (loc: { kind: string; zone_id?: string }, at: (string | number)[]) => {
+      if (loc.kind === 'zone' && !lossZones.has(loc.zone_id!)) ctx.addIssue({ code: 'custom', path: [...at, 'location', 'zone_id'], message: `zone "${loc.zone_id}" does not exist` })
+    }
+    doc.system_groups.forEach((g, i) => {
+      if (g.store_loss != null) {
+        const at = ['system_groups', i, 'store_loss']
+        if (g.service !== 'dhw') ctx.addIssue({ code: 'custom', path: at, message: `a ${g.service} system has no hot water store; leave empty` })
+        lossAt(g.store_loss.location, at)
+      }
+      const pipeIds = new Set<string>()
+      ;(g.pipework ?? []).forEach((r, j) => {
+        const at = ['system_groups', i, 'pipework', j]
+        if (g.service !== 'heating' && g.service !== 'dhw') ctx.addIssue({ code: 'custom', path: at, message: `a ${g.service} system has no water pipework; leave empty` })
+        if (pipeIds.has(r.id)) ctx.addIssue({ code: 'custom', path: [...at, 'id'], message: `pipework id "${r.id}" is used twice` })
+        pipeIds.add(r.id)
+        lossAt(r.location, at)
+        if ('m_per_m2' in r.length && r.location.kind !== 'zone') ctx.addIssue({ code: 'custom', path: [...at, 'length'], message: 'a length per m² of floor needs the run to be in a zone' })
+        scheduleRef(r.runs, r.schedule_ref, at, `pipework "${r.id}"`)
+        if (r.season_months != null && new Set(r.season_months).size !== r.season_months.length) ctx.addIssue({ code: 'custom', path: [...at, 'season_months'], message: 'a month is given twice' })
+      })
     })
     const otherIds = new Set<string>()
     doc.other_loads.forEach((o, i) => {

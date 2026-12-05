@@ -1,0 +1,34 @@
+scripts/capabilities_regression.mts on origin/main (ab836e7) and on sim2/capabilities-all, London St James's Park TMYx; compared by scripts/capabilities_compare.py
+values compared; differences: 1
+  DIFF /rwgc_clubhouse.plan.json/energy/not_modelled[9]: "Beaumont 250 gas water heater (146 kW, 768 L, 1992)": store standing loss vs "Beaumont 250 gas water heater (146 kW, 768 L, 1992)": store standing loss (none
+keys only on the branch (deduplicated by shape):
+  + : community_centre.plan.json/energy/accounts
+  + : community_centre.plan.json/energy/curves
+  + : community_centre.plan.json/energy/fans
+  + : community_centre.plan.json/energy/lighting_controls
+  + : community_centre.plan.json/energy/losses
+  + : community_centre.plan.json/energy/systemsn/latent_fuel_kwh
+  + : community_centre.plan.json/energy/systemsn/latent_kwh
+  + : community_centre.plan.json/obstructions
+  + : community_centre.plan.json/weather/label
+  + : community_centre.plan.json/zonesn/moisture
+  + : extended_school.plan.json/energy/accounts
+  + : extended_school.plan.json/energy/curves
+  + : extended_school.plan.json/energy/fans
+  + : extended_school.plan.json/energy/lighting_controls
+  + : extended_school.plan.json/energy/losses
+  + : extended_school.plan.json/energy/systemsn/latent_fuel_kwh
+  + : extended_school.plan.json/energy/systemsn/latent_kwh
+  + : extended_school.plan.json/obstructions
+  + : extended_school.plan.json/weather/label
+  + : extended_school.plan.json/zonesn/moisture
+  + : rwgc_clubhouse.plan.json/energy/accounts
+  + : rwgc_clubhouse.plan.json/energy/curves
+  + : rwgc_clubhouse.plan.json/energy/fans
+  + : rwgc_clubhouse.plan.json/energy/lighting_controls
+  + : rwgc_clubhouse.plan.json/energy/losses
+  + : rwgc_clubhouse.plan.json/energy/systemsn/latent_fuel_kwh
+  + : rwgc_clubhouse.plan.json/energy/systemsn/latent_kwh
+  + : rwgc_clubhouse.plan.json/obstructions
+  + : rwgc_clubhouse.plan.json/weather/label
+  + : rwgc_clubhouse.plan.json/zonesn/moisture

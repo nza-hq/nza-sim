@@ -1,0 +1,83 @@
+{
+ "about": "Brief 130 referee (b): the cooled room (104_cooled_room_spec.json) with its west and east rooms on hot-water radiators as 108_hotwater_spec.json / 120_plant_spec.json (flow 50 C, return 40 C, rated at a 20 C room, exponent 1, all convective), fed by one air-to-water heat pump that follows a rated-point table (test fixture, not a product: W35 and W55 at A-7, A2, A7, A12), its output scaled per case. EnergyPlus: HeatPump:PlantLoop:EIR:Heating (AirSource, Load control, minimum PLR 0, defrost None: the points include defrost per BS EN 14511), CAPFT and EIRFT as Table:Lookup sampled on a 1 K grid from the table's bilinear interpolation (flow 30-60 C, outdoor -30-40 C, linear, constant extrapolation; table nodes lie on the grid), EIRFPLR as a Table:Lookup of 1/(BS EN 14825 water part-load factor) on a geometric PLR grid. Engine 2: the heating system's performance block with the same table. Fixed before any run: the cases and the gate (docs/briefs/active/130_plant-curves.md).",
+ "flow_c": 50.0,
+ "return_c": 40.0,
+ "rated_room_c": 20.0,
+ "exponent_n": 1.0,
+ "radiant_fraction": 0.0,
+ "radiators": {
+  "west": 1100,
+  "east": 1100
+ },
+ "table": [
+  {
+   "source_c": -7,
+   "flow_c": 35,
+   "capacity_kw": 6.0,
+   "cop": 2.6
+  },
+  {
+   "source_c": 2,
+   "flow_c": 35,
+   "capacity_kw": 7.0,
+   "cop": 3.3
+  },
+  {
+   "source_c": 7,
+   "flow_c": 35,
+   "capacity_kw": 8.0,
+   "cop": 4.4
+  },
+  {
+   "source_c": 12,
+   "flow_c": 35,
+   "capacity_kw": 8.6,
+   "cop": 5.0
+  },
+  {
+   "source_c": -7,
+   "flow_c": 55,
+   "capacity_kw": 5.2,
+   "cop": 1.8
+  },
+  {
+   "source_c": 2,
+   "flow_c": 55,
+   "capacity_kw": 6.2,
+   "cop": 2.3
+  },
+  {
+   "source_c": 7,
+   "flow_c": 55,
+   "capacity_kw": 7.2,
+   "cop": 2.9
+  },
+  {
+   "source_c": 12,
+   "flow_c": 55,
+   "capacity_kw": 7.8,
+   "cop": 3.4
+  }
+ ],
+ "min_modulation_ratio": 0.3,
+ "cd": 0.9,
+ "cases": {
+  "ample": {
+   "capacity_scale": 0.6
+  },
+  "short": {
+   "capacity_scale": 0.3
+  }
+ },
+ "gate": {
+  "isolated_annual_electricity_pct": 1.0,
+  "isolated_step_cop_mean_abs_pct": 2.0,
+  "seasonal_cop_pct": 2.0,
+  "annual_electricity_pct": 3.0,
+  "hourly_cop_mean_abs_pct": 2.0,
+  "cop_hours_min_output_frac": 0.05,
+  "unmet_hours_pct": 10.0,
+  "unmet_hours_floor_h": 10,
+  "note": "Isolated: EnergyPlus's own timestep heat, source temperature and output fed through the engine's curve function (plantCurves.ts) give its electricity. Whole model: Engine 2 hourly vs EnergyPlus hourly sums. COP compared in hours (steps) where both give more than 5 % of that hour's output. Unmet hours in the short case as Brief 120. Annual electricity within 3 % was predicted at risk before any run: Brief 120's free case already differs by -3.6 % in heat on this model."
+ }
+}

@@ -29,6 +29,7 @@ import { luFactor, luFactorInto, luSolve, type LU } from './linalg'
 import { sparseLuFactor, sparseLuSolve, type SparseLU } from './sparse'
 import { checkSetpointHours } from './zone'
 import { doe2Film, filmStep, iso15099Inside, outdoorAirRhoCp, outsideLongwave, type FilmStep, type FilmWeather, type OutsideFace } from './outsideConvection'
+import { groundStartProfile } from './ground'
 
 export interface NetworkZone {
   /** C_int: air ρ·c·V plus the zone's internal heat capacity, J/K. */
@@ -73,6 +74,13 @@ export interface NetworkZone {
   heating_source?: { element: number; node: number; share: number } | null
   /** Every node of the zone starts here before the warm-up, °C. */
   initial_c: number
+  /**
+   * Brief 132: heat sources held at a temperature with a conductance to the zone's air (a hot water store, a run of
+   * pipe): each step G·(T − θ_air) enters the air node, with G = `w_per_k[h]` (W/K, 0 when off) and T = `c[h]` (°C, the
+   * conductance-weighted temperature of the zone's sources). Solved with the room, so a warmer room takes less. Reported
+   * as terms.source_w. Absent or null: none.
+   */
+  source?: { w_per_k: ArrayLike<number>; c: ArrayLike<number> } | null
 }
 
 export interface NetworkElement {
@@ -100,6 +108,8 @@ export interface NetworkInputs {
   hours: number
   theta_e: ArrayLike<number>
   theta_ground: number
+  /** Brief 133: per element, hourly ground temperatures (ISO 13370's virtual temperature); null or absent: theta_ground. */
+  theta_ground_by_element?: (ArrayLike<number> | null)[]
   control: 'air' | 'operative'
   hc_convective_fraction: number
   /** Absent: ENGINE_CONSTANTS.solar_convective_fraction. */
@@ -174,12 +184,23 @@ export interface NetworkInputs {
    * (0 to 1). They cover a short plant's deficit in that zone in full (they top up). Absent: none.
    */
   plant_free_share?: { heating: ArrayLike<number>; cooling: ArrayLike<number> } | null
+  /**
+   * Brief 138: air between rooms (interzone.ts). Directed links: air of zone `from` entering zone `to`. Each step `at`
+   * writes each link's conductance g (W/K, ρ·c_p × volume flow) into `g` from the air temperatures at the step before
+   * (`theta_air`, indexed by zone); the heat into `to` is g·(θ_from − θ_to) at this step's temperatures, solved inside
+   * the zone-air system with the ventilation (implicit), and is a term of `to`'s closure. `record_w` as air_at's.
+   * A link marked `as_ventilation` (review M2: a transfer drawn by an extract fan, its make-up air in the rooms'
+   * ventilation) has its g scaled as the ventilation's is under `outdoor_air`, so the two carry one ρ·c_p.
+   */
+  interzone_air?: { links: { from: number; to: number; as_ventilation?: boolean }[]; at: (h: number, frac: number, theta_air: ArrayLike<number>, g: Float64Array, record_w: number) => void } | null
 }
 
 export interface NetworkPlant {
   service: 'heating' | 'cooling'
   /** The plant's output, W (heat delivered, or sensible cooling). */
   cap_w: number
+  /** Brief 130: the output each hour, W, when it follows a heat pump's or chiller's curve; null or absent: `cap_w` every hour. */
+  cap_w_h?: ArrayLike<number> | null
   /** The zones it serves and its share of each one's heating (or cooling), 0 to 1. */
   zones: { zone: number; share: number }[]
   /** Each hour, W of the capacity taken first by something else (hot water with priority); null: none. */
@@ -221,7 +242,11 @@ export interface NetworkZoneRun {
     interzone_w: Float64Array
     /** Brief 115: each air line's heat into the zone, W (hourly means), when air_at is given; their sum is in ventilation_w. */
     air_lines_w?: Float64Array[]
+    /** Brief 138: heat into the zone carried by air from other zones (Σ of its interzone_air links), W; absent without links. */
+    interzone_air_w?: Float64Array
     storage_w: Float64Array
+    /** Brief 132: the held-temperature sources' heat into the zone's air, W (hourly means); zeros without sources. */
+    source_w: Float64Array
   }
   /** |Σ terms + heating − cooling − storage| per hour, Wh, over this zone's own nodes. */
   closure_wh: Float64Array
@@ -250,6 +275,8 @@ export interface NetworkRun {
   active_set: { max_passes: number; hours_over_one: number }
   /** Brief 120: per plant, in the order given (empty without plants). */
   plants: NetworkPlantRun[]
+  /** Brief 138: per interzone_air link, the heat into its `to` zone each hour, W (absent without links). */
+  interzone_air_w?: Float64Array[]
 }
 
 export class NetworkError extends Error {
@@ -270,6 +297,10 @@ function check(inp: NetworkInputs) {
     for (const { zone, share } of pl.zones) {
       if (!(zone >= 0 && zone < inp.zones.length)) throw new NetworkError(`no zone ${zone}`, `${p}.zones`)
       if (!(share >= 0 && share <= 1)) throw new NetworkError('a share must be 0 to 1', `${p}.zones`)
+    }
+    if (pl.cap_w_h) {
+      arr(pl.cap_w_h, `${p}.cap_w_h`)
+      for (let h = 0; h < H; h++) if (!(pl.cap_w_h[h] > 0)) throw new NetworkError(`hour ${h} must be above 0`, `${p}.cap_w_h`)
     }
     if (pl.reserved_w) {
       arr(pl.reserved_w, `${p}.reserved_w`)
@@ -302,6 +333,10 @@ function check(inp: NetworkInputs) {
     if (z.heating_cap_at != null && z.heating_cap_w != null) throw new NetworkError('give a fixed limit or one that follows the room, not both', `${p}.heating_cap_at`)
     if (z.heating_cap_at != null && typeof z.heating_cap_at !== 'function') throw new NetworkError('must be a function of the room temperature', `${p}.heating_cap_at`)
     if (z.heating_convective_fraction != null && !(z.heating_convective_fraction >= 0 && z.heating_convective_fraction <= 1)) throw new NetworkError('must be 0 to 1', `${p}.heating_convective_fraction`)
+    if (z.source != null) {
+      arr(z.source.w_per_k, `${p}.source.w_per_k`); arr(z.source.c, `${p}.source.c`)
+      for (let h = 0; h < H; h++) if (z.source.w_per_k[h] < 0) throw new NetworkError(`hour ${h} is negative`, `${p}.source.w_per_k`)
+    }
     if (z.other_gains !== null) {
       arr(z.other_gains.w, `${p}.other_gains.w`)
       const f = z.other_gains.convective_fraction
@@ -378,6 +413,12 @@ function check(inp: NetworkInputs) {
     if (ne.element.kind === 'window' && !(ne.window_height_m != null && ne.window_height_m > 0)) throw new NetworkError("a window's glass height, m, > 0 (its inside film is ISO 15099's)", `elements[${k}].window_height_m`)
   })
   if (inp.inside_air) { arr(inp.inside_air.pressure, 'inside_air.pressure'); arr(inp.inside_air.w, 'inside_air.w') }
+  if (inp.interzone_air) {
+    if (typeof inp.interzone_air.at !== 'function') throw new NetworkError('a function of the hour and the air temperatures', 'interzone_air.at')
+    inp.interzone_air.links.forEach((l, i) => {
+      if (!(Number.isInteger(l.from) && l.from >= 0 && l.from < Z && Number.isInteger(l.to) && l.to >= 0 && l.to < Z && l.from !== l.to)) throw new NetworkError('two different zones', `interzone_air.links[${i}]`)
+    })
+  }
   if (inp.outdoor_air) { arr(inp.outdoor_air.pressure, 'outdoor_air.pressure'); arr(inp.outdoor_air.w, 'outdoor_air.w') }
 }
 
@@ -586,7 +627,10 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
   }
   const G = new Float64Array(Z * Z), Gr = new Float64Array(Z * Z), EW = new Float64Array(Z * Z), RW = new Float64Array(Z * Z)
   const EWc = new Float64Array(Z * Z), RWc = new Float64Array(Z * Z)
-  const admittance = !operative && hcf === 1 && hcfH.every((f) => f === 1) && srcU.every((u) => u == null)
+  // Brief 138: air between zones makes the zone-air system unsymmetric (a one-way transfer), so it takes the LU path.
+  const izl = inp.interzone_air ?? null
+  const LN = izl ? izl.links.length : 0
+  const admittance = !operative && hcf === 1 && hcfH.every((f) => f === 1) && srcU.every((u) => u == null) && LN === 0
   const Y = new Float64Array(admittance ? Z * Z : 0)
   const assemble = () => {
     for (let i = 0; i < n; i++) { rows[i].clear(); for (const [j, v] of base[i]) rows[i].set(j, v) }
@@ -665,6 +709,7 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
   const sky = Float64Array.from(els, (e) => -e.f_sky * e.h_re * K.delta_theta_sky_k * e.area_m2)
   const gBnd = els.map((e) => e.g_boundary * e.area_m2)
   const ground = els.map((e) => e.boundary === 'ground')
+  const tgEl = inp.theta_ground_by_element ?? null
   const absAt = els.map((e, k) => (e.absorbed_node ?? 0) - chains[k].first)
   const elZoneA = Int32Array.from(inp.elements, (ne) => ne.zone_a)
   const elZoneB = Int32Array.from(inp.elements, (ne) => ne.zone_b ?? -1)
@@ -683,6 +728,9 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
     gAc[k] = t.gA; gBc[k] = t.gB
     for (let j = 0; j < t.m; j++) {
       CX[o + j] = inp.zones[inp.elements[k].zone_a].initial_c
+      // Brief 133: an ISO 13370 floor starts on its steady line from the ground to the room (ground.ts groundStartProfile).
+      const gk = inp.theta_ground_by_element?.[k]
+      if (gk && els[k].boundary === 'ground') CX[o + j] = groundStartProfile(els[k], gk[0], inp.zones[inp.elements[k].zone_a].initial_c)[t.first + j]
       CD[o + j] = t.cap[j] / DT
       if (j > 0) COFF[o + j] = t.off[j - 1]
       CCP[o + j] = t.cp[j]; CPIV[o + j] = t.piv[j]; CWA[o + j] = t.wA[j]; CWB[o + j] = t.wB ? t.wB[j] : 0
@@ -797,7 +845,9 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
     const v = ventIn[z], so = solIn[z], be = beamIn[z]
     for (let h = 0; h < H; h++) { const o = (h * Z + z) * 3; zIn[o] = v[h]; zIn[o + 1] = so[h]; zIn[o + 2] = be ? be[h] : 0 }
   }
-  const NO = 13  // per zone and hour: air, mrt, op, heating, cooling, bridging, ventilation, solar in, solar lost, other, interzone, storage, closure
+  const NO = 14  // per zone and hour: air, mrt, op, heating, cooling, bridging, ventilation, solar in, solar lost, other, interzone, storage, closure, source
+  const srcIn = inp.zones.map((z) => z.source ?? null)
+  const srcG = new Float64Array(Z)
   const zOut = new Float64Array(H * Z * NO)
   const elB = new Float64Array(E), elS = new Float64Array(E), elK = new Float64Array(E), elI = new Float64Array(E)
 
@@ -832,6 +882,26 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
   const wY = new Float64Array(Z), Kc = new Float64Array(admittance ? Z * Z : 0)
   const freeIdx = new Int32Array(Z)
   const actIdx = new Int32Array(Z)
+  // Brief 138: with air between zones the air injections are q = −(H_v + L)·x_a, L the links' coupling (heat into `to`
+  // is g·(x_from − x_to)). GH = G·(H_v + L) and GrH = Gr·(H_v + L) replace G_ij·h_v,j and Gr_ij·h_v,j each step.
+  const lf = Int32Array.from(izl?.links ?? [], (l) => l.from), lt = Int32Array.from(izl?.links ?? [], (l) => l.to)
+  const izG = new Float64Array(LN)
+  const GH = new Float64Array(LN ? Z * Z : 0), GrH = new Float64Array(LN && operative ? Z * Z : 0)
+  const izRec = Array.from({ length: LN }, () => new Float64Array(inp.hours))
+  const izPrev = new Float64Array(Z)
+  const couple = () => {
+    for (let i = 0; i < Z; i++) for (let j = 0; j < Z; j++) GH[i * Z + j] = G[i * Z + j] * hv[j]
+    if (operative) for (let i = 0; i < Z; i++) for (let j = 0; j < Z; j++) GrH[i * Z + j] = Gr[i * Z + j] * hv[j]
+    for (let l = 0; l < LN; l++) {
+      const g = izG[l], f = lf[l], t = lt[l]
+      if (g === 0) continue
+      for (let i = 0; i < Z; i++) {
+        const a = G[i * Z + t] * g
+        GH[i * Z + t] += a; GH[i * Z + f] -= a
+        if (operative) { const b = Gr[i * Z + t] * g; GrH[i * Z + t] += b; GrH[i * Z + f] -= b }
+      }
+    }
+  }
 
   /**
    * The reduced hourly system: with x = S0⁻¹·(b + Σ_j e_j·q_j + Σ_j eh_j·φ_j), the air temperatures obey
@@ -883,13 +953,13 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
       for (let i = 0; i < Z; i++) {
         let r = z0[i]
         for (let j = 0; j < Z; j++) {
-          const gij = G[i * Z + j]
+          const gij = G[i * Z + j], ghv = LN ? GH[i * Z + j] : gij * hv[j]
           if (!held(j)) {
-            Am[i * Z + j] = (i === j ? 1 : 0) + gij * hv[j]
+            Am[i * Z + j] = (i === j ? 1 : 0) + ghv
             if (mode[j] === 2 || mode[j] === -2) r += Ecol(j)[i * Z + j] * known(j)  // a capped zone's known heating or cooling
           } else {
             Am[i * Z + j] = -Ecol(j)[i * Z + j]
-            r -= ((i === j ? 1 : 0) + gij * hv[j]) * (mode[j] === 1 ? heatC[j] : coolC[j])
+            r -= ((i === j ? 1 : 0) + ghv) * (mode[j] === 1 ? heatC[j] : coolC[j])
           }
         }
         bm[i] = r
@@ -915,13 +985,13 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
     {
       for (let i = 0; i < N * N; i++) Am[i] = 0
       for (let i = 0; i < Z; i++) {
-        for (let j = 0; j < Z; j++) Am[i * N + j] = (i === j ? 1 : 0) + G[i * Z + j] * hv[j]
+        for (let j = 0; j < Z; j++) Am[i * N + j] = (i === j ? 1 : 0) + (LN ? GH[i * Z + j] : G[i * Z + j] * hv[j])
         for (let a = 0; a < m; a++) Am[i * N + Z + a] = -Ecol(actIdx[a])[i * Z + actIdx[a]]
       }
       for (let a = 0; a < m; a++) {
         const zi = actIdx[a], row = (Z + a) * N
         // 0.5·x_a,i + 0.5·(z0_r,i + Σ_j Gr_ij·(−h_v,j·x_a,j) + Σ_held RW_ij·φ_j + Σ_capped RW_ij·cap_j) = setpoint
-        for (let j = 0; j < Z; j++) Am[row + j] = (zi === j ? 0.5 : 0) - 0.5 * Gr[zi * Z + j] * hv[j]
+        for (let j = 0; j < Z; j++) Am[row + j] = (zi === j ? 0.5 : 0) - 0.5 * (LN ? GrH[zi * Z + j] : Gr[zi * Z + j] * hv[j])
         for (let b = 0; b < m; b++) Am[row + Z + b] = 0.5 * Rcol(actIdx[b])[zi * Z + actIdx[b]]
       }
     }
@@ -933,7 +1003,7 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
   const control = (i: number) => {
     if (!operative) return xa[i]
     let r = z0[rad[i]]
-    for (let j = 0; j < Z; j++) r += -Gr[i * Z + j] * hv[j] * xa[j] + Rcol(j)[i * Z + j] * phi[j]
+    for (let j = 0; j < Z; j++) r += -(LN ? GrH[i * Z + j] : Gr[i * Z + j] * hv[j]) * xa[j] + Rcol(j)[i * Z + j] * phi[j]
     return 0.5 * (xa[i] + r)
   }
 
@@ -1061,7 +1131,7 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
     for (let z = 0; z < Z; z++) { ask[z] = phi[z]; if (record && (mode[z] === 2 || mode[z] === -2)) zOwn[z][h] += w }
     let any = false
     for (let p = 0; p < PL; p++) {
-      avail[p] = Math.max(0, plants[p].cap_w - (plants[p].reserved_w ? plants[p].reserved_w![h] : 0))
+      avail[p] = Math.max(0, (plants[p].cap_w_h ? plants[p].cap_w_h![h] : plants[p].cap_w) - (plants[p].reserved_w ? plants[p].reserved_w![h] : 0))
       const a = drawOf(p, ask)
       frac[p] = a > avail[p] * (1 + 1e-9) + 1e-9 ? avail[p] / a : 1
       short[p] = frac[p] < 1 ? 1 : 0
@@ -1159,9 +1229,20 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
       const ogw = ogIn[z] ? ogIn[z]![h] : 0, ogc = ogCh[z] ? ogCh[z]![h] : ogC[z]
       // Ventilation's h_v·θ_e is a source; its h_v·θ_a is in the reduced system.
       bF[z] += brid[z] * te + fsc * sol + ogc * ogw + hv[z] * te
+      // Brief 132: a held-temperature source is one more conductance at the air node, its G·T a source.
+      const sr = srcIn[z]
+      if (sr) { const g = sr.w_per_k[h]; srcG[z] = g; hv[z] += g; bF[z] += g * sr.c[h] }
       radBeam[z] = (1 - fsc) * beam
       solDiffuse[z] = (1 - fsc) * (sol - beam) + radBeam[z] * beamRefl[z]
       ogRad[z] = (1 - ogc) * ogw
+    }
+    if (LN) {
+      // Brief 138: each link's conductance from the air temperatures at the step before (xF holds them still).
+      for (let z = 0; z < Z; z++) izPrev[z] = xF[z]
+      izl!.at(h, frac, izPrev, izG, record ? w : 0)
+      if (rc !== 1) for (let l = 0; l < LN; l++) if (izl!.links[l].as_ventilation) izG[l] *= rc
+      for (let l = 0; l < LN; l++) if (!(izG[l] >= 0) || !Number.isFinite(izG[l])) throw new NetworkError(`hour ${h}: a link's conductance must be ≥ 0`, `interzone_air.links[${l}]`)
+      couple()
     }
     for (let q = 0; q < nFaces; q++) {
       const node = fNode[q], z = fZone[q]
@@ -1172,7 +1253,7 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
       if (o1 === o) continue
       // solveChain with the right-hand side (stored heat, then the outside sources) formed as it goes.
       let s0 = 0, sA = 0, jA = -1
-      if (!two[k]) { s0 = (isFilm[k] ? elA[k] * (filmHm[k] * tConv + elHre[k] * te + filmHx[k] * (tConv - filmT0[k]) + lwX[k] * (te - filmT0[k])) : gBnd[k] * (ground[k] ? inp.theta_ground : te)) + sky[k]; sA = absP[h * E + k] + solDiffuse[elZoneA[k]] * difPane[k]; jA = o + absAt[k] }
+      if (!two[k]) { s0 = (isFilm[k] ? elA[k] * (filmHm[k] * tConv + elHre[k] * te + filmHx[k] * (tConv - filmT0[k]) + lwX[k] * (te - filmT0[k])) : gBnd[k] * (ground[k] ? (tgEl?.[k] ? tgEl[k]![h] : inp.theta_ground) : te)) + sky[k]; sA = absP[h * E + k] + solDiffuse[elZoneA[k]] * difPane[k]; jA = o + absAt[k] }
       let bj = CD[o] * CX[o]
       if (jA >= 0) { bj += s0; if (jA === o) bj += sA }
       CY[o] = bj / CPIV[o]
@@ -1200,6 +1281,7 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
       rhs[z] -= hv[z] * xa[z]
       if (phi[z] !== 0) { const nd = ehNodes[z], w = phi[z] > 0 ? ehW[z] : ecW[z]; for (let q = 0; q < nd.length; q++) rhs[nd[q]] += w[q] * phi[z] }
     }
+    for (let l = 0; l < LN; l++) rhs[lt[l]] += izG[l] * (xa[lf[l]] - xa[lt[l]])
     sparseLuSolve(lu, rhs, rhs)
     if (record) stored.fill(0)
     for (let i = 0; i < n; i++) {
@@ -1236,8 +1318,10 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
     const ob = h * Z * NO
     for (let z = 0; z < Z; z++) {
       const o = ob + z * NO, ta = xF[z]
-      const tb = brid[z] * (te - ta), tv = hv[z] * (te - ta), ts = zIn[zi0 + 3 * z + 1], tl = -solDiffuse[z] * difLost[z], tg = ogIn[z] ? ogIn[z]![h] : 0
-      sum[z] = tb + tv + ts + tl + tg + phi[z]
+      const sr = srcIn[z], tp = sr ? srcG[z] * (sr.c[h] - ta) : 0
+      const tb = brid[z] * (te - ta), tv = (hv[z] - (sr ? srcG[z] : 0)) * (te - ta), ts = zIn[zi0 + 3 * z + 1], tl = -solDiffuse[z] * difLost[z], tg = ogIn[z] ? ogIn[z]![h] : 0
+      sum[z] = tb + tv + ts + tl + tg + tp + phi[z]
+      zOut[o + 13] += w * tp
       zOut[o + 5] += w * tb; zOut[o + 6] += w * tv; zOut[o + 7] += w * ts; zOut[o + 8] += w * tl; zOut[o + 9] += w * tg
       if (phi[z] > 0) zOut[o + 3] += w * phi[z]; else if (phi[z] < 0) zOut[o + 4] -= w * phi[z]
       izs[z] = 0
@@ -1246,7 +1330,7 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
       const e = els[k], za = elZoneA[k]
       if (!two[k]) {
         const node0 = cO[k + 1] > cO[k] ? CX[cO[k]] : xF[faceA[k]]
-        const tb = ground[k] ? inp.theta_ground : te
+        const tb = ground[k] ? (tgEl?.[k] ? tgEl[k]![h] : inp.theta_ground) : te
         const qb = isFilm[k] ? elA[k] * (filmHm[k] * (tConv - node0) + elHre[k] * (te - node0) + filmHx[k] * (tConv - filmT0[k]) + lwX[k] * (te - filmT0[k])) : gBnd[k] * (tb - node0), qs = absP[h * E + k]
         sum[za] += qb; elB[k] += w * qb
         sum[za] += qs; elS[k] += w * qs
@@ -1261,6 +1345,11 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
       elI[k] += w * q
       const zb = elZoneB[k]
       if (zb !== za) { izs[za] += q; izs[zb] -= q }
+    }
+    for (let l = 0; l < LN; l++) {
+      const q = izG[l] * (xF[lf[l]] - xF[lt[l]])
+      sum[lt[l]] += q
+      izRec[l][h] += w * q
     }
     for (let z = 0; z < Z; z++) {
       const o = ob + z * NO
@@ -1293,12 +1382,18 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
     for (let c = 0; c < Z * NO; c++) { const a = cols[c]; for (let h = h0; h < h1; h++) a[h] = zOut[h * Z * NO + c] }
   }
   const col = (z: number, f: number) => cols[z * NO + f]
+  const izZone = (z: number) => {
+    const a = new Float64Array(H)
+    for (let l = 0; l < LN; l++) if (lt[l] === z) { const r = izRec[l]; for (let h = 0; h < H; h++) a[h] += r[h] }
+    return a
+  }
   const zr: NetworkZoneRun[] = inp.zones.map((_, z) => ({
     theta_air: col(z, 0), theta_mrt: col(z, 1), theta_op: col(z, 2), heating_w: col(z, 3), cooling_w: col(z, 4),
     ...(capRec[z] ? { heating_cap_w: capRec[z]! } : {}),
     terms: {
       bridging_w: col(z, 5), ventilation_w: col(z, 6), solar_transmitted_w: col(z, 7), solar_lost_w: col(z, 8),
-      other_gains_w: col(z, 9), interzone_w: col(z, 10), storage_w: col(z, 11), ...(airRec[z] ? { air_lines_w: airRec[z]! } : {}),
+      other_gains_w: col(z, 9), interzone_w: col(z, 10), storage_w: col(z, 11), source_w: col(z, 13), ...(airRec[z] ? { air_lines_w: airRec[z]! } : {}),
+      ...(LN ? { interzone_air_w: izZone(z) } : {}),
     },
     closure_wh: col(z, 12),
     ...(PL ? { plant_limited: zLimited[z], own_limited: zOwn[z] } : {}),
@@ -1308,5 +1403,6 @@ export function runNetwork(inp: NetworkInputs): NetworkRun {
     element_terms: els.map((_, k) => ({ boundary_wh: elB[k], solar_absorbed_wh: elS[k], sky_wh: elK[k] })),
     element_interzone_wh: els.map((_, k) => (two[k] ? elI[k] : null)),
     plants: plOut,
+    ...(LN ? { interzone_air_w: izRec } : {}),
   }
 }

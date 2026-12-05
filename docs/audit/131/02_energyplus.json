@@ -1,0 +1,416 @@
+{
+ "energyplus": "25.2.0-cf7368216c",
+ "weather": {
+  "file": "london_sjp.epw",
+  "sha256": "0f082af32d57132475c5ed2f05245aa6608d3420ddad098ada73dddb7760776f",
+  "station": "London Wea Ctr St James Park (ISD-TMYx)"
+ },
+ "solar_options": {
+  "albedo": 0.2,
+  "sun_day": "actual",
+  "solar_time": "apparent",
+  "sky": "perez"
+ },
+ "all_pass": true,
+ "arrays": [
+  {
+   "array": {
+    "id": "S1",
+    "tilt_deg": 35,
+    "azimuth_deg": 180,
+    "dc_kwp": 10,
+    "module_type": "standard",
+    "mounting": "open_rack",
+    "system_losses_pct": 14,
+    "inverter_efficiency_pct": 96,
+    "dc_ac_ratio": 1.1
+   },
+   "annual": {
+    "nza_kwh": 12770.1,
+    "ep_kwh": 12774.3,
+    "diff_pct": -0.03
+   },
+   "dc": {
+    "nza_kwh": 13364.9,
+    "ep_kwh": 13369.8,
+    "diff_pct": -0.04
+   },
+   "poa": {
+    "nza_kwh_m2": 1642.4,
+    "ep_surface_kwh_m2": 1642.6,
+    "diff_pct": -0.02,
+    "ep_pvwatts_kwh_m2": 1643.1,
+    "diff_vs_pvwatts_pct": -0.04
+   },
+   "tcell": {
+    "nza_c": 34.88,
+    "ep_c": 34.91
+   },
+   "hourly": {
+    "hours": 4294,
+    "mean_bias_pct": -0.03,
+    "cv_rmse_pct": 0.44
+   },
+   "months": [
+    {
+     "month": 1,
+     "nza_kwh": 394.2,
+     "ep_kwh": 393.6,
+     "diff_pct": 0.14,
+     "gated": true
+    },
+    {
+     "month": 2,
+     "nza_kwh": 714.3,
+     "ep_kwh": 715.3,
+     "diff_pct": -0.14,
+     "gated": true
+    },
+    {
+     "month": 3,
+     "nza_kwh": 1175.8,
+     "ep_kwh": 1177,
+     "diff_pct": -0.1,
+     "gated": true
+    },
+    {
+     "month": 4,
+     "nza_kwh": 1406.6,
+     "ep_kwh": 1407.4,
+     "diff_pct": -0.06,
+     "gated": true
+    },
+    {
+     "month": 5,
+     "nza_kwh": 1619.8,
+     "ep_kwh": 1620.6,
+     "diff_pct": -0.05,
+     "gated": true
+    },
+    {
+     "month": 6,
+     "nza_kwh": 1645.9,
+     "ep_kwh": 1646.9,
+     "diff_pct": -0.06,
+     "gated": true
+    },
+    {
+     "month": 7,
+     "nza_kwh": 1605.3,
+     "ep_kwh": 1606.2,
+     "diff_pct": -0.06,
+     "gated": true
+    },
+    {
+     "month": 8,
+     "nza_kwh": 1530.5,
+     "ep_kwh": 1530.6,
+     "diff_pct": -0.01,
+     "gated": true
+    },
+    {
+     "month": 9,
+     "nza_kwh": 1078.2,
+     "ep_kwh": 1079.5,
+     "diff_pct": -0.12,
+     "gated": true
+    },
+    {
+     "month": 10,
+     "nza_kwh": 795.2,
+     "ep_kwh": 795.8,
+     "diff_pct": -0.07,
+     "gated": true
+    },
+    {
+     "month": 11,
+     "nza_kwh": 476.3,
+     "ep_kwh": 474,
+     "diff_pct": 0.49,
+     "gated": true
+    },
+    {
+     "month": 12,
+     "nza_kwh": 328.1,
+     "ep_kwh": 327.3,
+     "diff_pct": 0.23,
+     "gated": false
+    }
+   ],
+   "gates": {
+    "annual": true,
+    "monthly": true,
+    "hourly_bias": true,
+    "hourly_cv": true,
+    "poa": true
+   }
+  },
+  {
+   "array": {
+    "id": "E1",
+    "tilt_deg": 15,
+    "azimuth_deg": 90,
+    "dc_kwp": 5,
+    "module_type": "premium",
+    "mounting": "roof_mount",
+    "system_losses_pct": 14,
+    "inverter_efficiency_pct": 96,
+    "dc_ac_ratio": 1.2
+   },
+   "annual": {
+    "nza_kwh": 4915.6,
+    "ep_kwh": 4938.5,
+    "diff_pct": -0.46
+   },
+   "dc": {
+    "nza_kwh": 5158,
+    "ep_kwh": 5181.9,
+    "diff_pct": -0.46
+   },
+   "poa": {
+    "nza_kwh_m2": 1264,
+    "ep_surface_kwh_m2": 1269,
+    "diff_pct": -0.4,
+    "ep_pvwatts_kwh_m2": 1269.6,
+    "diff_vs_pvwatts_pct": -0.44
+   },
+   "tcell": {
+    "nza_c": 33.84,
+    "ep_c": 33.88
+   },
+   "hourly": {
+    "hours": 4313,
+    "mean_bias_pct": -0.46,
+    "cv_rmse_pct": 0.96
+   },
+   "months": [
+    {
+     "month": 1,
+     "nza_kwh": 100.5,
+     "ep_kwh": 101.1,
+     "diff_pct": -0.59,
+     "gated": false
+    },
+    {
+     "month": 2,
+     "nza_kwh": 193.7,
+     "ep_kwh": 196.8,
+     "diff_pct": -1.59,
+     "gated": true
+    },
+    {
+     "month": 3,
+     "nza_kwh": 382.3,
+     "ep_kwh": 385.9,
+     "diff_pct": -0.93,
+     "gated": true
+    },
+    {
+     "month": 4,
+     "nza_kwh": 554.6,
+     "ep_kwh": 557.7,
+     "diff_pct": -0.56,
+     "gated": true
+    },
+    {
+     "month": 5,
+     "nza_kwh": 722.6,
+     "ep_kwh": 724.8,
+     "diff_pct": -0.3,
+     "gated": true
+    },
+    {
+     "month": 6,
+     "nza_kwh": 760.2,
+     "ep_kwh": 760.7,
+     "diff_pct": -0.07,
+     "gated": true
+    },
+    {
+     "month": 7,
+     "nza_kwh": 738.1,
+     "ep_kwh": 737.7,
+     "diff_pct": 0.05,
+     "gated": true
+    },
+    {
+     "month": 8,
+     "nza_kwh": 631.6,
+     "ep_kwh": 631.7,
+     "diff_pct": -0.02,
+     "gated": true
+    },
+    {
+     "month": 9,
+     "nza_kwh": 386.2,
+     "ep_kwh": 390.3,
+     "diff_pct": -1.06,
+     "gated": true
+    },
+    {
+     "month": 10,
+     "nza_kwh": 240.6,
+     "ep_kwh": 245.1,
+     "diff_pct": -1.82,
+     "gated": true
+    },
+    {
+     "month": 11,
+     "nza_kwh": 127,
+     "ep_kwh": 128.2,
+     "diff_pct": -0.92,
+     "gated": false
+    },
+    {
+     "month": 12,
+     "nza_kwh": 78.1,
+     "ep_kwh": 78.5,
+     "diff_pct": -0.42,
+     "gated": false
+    }
+   ],
+   "gates": {
+    "annual": true,
+    "monthly": true,
+    "hourly_bias": true,
+    "hourly_cv": true,
+    "poa": true
+   }
+  },
+  {
+   "array": {
+    "id": "W1",
+    "tilt_deg": 90,
+    "azimuth_deg": 270,
+    "dc_kwp": 3,
+    "module_type": "thin_film",
+    "mounting": "roof_mount",
+    "system_losses_pct": 14,
+    "inverter_efficiency_pct": 96,
+    "dc_ac_ratio": 1.1
+   },
+   "annual": {
+    "nza_kwh": 2023,
+    "ep_kwh": 2022,
+    "diff_pct": 0.05
+   },
+   "dc": {
+    "nza_kwh": 2144.7,
+    "ep_kwh": 2143.7,
+    "diff_pct": 0.05
+   },
+   "poa": {
+    "nza_kwh_m2": 861.4,
+    "ep_surface_kwh_m2": 860.6,
+    "diff_pct": 0.09,
+    "ep_pvwatts_kwh_m2": 861,
+    "diff_vs_pvwatts_pct": 0.05
+   },
+   "tcell": {
+    "nza_c": 29.81,
+    "ep_c": 29.82
+   },
+   "hourly": {
+    "hours": 4144,
+    "mean_bias_pct": 0.05,
+    "cv_rmse_pct": 0.94
+   },
+   "months": [
+    {
+     "month": 1,
+     "nza_kwh": 44.5,
+     "ep_kwh": 44.3,
+     "diff_pct": 0.59,
+     "gated": false
+    },
+    {
+     "month": 2,
+     "nza_kwh": 92.4,
+     "ep_kwh": 92.5,
+     "diff_pct": -0.1,
+     "gated": true
+    },
+    {
+     "month": 3,
+     "nza_kwh": 173.2,
+     "ep_kwh": 173.7,
+     "diff_pct": -0.25,
+     "gated": true
+    },
+    {
+     "month": 4,
+     "nza_kwh": 221.5,
+     "ep_kwh": 221.5,
+     "diff_pct": 0,
+     "gated": true
+    },
+    {
+     "month": 5,
+     "nza_kwh": 284.2,
+     "ep_kwh": 283.6,
+     "diff_pct": 0.21,
+     "gated": true
+    },
+    {
+     "month": 6,
+     "nza_kwh": 292.7,
+     "ep_kwh": 292.4,
+     "diff_pct": 0.08,
+     "gated": true
+    },
+    {
+     "month": 7,
+     "nza_kwh": 283.7,
+     "ep_kwh": 283.8,
+     "diff_pct": -0.04,
+     "gated": true
+    },
+    {
+     "month": 8,
+     "nza_kwh": 252.4,
+     "ep_kwh": 252.9,
+     "diff_pct": -0.2,
+     "gated": true
+    },
+    {
+     "month": 9,
+     "nza_kwh": 176.5,
+     "ep_kwh": 176.3,
+     "diff_pct": 0.16,
+     "gated": true
+    },
+    {
+     "month": 10,
+     "nza_kwh": 112.3,
+     "ep_kwh": 111.9,
+     "diff_pct": 0.39,
+     "gated": true
+    },
+    {
+     "month": 11,
+     "nza_kwh": 54.7,
+     "ep_kwh": 54.5,
+     "diff_pct": 0.43,
+     "gated": false
+    },
+    {
+     "month": 12,
+     "nza_kwh": 34.8,
+     "ep_kwh": 34.7,
+     "diff_pct": 0.29,
+     "gated": false
+    }
+   ],
+   "gates": {
+    "annual": true,
+    "monthly": true,
+    "hourly_bias": true,
+    "hourly_cv": true,
+    "poa": true
+   }
+  }
+ ],
+ "warnings": [
+  "** Warning ** Detached shading effects are ignored when Solar Distribution = MinimalShadowing"
+ ]
+}

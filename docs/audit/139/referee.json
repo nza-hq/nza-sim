@@ -1,0 +1,317 @@
+{
+ "source": "scripts/139_energyplus.mts",
+ "base": {
+  "file": "london_sjp.epw",
+  "sha256": "0f082af32d57132475c5ed2f05245aa6608d3420ddad098ada73dddb7760776f"
+ },
+ "morphed_sha256": "7ddb2192cd14d4e608fbfb1424d41a0e7c3ebcfc63a808202d9e67c751ce298d",
+ "factors": {
+  "source": "Brief 139 test deltas, not a climate projection",
+  "scenario": "test",
+  "period": "test",
+  "months": [
+   {
+    "dt_mean_k": 1.5,
+    "dt_max_k": 2,
+    "dt_min_k": 1,
+    "rh_points": -3,
+    "solar_pct": 4,
+    "wind_pct": -2
+   },
+   {
+    "dt_mean_k": 1.5,
+    "dt_max_k": 2,
+    "dt_min_k": 1,
+    "rh_points": -3,
+    "solar_pct": 4,
+    "wind_pct": -2
+   },
+   {
+    "dt_mean_k": 2,
+    "dt_max_k": 2.5,
+    "dt_min_k": 1.5,
+    "rh_points": -3,
+    "solar_pct": 4,
+    "wind_pct": -2
+   },
+   {
+    "dt_mean_k": 2,
+    "dt_max_k": 2.5,
+    "dt_min_k": 1.5,
+    "rh_points": -3,
+    "solar_pct": 4,
+    "wind_pct": -2
+   },
+   {
+    "dt_mean_k": 2,
+    "dt_max_k": 2.5,
+    "dt_min_k": 1.5,
+    "rh_points": -3,
+    "solar_pct": 4,
+    "wind_pct": -2
+   },
+   {
+    "dt_mean_k": 2.5,
+    "dt_max_k": 3,
+    "dt_min_k": 2,
+    "rh_points": -3,
+    "solar_pct": 4,
+    "wind_pct": -2
+   },
+   {
+    "dt_mean_k": 2.5,
+    "dt_max_k": 3,
+    "dt_min_k": 2,
+    "rh_points": -3,
+    "solar_pct": 4,
+    "wind_pct": -2
+   },
+   {
+    "dt_mean_k": 2.5,
+    "dt_max_k": 3,
+    "dt_min_k": 2,
+    "rh_points": -3,
+    "solar_pct": 4,
+    "wind_pct": -2
+   },
+   {
+    "dt_mean_k": 2,
+    "dt_max_k": 2.5,
+    "dt_min_k": 1.5,
+    "rh_points": -3,
+    "solar_pct": 4,
+    "wind_pct": -2
+   },
+   {
+    "dt_mean_k": 2,
+    "dt_max_k": 2.5,
+    "dt_min_k": 1.5,
+    "rh_points": -3,
+    "solar_pct": 4,
+    "wind_pct": -2
+   },
+   {
+    "dt_mean_k": 2,
+    "dt_max_k": 2.5,
+    "dt_min_k": 1.5,
+    "rh_points": -3,
+    "solar_pct": 4,
+    "wind_pct": -2
+   },
+   {
+    "dt_mean_k": 1.5,
+    "dt_max_k": 2,
+    "dt_min_k": 1,
+    "rh_points": -3,
+    "solar_pct": 4,
+    "wind_pct": -2
+   }
+  ]
+ },
+ "month_stats": [
+  {
+   "mean_c": 6.816129032258025,
+   "mean_daily_max_c": 9.254838709677417,
+   "mean_daily_min_c": 4.28709677419355,
+   "mean_ghr_wh": 36.611559139784944,
+   "alpha": 0.20129870129870148,
+   "solar_factor": 1.04
+  },
+  {
+   "mean_c": 6.014434523809522,
+   "mean_daily_max_c": 8.164285714285715,
+   "mean_daily_min_c": 4.017857142857142,
+   "mean_ghr_wh": 76.67410714285714,
+   "alpha": 0.2411714039621016,
+   "solar_factor": 1.04
+  },
+  {
+   "mean_c": 8.078897849462361,
+   "mean_daily_max_c": 11.993548387096775,
+   "mean_daily_min_c": 4.716129032258065,
+   "mean_ghr_wh": 136.8494623655914,
+   "alpha": 0.1374113475177305,
+   "solar_factor": 1.04
+  },
+  {
+   "mean_c": 11.014305555555573,
+   "mean_daily_max_c": 14.776666666666669,
+   "mean_daily_min_c": 7.673333333333333,
+   "mean_ghr_wh": 199.57361111111112,
+   "alpha": 0.14077897700610037,
+   "solar_factor": 1.04
+  },
+  {
+   "mean_c": 14.194892473118285,
+   "mean_daily_max_c": 18.570967741935483,
+   "mean_daily_min_c": 10.019354838709678,
+   "mean_ghr_wh": 267.7540322580645,
+   "alpha": 0.1169370049038099,
+   "solar_factor": 1.04
+  },
+  {
+   "mean_c": 17.17055555555554,
+   "mean_daily_max_c": 21.059999999999995,
+   "mean_daily_min_c": 13.896666666666667,
+   "mean_ghr_wh": 286.3236111111111,
+   "alpha": 0.13959981386691495,
+   "solar_factor": 1.04
+  },
+  {
+   "mean_c": 18.908064516129166,
+   "mean_daily_max_c": 22.974193548387106,
+   "mean_daily_min_c": 14.91290322580645,
+   "mean_ghr_wh": 279.36021505376345,
+   "alpha": 0.124049619847939,
+   "solar_factor": 1.04
+  },
+  {
+   "mean_c": 18.249462365591373,
+   "mean_daily_max_c": 21.567741935483877,
+   "mean_daily_min_c": 15.5,
+   "mean_ghr_wh": 229.57392473118279,
+   "alpha": 0.16480595427963832,
+   "solar_factor": 1.04
+  },
+  {
+   "mean_c": 16.419305555555574,
+   "mean_daily_max_c": 20.976666666666663,
+   "mean_daily_min_c": 12.713333333333338,
+   "mean_ghr_wh": 153.82916666666668,
+   "alpha": 0.12101653892698681,
+   "solar_factor": 1.04
+  },
+  {
+   "mean_c": 12.658736559139795,
+   "mean_daily_max_c": 15.354838709677418,
+   "mean_daily_min_c": 10.203225806451611,
+   "mean_ghr_wh": 89.14247311827957,
+   "alpha": 0.19411396368190353,
+   "solar_factor": 1.04
+  },
+  {
+   "mean_c": 9.150694444444431,
+   "mean_daily_max_c": 11.403333333333332,
+   "mean_daily_min_c": 6.936666666666666,
+   "mean_ghr_wh": 47.208333333333336,
+   "alpha": 0.22388059701492538,
+   "solar_factor": 1.04
+  },
+  {
+   "mean_c": 7.106048387096769,
+   "mean_daily_max_c": 9.516129032258062,
+   "mean_daily_min_c": 4.3,
+   "mean_ghr_wh": 29.057795698924732,
+   "alpha": 0.19171304885590607,
+   "solar_factor": 1.04
+  }
+ ],
+ "sky_ir_change_pct": 3.3393681938530095,
+ "morph_notes": [
+  "Method: Belcher, Hacker & Powell (2005) shift and stretch. Change factors: Brief 139 test deltas, not a climate projection; test; test (as stated).",
+  "Dry bulb: shifted by the mean change and stretched by the change in daily range.",
+  "Relative humidity: shifted by the stated change (held to 0–100 %); the dew point is worked out at the new dry bulb from the file's own humidity (its dry bulb and dew point) shifted by the same change.",
+  "Sun: global, diffuse and direct stretched by one factor a month, keeping the file's split.",
+  "Wind speed: stretched by the stated change; direction as in the file.",
+  "Cloud cover: no change stated, as in the file.",
+  "Pressure: no change stated, as in the file.",
+  "Sky infrared: +3.3 % mean on these change factors: the file's value scaled by the change in Clark and Allen's sky (EnergyPlus's own) between the file's hour and the morphed hour. This step is NZA Sim's, not part of the morphing method.",
+  "Missing hours in the file (EPW missing codes) are kept as missing, for EnergyPlus and the run to fill as they always do.",
+  "Kept as in the file: rain, wind direction, present weather, ground temperatures in the header (the run and EnergyPlus take the ground from the morphed year's mean dry bulb)."
+ ],
+ "runs": [
+  {
+   "label": "base",
+   "weather_label": "weather: london_sjp.epw",
+   "ep_weather_label": "weather: london_sjp.epw",
+   "severe": 0,
+   "warnings": 3,
+   "heating_kwh": {
+    "nza": 16280.649444097377,
+    "ep": 15138.198146999996
+   },
+   "cooling_kwh": {
+    "nza": 16361.928390828576,
+    "ep": 16727.734693000082
+   },
+   "warmest_zone": {
+    "name": "Main hall",
+    "hours_above_25": {
+     "nza": 2900,
+     "ep": 2898
+    }
+   }
+  },
+  {
+   "label": "morphed",
+   "weather_label": "weather: london_sjp.epw morphed by Brief 139 test deltas, not a climate projection, test, test",
+   "ep_weather_label": "weather: london_sjp.epw morphed by Brief 139 test deltas, not a climate projection, test, test",
+   "severe": 0,
+   "warnings": 3,
+   "heating_kwh": {
+    "nza": 11175.643327009948,
+    "ep": 10310.069044
+   },
+   "cooling_kwh": {
+    "nza": 18980.744644930848,
+    "ep": 19469.28221400004
+   },
+   "warmest_zone": {
+    "name": "Main hall",
+    "hours_above_25": {
+     "nza": 3718,
+     "ep": 3723
+    }
+   }
+  }
+ ],
+ "gates": {
+  "B0": {
+   "pass": true,
+   "severe": [
+    0,
+    0
+   ]
+  },
+  "B1": {
+   "pass": true,
+   "base": {
+    "dry_bulb_k": 0,
+    "dew_point_k": 0.000006641300702270314,
+    "wind_ms": 0
+   },
+   "morphed": {
+    "dry_bulb_k": 0,
+    "dew_point_k": 0,
+    "wind_ms": 0
+   }
+  },
+  "B2": {
+   "pass": true,
+   "ours": {
+    "diffuse": 1.0399973881115538,
+    "direct": 1.0399993026040626
+   },
+   "ep": {
+    "diffuse": 1.0399976829086768,
+    "direct": 1.0399993094791908
+   }
+  },
+  "B3": {
+   "pass": true,
+   "delta_heating_kwh": {
+    "nza": -5105.006117087429,
+    "ep": -4828.129102999996
+   },
+   "gap_pct_of_ep": -5.7
+  },
+  "B4": {
+   "pass": true,
+   "delta_cooling_kwh": {
+    "nza": 2618.816254102272,
+    "ep": 2741.5475209999568
+   },
+   "gap_pct_of_ep": -4.5
+  }
+ }
+}

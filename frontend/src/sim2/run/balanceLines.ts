@@ -36,9 +36,13 @@ const COLOUR: Record<string, string> = {
   equipment_gains: INTERNAL_COLOURS.equipment,
   auxiliary_gains: INTERNAL_COLOURS.auxiliary,
   interzone: '#0EA5E9',
+  interzone_air: '#38BDF8',
+  transfer_make_up: '#7DD3FC',
   storage: '#9CA3AF',
   other_gains: '#9CA3AF',
   intermittent_heating: '#CBD5E1',
+  store_loss_gains: '#9D174D',
+  pipework_gains: '#DB2777',
 }
 
 export function balanceLines(breakdown: { term: string; kwh: number }[], floor_m2: number): BalanceLines {

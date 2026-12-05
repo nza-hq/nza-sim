@@ -26,3 +26,7 @@
 /* Brief 119: cooling units. The bar takes today's cooling colour (data/balanceColours.js COOLING_COLOUR). */
 .es-sub { margin: 12px 0 2px; font-size: 12px; font-weight: 600; color: #235546; }
 .es-bar-cool span { background: #00AEEF; }
+/* Dec 2026: overheating (adaptive comfort). A criterion that fails takes the short colour. */
+.es .rp-controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 8px; font-size: 12px; }
+.es .rp-controls select { font: inherit; font-size: 12px; padding: 1px 4px; border: 1px solid #DCE2DF; border-radius: 4px; }
+td.es-oh-fail { color: #A0522D; font-weight: 600; }

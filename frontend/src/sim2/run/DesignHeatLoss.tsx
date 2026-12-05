@@ -35,6 +35,7 @@ export function DesignHeatLoss({ summary }: { summary: Summary }) {
   const [open, setOpen] = useState<string | null>(null)
   const d = summary.design_heat_loss
   if (!d) return null
+  const groundNote = summary.method_notes?.find((n) => n.startsWith('Ground floor: ISO 13370'))
   return (
     <section className="es" aria-label="Design heat loss">
       <h3>
@@ -61,6 +62,8 @@ export function DesignHeatLoss({ summary }: { summary: Summary }) {
             temperature MIS 3005-D Table 2 gives for the site rather than the weather file's. The further ground factors
             and the reheat table of BS EN 12831-1 are not used. A warm-up allowance, when stated, is added per m² of floor.
           </p>
+          {/* Brief 133: under ISO 13370 the floor's U here is the run's effective U (results.ground, via the summary's note). */}
+          {groundNote && <p>{groundNote} Here each floor on the ground loses heat at that effective U to the year's average outdoor temperature, as BS EN 12831-1 takes an ISO 13370 U.</p>}
         </div>
       )}
       {!d.ok ? (

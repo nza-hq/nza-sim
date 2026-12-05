@@ -1,0 +1,37 @@
+{
+  "brief": 132,
+  "fixed": "2026-12-04, before any result was looked at",
+  "bs5422_table17": {
+    "source": "BS 5422:2009 Table 17 (non-domestic hot water, 60 C water, 15 C still air, horizontal steel pipe) as tabulated in the Non-Domestic Building Services Compliance Guide 2013 and the Kingspan Kooltherm Pipe BS 5422 technical bulletin (lambda 0.026 W/mK, emissivity 0.05)",
+    "water_c": 60, "ambient_c": 15, "conductivity_w_mk": 0.026, "emissivity": 0.05,
+    "rows": [
+      { "od_mm": 17.2, "limit_w_m": 6.60, "t17a_mm": 15, "t17b_mm": 15, "limit17b_w_m": 6.04 },
+      { "od_mm": 21.3, "limit_w_m": 7.13, "t17a_mm": 15, "t17b_mm": 20, "limit17b_w_m": 6.45 },
+      { "od_mm": 26.9, "limit_w_m": 7.83, "t17a_mm": 15, "t17b_mm": 20, "limit17b_w_m": 7.00 },
+      { "od_mm": 33.7, "limit_w_m": 8.62, "t17a_mm": 20, "t17b_mm": 20, "limit17b_w_m": 7.71 },
+      { "od_mm": 42.4, "limit_w_m": 9.72, "t17a_mm": 20, "t17b_mm": 25, "limit17b_w_m": 8.46 },
+      { "od_mm": 48.3, "limit_w_m": 10.21, "t17a_mm": 20, "t17b_mm": 25, "limit17b_w_m": 9.01 },
+      { "od_mm": 60.3, "limit_w_m": 11.57, "t17a_mm": 20, "t17b_mm": 30, "limit17b_w_m": 9.94 },
+      { "od_mm": 76.1, "limit_w_m": 13.09, "t17a_mm": 25, "t17b_mm": 30, "limit17b_w_m": 11.25 },
+      { "od_mm": 88.9, "limit_w_m": 14.58, "t17a_mm": 25, "t17b_mm": 30, "limit17b_w_m": 12.17 },
+      { "od_mm": 114.3, "limit_w_m": 17.20, "t17a_mm": 25, "t17b_mm": 35, "limit17b_w_m": 14.29 },
+      { "od_mm": 139.7, "limit_w_m": 19.65, "t17a_mm": 25, "t17b_mm": 35, "limit17b_w_m": 16.09 },
+      { "od_mm": 168.3, "limit_w_m": 22.31, "t17a_mm": 30, "t17b_mm": 35, "limit17b_w_m": 18.24 },
+      { "od_mm": 219.1, "limit_w_m": 27.52, "t17a_mm": 30, "t17b_mm": 40, "limit17b_w_m": 22.06 },
+      { "od_mm": 273.0, "limit_w_m": 32.40, "t17a_mm": 30, "t17b_mm": 40, "limit17b_w_m": 25.95 }
+    ],
+    "gate": { "max_ratio_to_limit": 1.02, "min_ratio_17a": 0.80 }
+  },
+  "hand": {
+    "a1_store": { "declared_kwh_per_24h": 1.5, "test_delta_k": 45, "store_c": 60, "room_c": 20, "expect_kwh": 486.7, "gate_pct": 0.5 },
+    "a3_pipe": { "length_m": 20, "w_per_m_k": 0.2, "water_c": 57.5, "room_c": 21, "expect_kwh": 1279.0, "gate_pct": 0.5, "balance_gate_pct": 1.0 }
+  },
+  "energyplus": {
+    "weather": "London St James's Park TMYx (not committed)",
+    "building": "Brief 104 cooled room (west, east), plain fabric",
+    "store": { "zone": "west", "declared_kwh_per_24h": 1.5, "store_c": 60 },
+    "pipe": { "zone": "east", "length_m": 30, "w_per_m_k": 0.25, "water_c": 57.5 },
+    "cases": { "free": "no heating or cooling", "heated": "both rooms heated to 21 C, ideal loads, no cooling" },
+    "gate": { "annual_loss_pct": 3, "free_mean_air_k": 0.3, "free_max_air_k": 0.5, "heated_fall_pct": 5 }
+  }
+}

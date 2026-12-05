@@ -1,0 +1,1742 @@
+[
+  {
+    "case": "B1",
+    "energyplus": "25.2.0",
+    "ep_s": {
+      "open": 2.454,
+      "shaded": 2.74
+    },
+    "ep_warnings": 2,
+    "ep_severe": 0,
+    "shading_surfaces": 31,
+    "nza_run_ms": {
+      "open": 782,
+      "shaded": 822,
+      "tables": 96
+    },
+    "not_placed": [],
+    "notes": [
+      "Overshading (Brief 136): the neighbouring blocks are copied round each outside surface where it sits on its zone's outline, and EnergyPlus works out the shadows (polygon clipping). A wall on more than one edge of its zone is placed on its longest."
+    ],
+    "surfaces": [
+      {
+        "surface": "lo_w180",
+        "kind": "wall",
+        "az": 180,
+        "area_m2": 36,
+        "beam_kwh_m2": {
+          "nza_open": 634.2,
+          "ep_open": 627.7,
+          "nza": 290.6,
+          "ep": 295.6
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.458,
+          "ep": 0.471,
+          "diff": -0.013
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.311,
+          "ep": 0.308,
+          "diff": 0.003
+        },
+        "sky_ir_coeff_ratio_ep": 0.259,
+        "sky_view_ratio_nza": 0.279,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "lo_g180",
+        "kind": "glazing",
+        "az": 180,
+        "area_m2": 24,
+        "beam_kwh_m2": {
+          "nza_open": 634.2,
+          "ep_open": 627.7,
+          "nza": 290.6,
+          "ep": 295.2
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.458,
+          "ep": 0.47,
+          "diff": -0.012
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.311,
+          "ep": 0.308,
+          "diff": 0.003
+        },
+        "sky_ir_coeff_ratio_ep": 0.263,
+        "sky_view_ratio_nza": 0.279,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "lo_w90",
+        "kind": "wall",
+        "az": 90,
+        "area_m2": 18,
+        "beam_kwh_m2": {
+          "nza_open": 213.3,
+          "ep_open": 214.2,
+          "nza": 177.6,
+          "ep": 178.7
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.833,
+          "ep": 0.835,
+          "diff": -0.002
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.79,
+          "ep": 0.786,
+          "diff": 0.004
+        },
+        "sky_ir_coeff_ratio_ep": 0.809,
+        "sky_view_ratio_nza": 0.821,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "lo_g90",
+        "kind": "glazing",
+        "az": 90,
+        "area_m2": 12,
+        "beam_kwh_m2": {
+          "nza_open": 213.3,
+          "ep_open": 214.2,
+          "nza": 177.6,
+          "ep": 180.9
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.833,
+          "ep": 0.845,
+          "diff": -0.012
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.79,
+          "ep": 0.81,
+          "diff": -0.02
+        },
+        "sky_ir_coeff_ratio_ep": 0.837,
+        "sky_view_ratio_nza": 0.821,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "lo_w0",
+        "kind": "wall",
+        "az": 0,
+        "area_m2": 36,
+        "beam_kwh_m2": {
+          "nza_open": 8.3,
+          "ep_open": 9.2,
+          "nza": 8.3,
+          "ep": 9.2
+        },
+        "beam_sunlit_fraction": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_diffuse_ratio": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_ir_coeff_ratio_ep": 1,
+        "sky_view_ratio_nza": 1,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "lo_g0",
+        "kind": "glazing",
+        "az": 0,
+        "area_m2": 24,
+        "beam_kwh_m2": {
+          "nza_open": 8.3,
+          "ep_open": 9.2,
+          "nza": 8.3,
+          "ep": 9.2
+        },
+        "beam_sunlit_fraction": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_diffuse_ratio": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_ir_coeff_ratio_ep": 0.999,
+        "sky_view_ratio_nza": 1,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "lo_w270",
+        "kind": "wall",
+        "az": 270,
+        "area_m2": 18,
+        "beam_kwh_m2": {
+          "nza_open": 385.6,
+          "ep_open": 385.6,
+          "nza": 308.5,
+          "ep": 311.8
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.8,
+          "ep": 0.809,
+          "diff": -0.009
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.781,
+          "ep": 0.778,
+          "diff": 0.003
+        },
+        "sky_ir_coeff_ratio_ep": 0.808,
+        "sky_view_ratio_nza": 0.821,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "lo_g270",
+        "kind": "glazing",
+        "az": 270,
+        "area_m2": 12,
+        "beam_kwh_m2": {
+          "nza_open": 385.6,
+          "ep_open": 385.6,
+          "nza": 308.5,
+          "ep": 314.8
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.8,
+          "ep": 0.816,
+          "diff": -0.016
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.781,
+          "ep": 0.8,
+          "diff": -0.019
+        },
+        "sky_ir_coeff_ratio_ep": 0.837,
+        "sky_view_ratio_nza": 0.821,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "up_w180",
+        "kind": "wall",
+        "az": 180,
+        "area_m2": 36,
+        "beam_kwh_m2": {
+          "nza_open": 634.2,
+          "ep_open": 627.7,
+          "nza": 387.8,
+          "ep": 395
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.611,
+          "ep": 0.629,
+          "diff": -0.018
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.429,
+          "ep": 0.433,
+          "diff": -0.005
+        },
+        "sky_ir_coeff_ratio_ep": 0.398,
+        "sky_view_ratio_nza": 0.404,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "up_g180",
+        "kind": "glazing",
+        "az": 180,
+        "area_m2": 24,
+        "beam_kwh_m2": {
+          "nza_open": 634.2,
+          "ep_open": 627.7,
+          "nza": 387.8,
+          "ep": 394.7
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.611,
+          "ep": 0.629,
+          "diff": -0.017
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.429,
+          "ep": 0.434,
+          "diff": -0.005
+        },
+        "sky_ir_coeff_ratio_ep": 0.403,
+        "sky_view_ratio_nza": 0.404,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "up_w90",
+        "kind": "wall",
+        "az": 90,
+        "area_m2": 18,
+        "beam_kwh_m2": {
+          "nza_open": 213.3,
+          "ep_open": 214.2,
+          "nza": 191.5,
+          "ep": 192.3
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.898,
+          "ep": 0.898,
+          "diff": 0
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.834,
+          "ep": 0.828,
+          "diff": 0.006
+        },
+        "sky_ir_coeff_ratio_ep": 0.851,
+        "sky_view_ratio_nza": 0.862,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "up_g90",
+        "kind": "glazing",
+        "az": 90,
+        "area_m2": 12,
+        "beam_kwh_m2": {
+          "nza_open": 213.3,
+          "ep_open": 214.2,
+          "nza": 191.5,
+          "ep": 194.1
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.898,
+          "ep": 0.906,
+          "diff": -0.009
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.834,
+          "ep": 0.849,
+          "diff": -0.015
+        },
+        "sky_ir_coeff_ratio_ep": 0.873,
+        "sky_view_ratio_nza": 0.862,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "up_w0",
+        "kind": "wall",
+        "az": 0,
+        "area_m2": 36,
+        "beam_kwh_m2": {
+          "nza_open": 8.3,
+          "ep_open": 9.2,
+          "nza": 8.3,
+          "ep": 9.2
+        },
+        "beam_sunlit_fraction": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_diffuse_ratio": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_ir_coeff_ratio_ep": 1,
+        "sky_view_ratio_nza": 1,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "up_g0",
+        "kind": "glazing",
+        "az": 0,
+        "area_m2": 24,
+        "beam_kwh_m2": {
+          "nza_open": 8.3,
+          "ep_open": 9.2,
+          "nza": 8.3,
+          "ep": 9.2
+        },
+        "beam_sunlit_fraction": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_diffuse_ratio": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_ir_coeff_ratio_ep": 0.999,
+        "sky_view_ratio_nza": 1,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "up_w270",
+        "kind": "wall",
+        "az": 270,
+        "area_m2": 18,
+        "beam_kwh_m2": {
+          "nza_open": 385.6,
+          "ep_open": 385.6,
+          "nza": 338.1,
+          "ep": 339.4
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.877,
+          "ep": 0.88,
+          "diff": -0.003
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.827,
+          "ep": 0.822,
+          "diff": 0.005
+        },
+        "sky_ir_coeff_ratio_ep": 0.85,
+        "sky_view_ratio_nza": 0.862,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "up_g270",
+        "kind": "glazing",
+        "az": 270,
+        "area_m2": 12,
+        "beam_kwh_m2": {
+          "nza_open": 385.6,
+          "ep_open": 385.6,
+          "nza": 338.1,
+          "ep": 344
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.877,
+          "ep": 0.892,
+          "diff": -0.015
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.827,
+          "ep": 0.844,
+          "diff": -0.016
+        },
+        "sky_ir_coeff_ratio_ep": 0.872,
+        "sky_view_ratio_nza": 0.862,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "up_roof",
+        "kind": "roof",
+        "az": null,
+        "area_m2": 200,
+        "beam_kwh_m2": {
+          "nza_open": 737.8,
+          "ep_open": 739.5,
+          "nza": 703.1,
+          "ep": 702.5
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.953,
+          "ep": 0.95,
+          "diff": 0.003
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.951,
+          "ep": 0.947,
+          "diff": 0.004
+        },
+        "sky_ir_coeff_ratio_ep": 0.954,
+        "sky_view_ratio_nza": 0.961,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      }
+    ],
+    "facades": [
+      {
+        "zone": "lo",
+        "az": 180,
+        "beam_sunlit_fraction": {
+          "nza": 0.458,
+          "ep": 0.471
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.311,
+          "ep": 0.308
+        }
+      },
+      {
+        "zone": "lo",
+        "az": 90,
+        "beam_sunlit_fraction": {
+          "nza": 0.833,
+          "ep": 0.838
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.79,
+          "ep": 0.796
+        }
+      },
+      {
+        "zone": "lo",
+        "az": 270,
+        "beam_sunlit_fraction": {
+          "nza": 0.8,
+          "ep": 0.812
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.781,
+          "ep": 0.787
+        }
+      },
+      {
+        "zone": "up",
+        "az": 180,
+        "beam_sunlit_fraction": {
+          "nza": 0.611,
+          "ep": 0.629
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.429,
+          "ep": 0.433
+        }
+      },
+      {
+        "zone": "up",
+        "az": 90,
+        "beam_sunlit_fraction": {
+          "nza": 0.898,
+          "ep": 0.901
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.834,
+          "ep": 0.836
+        }
+      },
+      {
+        "zone": "up",
+        "az": 270,
+        "beam_sunlit_fraction": {
+          "nza": 0.877,
+          "ep": 0.885
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.827,
+          "ep": 0.831
+        }
+      }
+    ],
+    "zones": [
+      {
+        "zone": "lo",
+        "heating_kwh": {
+          "nza_open": 5971,
+          "nza": 10812,
+          "ep_open": 5920,
+          "ep": 10664
+        },
+        "cooling_kwh": {
+          "nza_open": 8239,
+          "nza": 5861,
+          "ep_open": 8466,
+          "ep": 6115
+        },
+        "delta_heating_kwh": {
+          "nza": 4841,
+          "ep": 4744
+        },
+        "delta_cooling_kwh": {
+          "nza": -2379,
+          "ep": -2350
+        },
+        "gate_B4": true
+      },
+      {
+        "zone": "up",
+        "heating_kwh": {
+          "nza_open": 11253,
+          "nza": 14348,
+          "ep_open": 11209,
+          "ep": 14188
+        },
+        "cooling_kwh": {
+          "nza_open": 12389,
+          "nza": 9800,
+          "ep_open": 12552,
+          "ep": 10082
+        },
+        "delta_heating_kwh": {
+          "nza": 3095,
+          "ep": 2979
+        },
+        "delta_cooling_kwh": {
+          "nza": -2588,
+          "ep": -2470
+        },
+        "gate_B4": true
+      }
+    ]
+  },
+  {
+    "case": "B2",
+    "energyplus": "25.2.0",
+    "ep_s": {
+      "open": 2.004,
+      "shaded": 2.763
+    },
+    "ep_warnings": 3,
+    "ep_severe": 0,
+    "shading_surfaces": 8,
+    "nza_run_ms": {
+      "open": 903,
+      "shaded": 1259,
+      "tables": 133
+    },
+    "not_placed": [],
+    "notes": [
+      "Overshading (Brief 136): the neighbouring blocks and the building's own zones are copied round each outside surface where it sits on its zone's outline, and EnergyPlus works out the shadows (polygon clipping). A wall on more than one edge of its zone is placed on its longest."
+    ],
+    "surfaces": [
+      {
+        "surface": "main_w180",
+        "kind": "wall",
+        "az": 180,
+        "area_m2": 50.4,
+        "beam_kwh_m2": {
+          "nza_open": 634.2,
+          "ep_open": 627.7,
+          "nza": 595.2,
+          "ep": 570
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.938,
+          "ep": 0.908,
+          "diff": 0.03
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.878,
+          "ep": 0.853,
+          "diff": 0.025
+        },
+        "sky_ir_coeff_ratio_ep": 0.843,
+        "sky_view_ratio_nza": 0.871,
+        "gate_B1": false,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "main_g180",
+        "kind": "glazing",
+        "az": 180,
+        "area_m2": 33.6,
+        "beam_kwh_m2": {
+          "nza_open": 634.2,
+          "ep_open": 627.7,
+          "nza": 595.2,
+          "ep": 614.6
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.938,
+          "ep": 0.979,
+          "diff": -0.041
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.878,
+          "ep": 0.924,
+          "diff": -0.046
+        },
+        "sky_ir_coeff_ratio_ep": 0.912,
+        "sky_view_ratio_nza": 0.871,
+        "gate_B1": false,
+        "gate_B2": false,
+        "gate_B3": true
+      },
+      {
+        "surface": "main_w90",
+        "kind": "wall",
+        "az": 90,
+        "area_m2": 36,
+        "beam_kwh_m2": {
+          "nza_open": 213.3,
+          "ep_open": 214.2,
+          "nza": 213.3,
+          "ep": 214.2
+        },
+        "beam_sunlit_fraction": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_diffuse_ratio": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_ir_coeff_ratio_ep": 1,
+        "sky_view_ratio_nza": 1,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "main_g90",
+        "kind": "glazing",
+        "az": 90,
+        "area_m2": 24,
+        "beam_kwh_m2": {
+          "nza_open": 213.3,
+          "ep_open": 214.2,
+          "nza": 213.3,
+          "ep": 214.2
+        },
+        "beam_sunlit_fraction": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_diffuse_ratio": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_ir_coeff_ratio_ep": 1,
+        "sky_view_ratio_nza": 1,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "main_w0",
+        "kind": "wall",
+        "az": 0,
+        "area_m2": 72,
+        "beam_kwh_m2": {
+          "nza_open": 8.3,
+          "ep_open": 9.2,
+          "nza": 8.3,
+          "ep": 9.2
+        },
+        "beam_sunlit_fraction": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_diffuse_ratio": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_ir_coeff_ratio_ep": 1,
+        "sky_view_ratio_nza": 1,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "main_g0",
+        "kind": "glazing",
+        "az": 0,
+        "area_m2": 48,
+        "beam_kwh_m2": {
+          "nza_open": 8.3,
+          "ep_open": 9.2,
+          "nza": 8.3,
+          "ep": 9.2
+        },
+        "beam_sunlit_fraction": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_diffuse_ratio": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_ir_coeff_ratio_ep": 1,
+        "sky_view_ratio_nza": 1,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "main_w270",
+        "kind": "wall",
+        "az": 270,
+        "area_m2": 36,
+        "beam_kwh_m2": {
+          "nza_open": 385.6,
+          "ep_open": 385.6,
+          "nza": 385.6,
+          "ep": 385.6
+        },
+        "beam_sunlit_fraction": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_diffuse_ratio": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_ir_coeff_ratio_ep": 1,
+        "sky_view_ratio_nza": 1,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "main_g270",
+        "kind": "glazing",
+        "az": 270,
+        "area_m2": 24,
+        "beam_kwh_m2": {
+          "nza_open": 385.6,
+          "ep_open": 385.6,
+          "nza": 385.6,
+          "ep": 385.6
+        },
+        "beam_sunlit_fraction": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_diffuse_ratio": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_ir_coeff_ratio_ep": 1,
+        "sky_view_ratio_nza": 1,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "main_roof",
+        "kind": "roof",
+        "az": null,
+        "area_m2": 200,
+        "beam_kwh_m2": {
+          "nza_open": 737.8,
+          "ep_open": 739.5,
+          "nza": 737.8,
+          "ep": 739.5
+        },
+        "beam_sunlit_fraction": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_diffuse_ratio": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_ir_coeff_ratio_ep": 1,
+        "sky_view_ratio_nza": 1,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "wing_w180",
+        "kind": "wall",
+        "az": 180,
+        "area_m2": 21.599999999999998,
+        "beam_kwh_m2": {
+          "nza_open": 634.2,
+          "ep_open": 627.7,
+          "nza": 634.2,
+          "ep": 627.7
+        },
+        "beam_sunlit_fraction": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_diffuse_ratio": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_ir_coeff_ratio_ep": 1,
+        "sky_view_ratio_nza": 1,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "wing_g180",
+        "kind": "glazing",
+        "az": 180,
+        "area_m2": 14.4,
+        "beam_kwh_m2": {
+          "nza_open": 634.2,
+          "ep_open": 627.7,
+          "nza": 634.2,
+          "ep": 627.7
+        },
+        "beam_sunlit_fraction": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_diffuse_ratio": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_ir_coeff_ratio_ep": 1,
+        "sky_view_ratio_nza": 1,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "wing_w90",
+        "kind": "wall",
+        "az": 90,
+        "area_m2": 36,
+        "beam_kwh_m2": {
+          "nza_open": 213.3,
+          "ep_open": 214.2,
+          "nza": 213.3,
+          "ep": 214.2
+        },
+        "beam_sunlit_fraction": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_diffuse_ratio": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_ir_coeff_ratio_ep": 1,
+        "sky_view_ratio_nza": 1,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "wing_g90",
+        "kind": "glazing",
+        "az": 90,
+        "area_m2": 24,
+        "beam_kwh_m2": {
+          "nza_open": 213.3,
+          "ep_open": 214.2,
+          "nza": 213.3,
+          "ep": 214.2
+        },
+        "beam_sunlit_fraction": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_diffuse_ratio": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_ir_coeff_ratio_ep": 1,
+        "sky_view_ratio_nza": 1,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "wing_w270",
+        "kind": "wall",
+        "az": 270,
+        "area_m2": 36,
+        "beam_kwh_m2": {
+          "nza_open": 385.6,
+          "ep_open": 385.6,
+          "nza": 379.9,
+          "ep": 376.3
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.985,
+          "ep": 0.976,
+          "diff": 0.009
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.856,
+          "ep": 0.847,
+          "diff": 0.009
+        },
+        "sky_ir_coeff_ratio_ep": 0.809,
+        "sky_view_ratio_nza": 0.825,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "wing_g270",
+        "kind": "glazing",
+        "az": 270,
+        "area_m2": 24,
+        "beam_kwh_m2": {
+          "nza_open": 385.6,
+          "ep_open": 385.6,
+          "nza": 379.9,
+          "ep": 382.8
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.985,
+          "ep": 0.993,
+          "diff": -0.008
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.856,
+          "ep": 0.883,
+          "diff": -0.028
+        },
+        "sky_ir_coeff_ratio_ep": 0.859,
+        "sky_view_ratio_nza": 0.825,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "wing_roof",
+        "kind": "roof",
+        "az": null,
+        "area_m2": 60,
+        "beam_kwh_m2": {
+          "nza_open": 737.8,
+          "ep_open": 739.5,
+          "nza": 737.8,
+          "ep": 739.5
+        },
+        "beam_sunlit_fraction": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_diffuse_ratio": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_ir_coeff_ratio_ep": 1,
+        "sky_view_ratio_nza": 1,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      }
+    ],
+    "facades": [
+      {
+        "zone": "main",
+        "az": 180,
+        "beam_sunlit_fraction": {
+          "nza": 0.939,
+          "ep": 0.936
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.878,
+          "ep": 0.881
+        }
+      },
+      {
+        "zone": "wing",
+        "az": 270,
+        "beam_sunlit_fraction": {
+          "nza": 0.985,
+          "ep": 0.983
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.856,
+          "ep": 0.861
+        }
+      }
+    ],
+    "zones": [
+      {
+        "zone": "main",
+        "heating_kwh": {
+          "nza_open": 16227,
+          "nza": 16632,
+          "ep_open": 16228,
+          "ep": 16456
+        },
+        "cooling_kwh": {
+          "nza_open": 12891,
+          "nza": 12252,
+          "ep_open": 13226,
+          "ep": 12898
+        },
+        "delta_heating_kwh": {
+          "nza": 405,
+          "ep": 228
+        },
+        "delta_cooling_kwh": {
+          "nza": -639,
+          "ep": -328
+        },
+        "gate_B4": false
+      },
+      {
+        "zone": "wing",
+        "heating_kwh": {
+          "nza_open": 5163,
+          "nza": 5206,
+          "ep_open": 5149,
+          "ep": 5179
+        },
+        "cooling_kwh": {
+          "nza_open": 9595,
+          "nza": 9213,
+          "ep_open": 9724,
+          "ep": 9429
+        },
+        "delta_heating_kwh": {
+          "nza": 43,
+          "ep": 30
+        },
+        "delta_cooling_kwh": {
+          "nza": -382,
+          "ep": -295
+        },
+        "gate_B4": true
+      }
+    ]
+  },
+  {
+    "case": "B3",
+    "energyplus": "25.2.0",
+    "ep_s": {
+      "open": 2.428,
+      "shaded": 4.07
+    },
+    "ep_warnings": 2,
+    "ep_severe": 0,
+    "shading_surfaces": 48,
+    "nza_run_ms": {
+      "open": 981,
+      "shaded": 1008,
+      "tables": 142
+    },
+    "not_placed": [],
+    "notes": [
+      "Overshading (Brief 136): the neighbouring blocks, trees (their stated transmittance by month) are copied round each outside surface where it sits on its zone's outline, and EnergyPlus works out the shadows (polygon clipping). A wall on more than one edge of its zone is placed on its longest."
+    ],
+    "surfaces": [
+      {
+        "surface": "lo_w180",
+        "kind": "wall",
+        "az": 180,
+        "area_m2": 36,
+        "beam_kwh_m2": {
+          "nza_open": 634.2,
+          "ep_open": 627.7,
+          "nza": 290.6,
+          "ep": 295.6
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.458,
+          "ep": 0.471,
+          "diff": -0.013
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.311,
+          "ep": 0.308,
+          "diff": 0.003
+        },
+        "sky_ir_coeff_ratio_ep": 0.259,
+        "sky_view_ratio_nza": 0.279,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "lo_g180",
+        "kind": "glazing",
+        "az": 180,
+        "area_m2": 24,
+        "beam_kwh_m2": {
+          "nza_open": 634.2,
+          "ep_open": 627.7,
+          "nza": 290.6,
+          "ep": 295.2
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.458,
+          "ep": 0.47,
+          "diff": -0.012
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.311,
+          "ep": 0.308,
+          "diff": 0.003
+        },
+        "sky_ir_coeff_ratio_ep": 0.263,
+        "sky_view_ratio_nza": 0.279,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "lo_w90",
+        "kind": "wall",
+        "az": 90,
+        "area_m2": 18,
+        "beam_kwh_m2": {
+          "nza_open": 213.3,
+          "ep_open": 214.2,
+          "nza": 177.6,
+          "ep": 178.7
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.833,
+          "ep": 0.835,
+          "diff": -0.002
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.79,
+          "ep": 0.786,
+          "diff": 0.004
+        },
+        "sky_ir_coeff_ratio_ep": 0.809,
+        "sky_view_ratio_nza": 0.821,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "lo_g90",
+        "kind": "glazing",
+        "az": 90,
+        "area_m2": 12,
+        "beam_kwh_m2": {
+          "nza_open": 213.3,
+          "ep_open": 214.2,
+          "nza": 177.6,
+          "ep": 180.9
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.833,
+          "ep": 0.845,
+          "diff": -0.012
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.79,
+          "ep": 0.81,
+          "diff": -0.02
+        },
+        "sky_ir_coeff_ratio_ep": 0.837,
+        "sky_view_ratio_nza": 0.821,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "lo_w0",
+        "kind": "wall",
+        "az": 0,
+        "area_m2": 36,
+        "beam_kwh_m2": {
+          "nza_open": 8.3,
+          "ep_open": 9.2,
+          "nza": 8.3,
+          "ep": 9.2
+        },
+        "beam_sunlit_fraction": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_diffuse_ratio": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_ir_coeff_ratio_ep": 1,
+        "sky_view_ratio_nza": 1,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "lo_g0",
+        "kind": "glazing",
+        "az": 0,
+        "area_m2": 24,
+        "beam_kwh_m2": {
+          "nza_open": 8.3,
+          "ep_open": 9.2,
+          "nza": 8.3,
+          "ep": 9.2
+        },
+        "beam_sunlit_fraction": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_diffuse_ratio": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_ir_coeff_ratio_ep": 0.998,
+        "sky_view_ratio_nza": 1,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "lo_w270",
+        "kind": "wall",
+        "az": 270,
+        "area_m2": 18,
+        "beam_kwh_m2": {
+          "nza_open": 385.6,
+          "ep_open": 385.6,
+          "nza": 205.9,
+          "ep": 221
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.534,
+          "ep": 0.573,
+          "diff": -0.039
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.579,
+          "ep": 0.545,
+          "diff": 0.034
+        },
+        "sky_ir_coeff_ratio_ep": 0.573,
+        "sky_view_ratio_nza": 0.656,
+        "gate_B1": false,
+        "gate_B2": false,
+        "gate_B3": false
+      },
+      {
+        "surface": "lo_g270",
+        "kind": "glazing",
+        "az": 270,
+        "area_m2": 12,
+        "beam_kwh_m2": {
+          "nza_open": 385.6,
+          "ep_open": 385.6,
+          "nza": 205.9,
+          "ep": 189.5
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.534,
+          "ep": 0.491,
+          "diff": 0.042
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.579,
+          "ep": 0.49,
+          "diff": 0.089
+        },
+        "sky_ir_coeff_ratio_ep": 0.536,
+        "sky_view_ratio_nza": 0.656,
+        "gate_B1": false,
+        "gate_B2": false,
+        "gate_B3": false
+      },
+      {
+        "surface": "up_w180",
+        "kind": "wall",
+        "az": 180,
+        "area_m2": 36,
+        "beam_kwh_m2": {
+          "nza_open": 634.2,
+          "ep_open": 627.7,
+          "nza": 387.8,
+          "ep": 395
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.611,
+          "ep": 0.629,
+          "diff": -0.018
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.429,
+          "ep": 0.433,
+          "diff": -0.005
+        },
+        "sky_ir_coeff_ratio_ep": 0.398,
+        "sky_view_ratio_nza": 0.404,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "up_g180",
+        "kind": "glazing",
+        "az": 180,
+        "area_m2": 24,
+        "beam_kwh_m2": {
+          "nza_open": 634.2,
+          "ep_open": 627.7,
+          "nza": 387.8,
+          "ep": 394.7
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.611,
+          "ep": 0.629,
+          "diff": -0.017
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.429,
+          "ep": 0.434,
+          "diff": -0.005
+        },
+        "sky_ir_coeff_ratio_ep": 0.403,
+        "sky_view_ratio_nza": 0.404,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "up_w90",
+        "kind": "wall",
+        "az": 90,
+        "area_m2": 18,
+        "beam_kwh_m2": {
+          "nza_open": 213.3,
+          "ep_open": 214.2,
+          "nza": 191.5,
+          "ep": 192.3
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.898,
+          "ep": 0.898,
+          "diff": 0
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.834,
+          "ep": 0.828,
+          "diff": 0.006
+        },
+        "sky_ir_coeff_ratio_ep": 0.851,
+        "sky_view_ratio_nza": 0.862,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "up_g90",
+        "kind": "glazing",
+        "az": 90,
+        "area_m2": 12,
+        "beam_kwh_m2": {
+          "nza_open": 213.3,
+          "ep_open": 214.2,
+          "nza": 191.5,
+          "ep": 194.1
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.898,
+          "ep": 0.906,
+          "diff": -0.009
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.834,
+          "ep": 0.849,
+          "diff": -0.015
+        },
+        "sky_ir_coeff_ratio_ep": 0.873,
+        "sky_view_ratio_nza": 0.862,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "up_w0",
+        "kind": "wall",
+        "az": 0,
+        "area_m2": 36,
+        "beam_kwh_m2": {
+          "nza_open": 8.3,
+          "ep_open": 9.2,
+          "nza": 8.3,
+          "ep": 9.2
+        },
+        "beam_sunlit_fraction": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_diffuse_ratio": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_ir_coeff_ratio_ep": 1,
+        "sky_view_ratio_nza": 1,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "up_g0",
+        "kind": "glazing",
+        "az": 0,
+        "area_m2": 24,
+        "beam_kwh_m2": {
+          "nza_open": 8.3,
+          "ep_open": 9.2,
+          "nza": 8.3,
+          "ep": 9.2
+        },
+        "beam_sunlit_fraction": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_diffuse_ratio": {
+          "nza": 1,
+          "ep": 1,
+          "diff": 0
+        },
+        "sky_ir_coeff_ratio_ep": 0.999,
+        "sky_view_ratio_nza": 1,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "up_w270",
+        "kind": "wall",
+        "az": 270,
+        "area_m2": 18,
+        "beam_kwh_m2": {
+          "nza_open": 385.6,
+          "ep_open": 385.6,
+          "nza": 254.8,
+          "ep": 266.8
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.661,
+          "ep": 0.692,
+          "diff": -0.031
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.632,
+          "ep": 0.617,
+          "diff": 0.014
+        },
+        "sky_ir_coeff_ratio_ep": 0.648,
+        "sky_view_ratio_nza": 0.711,
+        "gate_B1": false,
+        "gate_B2": true,
+        "gate_B3": true
+      },
+      {
+        "surface": "up_g270",
+        "kind": "glazing",
+        "az": 270,
+        "area_m2": 12,
+        "beam_kwh_m2": {
+          "nza_open": 385.6,
+          "ep_open": 385.6,
+          "nza": 254.8,
+          "ep": 239.2
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.661,
+          "ep": 0.62,
+          "diff": 0.04
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.632,
+          "ep": 0.562,
+          "diff": 0.07
+        },
+        "sky_ir_coeff_ratio_ep": 0.609,
+        "sky_view_ratio_nza": 0.711,
+        "gate_B1": false,
+        "gate_B2": false,
+        "gate_B3": false
+      },
+      {
+        "surface": "up_roof",
+        "kind": "roof",
+        "az": null,
+        "area_m2": 200,
+        "beam_kwh_m2": {
+          "nza_open": 737.8,
+          "ep_open": 739.5,
+          "nza": 699.8,
+          "ep": 700.8
+        },
+        "beam_sunlit_fraction": {
+          "nza": 0.949,
+          "ep": 0.948,
+          "diff": 0.001
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.946,
+          "ep": 0.944,
+          "diff": 0.003
+        },
+        "sky_ir_coeff_ratio_ep": 0.951,
+        "sky_view_ratio_nza": 0.958,
+        "gate_B1": true,
+        "gate_B2": true,
+        "gate_B3": true
+      }
+    ],
+    "facades": [
+      {
+        "zone": "lo",
+        "az": 180,
+        "beam_sunlit_fraction": {
+          "nza": 0.458,
+          "ep": 0.471
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.311,
+          "ep": 0.308
+        }
+      },
+      {
+        "zone": "lo",
+        "az": 90,
+        "beam_sunlit_fraction": {
+          "nza": 0.833,
+          "ep": 0.838
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.79,
+          "ep": 0.796
+        }
+      },
+      {
+        "zone": "lo",
+        "az": 270,
+        "beam_sunlit_fraction": {
+          "nza": 0.534,
+          "ep": 0.54
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.579,
+          "ep": 0.523
+        }
+      },
+      {
+        "zone": "up",
+        "az": 180,
+        "beam_sunlit_fraction": {
+          "nza": 0.611,
+          "ep": 0.629
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.429,
+          "ep": 0.433
+        }
+      },
+      {
+        "zone": "up",
+        "az": 90,
+        "beam_sunlit_fraction": {
+          "nza": 0.898,
+          "ep": 0.901
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.834,
+          "ep": 0.836
+        }
+      },
+      {
+        "zone": "up",
+        "az": 270,
+        "beam_sunlit_fraction": {
+          "nza": 0.661,
+          "ep": 0.663
+        },
+        "sky_diffuse_ratio": {
+          "nza": 0.632,
+          "ep": 0.595
+        }
+      }
+    ],
+    "zones": [
+      {
+        "zone": "lo",
+        "heating_kwh": {
+          "nza_open": 5971,
+          "nza": 10880,
+          "ep_open": 5920,
+          "ep": 10791
+        },
+        "cooling_kwh": {
+          "nza_open": 8239,
+          "nza": 5006,
+          "ep_open": 8466,
+          "ep": 5031
+        },
+        "delta_heating_kwh": {
+          "nza": 4908,
+          "ep": 4870
+        },
+        "delta_cooling_kwh": {
+          "nza": -3233,
+          "ep": -3435
+        },
+        "gate_B4": true
+      },
+      {
+        "zone": "up",
+        "heating_kwh": {
+          "nza_open": 11253,
+          "nza": 14416,
+          "ep_open": 11209,
+          "ep": 14305
+        },
+        "cooling_kwh": {
+          "nza_open": 12389,
+          "nza": 9066,
+          "ep_open": 12552,
+          "ep": 9169
+        },
+        "delta_heating_kwh": {
+          "nza": 3163,
+          "ep": 3096
+        },
+        "delta_cooling_kwh": {
+          "nza": -3322,
+          "ep": -3383
+        },
+        "gate_B4": true
+      }
+    ]
+  }
+]

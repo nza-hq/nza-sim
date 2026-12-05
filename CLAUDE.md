@@ -259,7 +259,10 @@ which of these scope items they affect.
 - Operable envelope operation (Operation)
 - Permanent vents — passive envelope features in Building, not
   mechanical ventilation
-- Renewables (PV, solar thermal) — queued for a follow-up brief
+- Solar thermal — queued for a follow-up brief (solar PV: Brief 131,
+  PVWatts v5 in `thermal/engine/pv.ts`, Simulate v2 only; carbon, cost
+  and peak demand in `carbon.ts` / `peak.ts` from stated factors and
+  tariffs, labelled with their source)
 - Heat networks at the network level (district heat / district cooling
   are modelled as sources with an efficiency + loss factor; network-
   side modelling is out of scope)

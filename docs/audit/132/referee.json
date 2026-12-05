@@ -1,0 +1,444 @@
+{
+ "energyplus": "25.2",
+ "weather": {
+  "file": "london_sjp.epw",
+  "sha256": "0f082af32d57132475c5ed2f05245aa6608d3420ddad098ada73dddb7760776f"
+ },
+ "gate": {
+  "annual_loss_pct": 3,
+  "free_mean_air_k": 0.3,
+  "free_max_air_k": 0.5,
+  "heated_fall_pct": 5
+ },
+ "checks": [
+  {
+   "what": "free: store hw annual loss, kWh",
+   "nza": 460.9,
+   "ep": 461.1,
+   "diff": -0.05,
+   "gate": "±3 %",
+   "pass": true
+  },
+  {
+   "what": "free: pipe secondary annual loss, kWh",
+   "nza": 2096.2,
+   "ep": 2096,
+   "diff": 0.01,
+   "gate": "±3 %",
+   "pass": true
+  },
+  {
+   "what": "heated: store hw annual loss, kWh",
+   "nza": 425.8,
+   "ep": 426.1,
+   "diff": -0.05,
+   "gate": "±3 %",
+   "pass": true
+  },
+  {
+   "what": "heated: pipe secondary annual loss, kWh",
+   "nza": 2010.4,
+   "ep": 2009.8,
+   "diff": 0.03,
+   "gate": "±3 %",
+   "pass": true
+  },
+  {
+   "what": "free: west mean air, °C",
+   "nza": 22.12,
+   "ep": 22.09,
+   "diff": 0.03,
+   "gate": "±0.3 K",
+   "pass": true
+  },
+  {
+   "what": "free: west highest air, °C",
+   "nza": 37.73,
+   "ep": 37.74,
+   "diff": -0.01,
+   "gate": "±0.5 K",
+   "pass": true
+  },
+  {
+   "what": "free: middle mean air, °C",
+   "nza": 23.73,
+   "ep": 23.65,
+   "diff": 0.07,
+   "gate": "±0.3 K",
+   "pass": true
+  },
+  {
+   "what": "free: middle highest air, °C",
+   "nza": 40.59,
+   "ep": 40.68,
+   "diff": -0.09,
+   "gate": "±0.5 K",
+   "pass": true
+  },
+  {
+   "what": "free: east mean air, °C",
+   "nza": 25.59,
+   "ep": 25.59,
+   "diff": 0,
+   "gate": "±0.3 K",
+   "pass": true
+  },
+  {
+   "what": "free: east highest air, °C",
+   "nza": 40.03,
+   "ep": 40.1,
+   "diff": -0.08,
+   "gate": "±0.5 K",
+   "pass": true
+  },
+  {
+   "what": "heated: west fall in heating with the losses, kWh",
+   "nza": 228.5,
+   "ep": 230.5,
+   "diff": -0.88,
+   "gate": "±5 %",
+   "pass": true
+  },
+  {
+   "what": "heated: middle fall in heating with the losses, kWh",
+   "nza": 35.8,
+   "ep": 37,
+   "diff": -3.36,
+   "gate": "±5 %",
+   "pass": true
+  },
+  {
+   "what": "heated: east fall in heating with the losses, kWh",
+   "nza": 913.1,
+   "ep": 910.8,
+   "diff": 0.26,
+   "gate": "±5 %",
+   "pass": true
+  }
+ ],
+ "all_pass": true,
+ "reported_not_gated": {
+  "no_loss_gap": [
+   {
+    "zone": "west",
+    "nza_heating_kwh": 1227.5,
+    "ep_heating_kwh": 1230.8
+   },
+   {
+    "zone": "middle",
+    "nza_heating_kwh": 826.4,
+    "ep_heating_kwh": 837.8
+   },
+   {
+    "zone": "east",
+    "nza_heating_kwh": 1242.5,
+    "ep_heating_kwh": 1240.3
+   }
+  ],
+  "free_no_loss": [
+   {
+    "zone": "west",
+    "nza_mean": 20.45,
+    "ep_mean": 20.4,
+    "nza_max": 36.58,
+    "ep_max": 36.55
+   },
+   {
+    "zone": "middle",
+    "nza_mean": 22.1,
+    "ep_mean": 22.03,
+    "nza_max": 39.44,
+    "ep_max": 39.53
+   },
+   {
+    "zone": "east",
+    "nza_mean": 20.33,
+    "ep_mean": 20.35,
+    "nza_max": 36.58,
+    "ep_max": 36.68
+   }
+  ],
+  "ep_heaters": {
+   "free": {
+    "Z1_STORE_HW_HW": {
+     "heating_kwh": 461.1141308204115,
+     "loss_kwh": -461.1141308204115,
+     "mean_tank_c": 59.999999742829075
+    },
+    "Z3_PIPE_HW_SECONDARY": {
+     "heating_kwh": 2095.962590047338,
+     "loss_kwh": -2095.9625900473384,
+     "mean_tank_c": 57.49999994282319
+    }
+   },
+   "heated": {
+    "Z1_STORE_HW_HW": {
+     "heating_kwh": 426.0702560810431,
+     "loss_kwh": -426.0702560810431,
+     "mean_tank_c": 59.99999968713846
+    },
+    "Z3_PIPE_HW_SECONDARY": {
+     "heating_kwh": 2009.7707731490468,
+     "loss_kwh": -2009.7707731490468,
+     "mean_tank_c": 57.49999993657155
+    }
+   }
+  }
+ },
+ "runs": {
+  "free": {
+   "rooms": [
+    {
+     "zone": "west",
+     "nza": {
+      "heating_kwh": 0,
+      "mean_air_c": 22.119634322620257,
+      "max_air_c": 37.73343098935518
+     },
+     "ep": {
+      "heating_kwh": 0,
+      "mean_air_c": 22.093779109589118,
+      "max_air_c": 37.739
+     }
+    },
+    {
+     "zone": "middle",
+     "nza": {
+      "heating_kwh": 0,
+      "mean_air_c": 23.725726945226945,
+      "max_air_c": 40.58641284526517
+     },
+     "ep": {
+      "heating_kwh": 0,
+      "mean_air_c": 23.654302625570676,
+      "max_air_c": 40.68
+     }
+    },
+    {
+     "zone": "east",
+     "nza": {
+      "heating_kwh": 0,
+      "mean_air_c": 25.59418185435962,
+      "max_air_c": 40.025030438950864
+     },
+     "ep": {
+      "heating_kwh": 0,
+      "mean_air_c": 25.59176130136987,
+      "max_air_c": 40.103
+     }
+    }
+   ],
+   "losses": [
+    {
+     "id": "hw",
+     "kind": "store",
+     "zone_id": "west",
+     "kwh": 460.8777824081195
+    },
+    {
+     "id": "secondary",
+     "kind": "pipe",
+     "zone_id": "east",
+     "kwh": 2096.2122521685687
+    }
+   ],
+   "ep_heaters": {
+    "Z1_STORE_HW_HW": {
+     "heating_kwh": 461.1141308204115,
+     "loss_kwh": -461.1141308204115,
+     "mean_tank_c": 59.999999742829075
+    },
+    "Z3_PIPE_HW_SECONDARY": {
+     "heating_kwh": 2095.962590047338,
+     "loss_kwh": -2095.9625900473384,
+     "mean_tank_c": 57.49999994282319
+    }
+   },
+   "warnings": 3,
+   "severe": 0,
+   "notes": [
+    "Wind: the site states no terrain or exposure, so EnergyPlus scales the wind to each surface's height as for suburbs (its own default).",
+    "Hot water stores and pipework: each in its room as EnergyPlus's own water heater (WaterHeater:Mixed, stand-alone) held at the water's temperature, with its loss coefficient to the room and all of the loss to the room's air, as the hourly run has it. Its heating energy is the loss.",
+    "Energy: EnergyPlus gives each room's heating and cooling; the fuel and electricity come from those through the systems' stated efficiencies, the same conversion the hourly run uses. Lighting, equipment, hot water, pumps and fans are the same inputs in both."
+   ]
+  },
+  "heated": {
+   "rooms": [
+    {
+     "zone": "west",
+     "nza": {
+      "heating_kwh": 998.9897279477096,
+      "mean_air_c": 24.999363450867925,
+      "max_air_c": 37.73343098935518
+     },
+     "ep": {
+      "heating_kwh": 1000.2850159999987,
+      "mean_air_c": 24.976083561643907,
+      "max_air_c": 37.739
+     }
+    },
+    {
+     "zone": "middle",
+     "nza": {
+      "heating_kwh": 790.6543882959742,
+      "mean_air_c": 26.201461964474564,
+      "max_air_c": 40.58641284526517
+     },
+     "ep": {
+      "heating_kwh": 800.7926980000012,
+      "mean_air_c": 26.140648287671212,
+      "max_air_c": 40.68
+     }
+    },
+    {
+     "zone": "east",
+     "nza": {
+      "heating_kwh": 329.33971259790013,
+      "mean_air_c": 26.899822193611396,
+      "max_air_c": 40.025030438950864
+     },
+     "ep": {
+      "heating_kwh": 329.5146630000005,
+      "mean_air_c": 26.904932762557106,
+      "max_air_c": 40.103
+     }
+    }
+   ],
+   "losses": [
+    {
+     "id": "hw",
+     "kind": "store",
+     "zone_id": "west",
+     "kwh": 425.8410780144715
+    },
+    {
+     "id": "secondary",
+     "kind": "pipe",
+     "zone_id": "east",
+     "kwh": 2010.4316818797338
+    }
+   ],
+   "ep_heaters": {
+    "Z1_STORE_HW_HW": {
+     "heating_kwh": 426.0702560810431,
+     "loss_kwh": -426.0702560810431,
+     "mean_tank_c": 59.99999968713846
+    },
+    "Z3_PIPE_HW_SECONDARY": {
+     "heating_kwh": 2009.7707731490468,
+     "loss_kwh": -2009.7707731490468,
+     "mean_tank_c": 57.49999993657155
+    }
+   },
+   "warnings": 2,
+   "severe": 0,
+   "notes": [
+    "Wind: the site states no terrain or exposure, so EnergyPlus scales the wind to each surface's height as for suburbs (its own default).",
+    "Hot water stores and pipework: each in its room as EnergyPlus's own water heater (WaterHeater:Mixed, stand-alone) held at the water's temperature, with its loss coefficient to the room and all of the loss to the room's air, as the hourly run has it. Its heating energy is the loss.",
+    "Energy: EnergyPlus gives each room's heating and cooling; the fuel and electricity come from those through the systems' stated efficiencies, the same conversion the hourly run uses. Lighting, equipment, hot water, pumps and fans are the same inputs in both."
+   ]
+  },
+  "heated_none": {
+   "rooms": [
+    {
+     "zone": "west",
+     "nza": {
+      "heating_kwh": 1227.480057508566,
+      "mean_air_c": 24.264511770607214,
+      "max_air_c": 36.577954842241596
+     },
+     "ep": {
+      "heating_kwh": 1230.8065889999978,
+      "mean_air_c": 24.229477625570787,
+      "max_air_c": 36.548
+     }
+    },
+    {
+     "zone": "middle",
+     "nza": {
+      "heating_kwh": 826.4073933956539,
+      "mean_air_c": 25.454695387809704,
+      "max_air_c": 39.43960669402232
+     },
+     "ep": {
+      "heating_kwh": 837.7897149999995,
+      "mean_air_c": 25.393462100456613,
+      "max_air_c": 39.534
+     }
+    },
+    {
+     "zone": "east",
+     "nza": {
+      "heating_kwh": 1242.4757037731679,
+      "mean_air_c": 24.16883619346893,
+      "max_air_c": 36.57772787073835
+     },
+     "ep": {
+      "heating_kwh": 1240.2894150000006,
+      "mean_air_c": 24.183395890410925,
+      "max_air_c": 36.683
+     }
+    }
+   ],
+   "losses": [],
+   "ep_heaters": {},
+   "warnings": 2,
+   "severe": 0,
+   "notes": [
+    "Wind: the site states no terrain or exposure, so EnergyPlus scales the wind to each surface's height as for suburbs (its own default).",
+    "Energy: EnergyPlus gives each room's heating and cooling; the fuel and electricity come from those through the systems' stated efficiencies, the same conversion the hourly run uses. Lighting, equipment, hot water, pumps and fans are the same inputs in both."
+   ]
+  },
+  "free_none": {
+   "rooms": [
+    {
+     "zone": "west",
+     "nza": {
+      "heating_kwh": 0,
+      "mean_air_c": 20.45255580156211,
+      "max_air_c": 36.57795484224158
+     },
+     "ep": {
+      "heating_kwh": 0,
+      "mean_air_c": 20.39984977168948,
+      "max_air_c": 36.548
+     }
+    },
+    {
+     "zone": "middle",
+     "nza": {
+      "heating_kwh": 0,
+      "mean_air_c": 22.103048621708936,
+      "max_air_c": 39.43960669402232
+     },
+     "ep": {
+      "heating_kwh": 0,
+      "mean_air_c": 22.02748915525112,
+      "max_air_c": 39.534
+     }
+    },
+    {
+     "zone": "east",
+     "nza": {
+      "heating_kwh": 0,
+      "mean_air_c": 20.325891428214913,
+      "max_air_c": 36.577727870738336
+     },
+     "ep": {
+      "heating_kwh": 0,
+      "mean_air_c": 20.34638093607309,
+      "max_air_c": 36.683
+     }
+    }
+   ],
+   "losses": [],
+   "ep_heaters": {},
+   "warnings": 3,
+   "severe": 0,
+   "notes": [
+    "Wind: the site states no terrain or exposure, so EnergyPlus scales the wind to each surface's height as for suburbs (its own default).",
+    "Energy: EnergyPlus gives each room's heating and cooling; the fuel and electricity come from those through the systems' stated efficiencies, the same conversion the hourly run uses. Lighting, equipment, hot water, pumps and fans are the same inputs in both."
+   ]
+  }
+ }
+}

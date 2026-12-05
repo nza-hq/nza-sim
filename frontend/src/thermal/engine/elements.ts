@@ -164,6 +164,11 @@ export function opaqueElement(args: {
   layers: Layer[]; stated_u: number | null; emissivity: number | null; path: string
   /** Brief 124: a finish on the inside face (carpet, a suspended ceiling), added after the stated U is met, so it adds its resistance. */
   inside_finish?: Layer[]
+  /**
+   * Brief 133: layers outside the construction against the ground (ISO 13370 Annex F's virtual layer and soil), added
+   * after the stated U is met, so they add their resistance. Ground elements only.
+   */
+  outer_layers?: Layer[]
 }): Element {
   const { id, area_m2, tilt_deg, boundary, path } = args
   if (!(area_m2 > 0)) throw new ElementError('area must be > 0', `${path}.area_m2`)
@@ -184,6 +189,13 @@ export function opaqueElement(args: {
     const f = want / lr
     for (const s of segs) if (s.layer === li) s.r *= f
     u = args.stated_u
+  }
+  const outer = args.outer_layers ?? []
+  if (outer.length) {
+    if (boundary !== 'ground') throw new ElementError('layers outside the construction are for the ground only', `${path}.outer_layers`)
+    const os = layerSegments(outer, `${path}.ground`).map((g) => ({ ...g, layer: -1 - g.layer }))
+    segs.unshift(...os)
+    u = 1 / (1 / u + os.reduce((t, g) => t + g.r, 0))
   }
   const fin = args.inside_finish ?? []
   if (fin.length) {

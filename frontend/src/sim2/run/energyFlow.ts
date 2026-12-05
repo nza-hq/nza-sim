@@ -12,6 +12,7 @@
  * served less the electricity used). Cooling is drawn as today's chart draws it: the electricity in, the cooling given out.
  */
 import type { Summary } from './seam'
+import { latentEndUse } from '../../thermal/engine/systems'
 
 type Energy = Extract<NonNullable<Summary['energy']>, { ok: true }>
 export type FlowNode = { id: string; label: string; type: 'source' | 'system' | 'building' | 'end_use' | 'waste' | 'recovered'; metric?: string }
@@ -27,6 +28,8 @@ const FUEL_STYLE: Record<string, string> = { electricity: 'electricity', gas: 'g
 const END: Record<string, { id: string; label: string; type: FlowNode['type']; style: string }> = {
   heating: { id: 'space_heat', label: 'Space Heating', type: 'building', style: 'heating' },
   cooling: { id: 'space_cool', label: 'Space Cooling', type: 'end_use', style: 'cooling' },
+  cooling_latent: { id: 'dry_del', label: 'Drying the air', type: 'end_use', style: 'cooling' },
+  humidification: { id: 'humid_del', label: 'Humidifying the air', type: 'end_use', style: 'heating' },
   dhw: { id: 'dhw_del', label: 'Hot Water', type: 'end_use', style: 'dhw' },
   lighting: { id: 'light_del', label: 'Light', type: 'end_use', style: 'electricity' },
   small_power: { id: 'equip_del', label: 'Equipment', type: 'end_use', style: 'electricity' },
@@ -34,11 +37,16 @@ const END: Record<string, { id: string; label: string; type: FlowNode['type']; s
   pumps: { id: 'moving', label: 'Moving air and water', type: 'end_use', style: 'air' },
   dhw_circulation: { id: 'moving', label: 'Moving air and water', type: 'end_use', style: 'air' },
   auxiliary: { id: 'aux_del', label: 'Other electrical', type: 'end_use', style: 'electricity' },
+  // Brief 132: heat lost from stores and pipes (part of it warms rooms; the panel says how much).
+  dhw_storage_loss: { id: 'dist_loss', label: 'Store and pipe losses', type: 'waste', style: 'waste' },
+  dhw_distribution_loss: { id: 'dist_loss', label: 'Store and pipe losses', type: 'waste', style: 'waste' },
+  heating_distribution_loss: { id: 'dist_loss', label: 'Store and pipe losses', type: 'waste', style: 'waste' },
 }
 /** The node an end use's energy passes through when no system is listed for it (today's 'lighting', 'small_power'). */
 const VIA: Record<string, string> = {
-  heating: 'Other heating', cooling: 'Other cooling', dhw: 'Other hot water', lighting: 'Lighting', small_power: 'Small Power',
+  heating: 'Other heating', cooling: 'Other cooling', cooling_latent: 'Other drying', humidification: 'Other humidifying', dhw: 'Other hot water', lighting: 'Lighting', small_power: 'Small Power',
   fans: 'Fans', pumps: 'Pumps', dhw_circulation: 'Hot water pump', auxiliary: 'Other loads',
+  dhw_storage_loss: 'Hot water store', dhw_distribution_loss: 'Hot water circulation', heating_distribution_loss: 'Heating pipework',
 }
 /** Today's chart's prefixes (sh_ sc_ dhw_ vent_), so a click finds the same section. */
 const PREFIX: Record<string, string> = { heating: 'sh_', cooling: 'sc_', dhw: 'dhw_', lighting: 'light_' }
@@ -70,15 +78,23 @@ export function energyFlow(e: Energy): SystemsFlow {
     const id = `${PREFIX[s.service] ?? `${s.service}_`}${s.id}`
     node({ id, label: s.label, type: 'system', metric: metric(s.service, s.fuel, s.efficiency) })
     link(src(s.fuel), id, s.fuel_kwh, FUEL_STYLE[s.fuel] ?? 'default')
-    listed.set(`${s.service}|${s.fuel}`, (listed.get(`${s.service}|${s.fuel}`) ?? 0) + s.fuel_kwh)
+    // Brief 135 (M6): the latent part of its fuel is the end uses' 'cooling_latent' / 'humidification' line.
+    const lf = s.latent_fuel_kwh ?? 0
+    listed.set(`${s.service}|${s.fuel}`, (listed.get(`${s.service}|${s.fuel}`) ?? 0) + s.fuel_kwh - lf)
     link(id, end(s.service).id, s.served_kwh, t.style)
+    const served = s.served_kwh + (s.latent_kwh ?? 0)
+    if (s.latent_fuel_kwh != null) {
+      const lu = latentEndUse(s.service)
+      listed.set(`${lu}|${s.fuel}`, (listed.get(`${lu}|${s.fuel}`) ?? 0) + lf)
+      link(id, end(lu).id, s.latent_kwh ?? 0, END[lu]!.style)
+    }
     if (s.service === 'heating' || s.service === 'dhw') {
-      if (s.fuel_kwh - s.served_kwh > 0.5) {
+      if (s.fuel_kwh - served > 0.5) {
         node({ id: 'losses', label: 'Losses at the plant', type: 'waste' })
-        link(id, 'losses', s.fuel_kwh - s.served_kwh, 'waste')
-      } else if (s.served_kwh - s.fuel_kwh > 0.5) {
+        link(id, 'losses', s.fuel_kwh - served, 'waste')
+      } else if (served - s.fuel_kwh > 0.5) {
         node({ id: 'ambient', label: 'Heat taken from outside', type: 'recovered' })
-        link('ambient', id, s.served_kwh - s.fuel_kwh, 'recovered')
+        link('ambient', id, served - s.fuel_kwh, 'recovered')
       }
     }
   }
