@@ -515,6 +515,11 @@ export function explain(path: string, message: string, doc: ModelDocument | null
     const owner = path.startsWith('zones') ? `Daylight in ${zoneName(doc, dl![1])}` : path.startsWith('system_groups') ? `The lighting system "${doc?.system_groups[Number(dl![1])]?.label || doc?.system_groups[Number(dl![1])]?.id}"` : dlp ? `The lighting "${profileLabel(doc, dlp[1])}"` : 'The weather file'
     return { path, what: `${owner} (${path.split('.').slice(1).join('.') || path}): ${message}.` }
   }
+  // 3 Dec 2026 (student tower): the engine names the zone by its id ("z9") and "the control map"; say the room and the step.
+  const ow = path.match(/^zones\[(\d+)\]$/)
+  if (ow && message.includes('has opening windows')) {
+    return { path, what: `The windows in ${zoneName(doc, ow[1])} open, but nothing says when. On Controls, give its space type a window rule (who opens them and when), or make its glazing type one that does not open.` }
+  }
   const dt = path.match(/^profiles\[(\d+)\]\.day_types\.(\w+)$/)
   if (dt) return { path, what: `The schedule "${profileLabel(doc, dt[1])}", ${message.replace(/^\w+ hour/, (x) => `${x.split(' ')[0]}, hour`)}.` }
   for (const [re, f] of WORDS) {

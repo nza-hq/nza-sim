@@ -209,6 +209,14 @@ Linzie, 3 Dec 22:15 (overnight test builds): "can we calculate overheating … g
 - **Heating-season lock-out on window rules** (`ControlEntry.open_min_outdoor_c`, `airflow.ts`, Controls step "Shut below outdoor"): refereed on the classroom against EnergyPlus's airflow network (venting availability from the weather file): heating 1,079 vs 1,101 kWh. Teaching block at 12 °C: heating 17.6 vs EnergyPlus 18.2 MWh (109 without), 41 vs 37 classrooms fail.
 - **The 37 vs 30 gap, found and closed (EnergyPlus side):** the EnergyPlus translator lays every partition and interzone floor/ceiling out at azimuth 0, so in rooms with many partitions (the corridors) EnergyPlus's approximate view factors could not close ("FixViewFactors … unenclosed zone") and its inside long-wave leaked 7.9 MWh a year in four corridors, leaving EnergyPlus about 0.3 K cool. `toEnergyPlus.ts` now gives every zone `ZoneProperty:UserViewFactors:BySurfaceName` with F_ij = A_j/ΣA (the hourly run's own area-weighted star; reciprocal, rows sum to 1), labelled in the notes. Constant-weather gap 0.57 → 0.25 K; teaching block base case now 37 failing classrooms vs EnergyPlus 36 (was 30), heating 108.9 vs 103.2 MWh. This changes EnergyPlus figures for every building; the tower's 243-zone run had no such warning (bedroom peaks within 0.2 K). Remaining ~0.25 K not yet attributed (Rule 13).
 - Not done: DSY weather (CIBSE-licensed); bridging 4× too high on this block waits for PR #85. #86 (office: blinds) conflicts in the glazing loop; agreed #86 first, then #87 combined (frame shades first, blind closes on the shaded sun).
+## 🔧 Student tower stress test — IN REVIEW 3 Dec 2026 on `sim2/student-tower` (includes PR #85's bridging fix)
+
+- Shape: "Copy floor up" copies the active floor N times (new rooms, zones, windows; space types and systems kept).
+- `thermal/engine/tm59.ts`: TM59 Criteria A/B, mechanical 26 °C and corridor 28 °C tests over hourly results (not on screen yet). `comfort.ts` cherry-picked from `sim2/overheating-bb101`.
+- Fixes: false "no space type states hot water" note on stacked plans; the opening-windows-without-a-rule refusal names the room and Controls.
+- Example: `scripts/example_student_tower_plan.mts` (Calder Court, 243 zones), runner `student_tower_run.mts`, `student_tower_tm59.mts`; plan in `docs/examples/student_tower.plan.json`.
+- Checked: fabric 39.5 vs EnergyPlus 39.6 MWh; steady 0 °C within 0.4 %; bridging 235 vs 239 W/K by hand. Report: project files `nza-sim/overnight-dec/student_tower.md`.
+- Known issues: MVHR summer bypass refused by the engine; Spaces level has no fresh air for MVHR buildings; instant estimate omits mechanical ventilation and windows.
 
 ## 🔧 Brief 127: the results explorer (Explore tab): IN REVIEW 19 Nov 2026 on `sim2/127-results-explorer`
 

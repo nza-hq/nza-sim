@@ -614,3 +614,14 @@ describe('Brief 125: the outside film in the run', () => {
     expect(f.summary.method_notes).toEqual([])
   }, 60000)
 })
+
+describe('explain: opening windows without a rule (3 Dec 2026, student tower)', () => {
+  it('names the room and the Controls step, not the zone id and the control map', async () => {
+    const { explain } = await import('../seam')
+    const doc = { zones: [{ name: 'Lobby' }, { name: 'Plant room' }] } as never
+    const m = explain('zones[1]', 'zone "z9" has opening windows: give it a window rule on the control map', doc)
+    expect(m.what).toContain('"Plant room"')
+    expect(m.what).toContain('On Controls')
+    expect(m.what).not.toContain('z9')
+  })
+})

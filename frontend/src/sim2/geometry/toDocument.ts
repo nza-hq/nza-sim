@@ -199,7 +199,11 @@ function buildStacked(plan0: Plan, floors: PlanFloor[]): Built {
     ok: res.success,
     issues: res.success ? [] : res.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
     bands: Object.assign({}, ...subs.map((s) => s.bands ?? {})),
-    notes: [...new Set([...notes, ...subs.flatMap((s, k) => s.notes.map((n) => (/^(A window|\d+ window)|separate parts|m of side/.test(n) ? `${floors[k]!.name}: ${n}` : n)))])],
+    // 3 Dec 2026 (student tower): each floor is built with its own rooms, so a floor with no bedrooms said "no space type
+    // states how much [hot water] is used" while the floors above did. That note is the building's: kept only if no room
+    // anywhere states hot water use.
+    notes: [...new Set([...notes, ...subs.flatMap((s, k) => s.notes.map((n) => (/^(A window|\d+ window)|separate parts|m of side/.test(n) ? `${floors[k]!.name}: ${n}` : n)))])]
+      .filter((n) => !(n.startsWith('Hot water: a system is given but no space type states how much is used') && rooms.some((r) => { const sp = plan0.spaces.find((x) => x.id === r.space); return sp?.hot_water_basis != null && sp.hot_water_litres != null && sp.hot_water_litres > 0 }))),
     totals: {
       zones: zones.filter((z) => z.use_type !== 'loft').length, rooms: rooms.length, floor_m2: r3(add('floor_m2')),
       walls: add('walls'), wall_net_m2: r3(add('wall_net_m2')), glazing: add('glazing'), glazing_m2: r3(add('glazing_m2')), windows: add('windows'),
@@ -246,7 +250,7 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
     const t = typeOf.get(type)
     if (!t) return { key: 'unassigned:external_wall' }
     const key = t.construction ?? (t.id === firstType(plan, t.element) ? `unassigned:${UNSET[t.element]}` : `unassigned:${UNSET[t.element]}:${t.id}`)
-    return t.u != null ? { key, u_value_override: t.u } : { key }
+    return { key, ...(t.u != null ? { u_value_override: t.u } : {}), ...(t.element === 'glazing' && t.g != null ? { g_value_override: t.g } : {}) }
   }
   const gOf = (type: string) => construction(typeOf.get(type)?.construction)?.g ?? null
   for (const w of crossing(plan)) notes.push(`A window on wall ${w.wall + 1} crosses into the next room; it is counted in the room its middle is in`)
@@ -620,8 +624,9 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
     const entry = (suffix: string, flow_rate: number | null, flow_rate_basis: string | null) => ({
       id: `${v.id}_vent${suffix}`, label: v.name, kind, enabled: true, share_pct: 100,
       flow_rate, flow_rate_basis,
-      // Brief 134: a fan stated by pressure and efficiency replaces the template's SFP (one design power).
-      sfp_w_per_l_s: v.fan && [v.fan.pressure_pa, v.fan.total_efficiency, v.fan.extract_pressure_pa, v.fan.extract_total_efficiency].some((x) => x != null) ? null : t.sfp, ...(v.fan ? { fan: (({ by: _by, ...f }) => f)(v.fan) } : {}), recovery_sensible_pct: t.heat_recovery != null ? r3(t.heat_recovery * 100) : null, legacy_v25: null,
+      // Brief 134: a fan stated by pressure and efficiency replaces the template's SFP (one design power). 3 Dec 2026: a
+      // recovery or fan power typed on the system goes over the template's.
+      sfp_w_per_l_s: v.fan && [v.fan.pressure_pa, v.fan.total_efficiency, v.fan.extract_pressure_pa, v.fan.extract_total_efficiency].some((x) => x != null) ? null : v.sfp ?? t.sfp, ...(v.fan ? { fan: (({ by: _by, ...f }) => f)(v.fan) } : {}), recovery_sensible_pct: ((r) => (r != null ? r3(r * 100) : null))(kind === 'mvhr' ? v.heat_recovery ?? t.heat_recovery : t.heat_recovery), legacy_v25: null,
       ...runs,
     })
     // 19 Nov 2026: the fresh air the space type needs (demand), counted its way; the engine reads each basis itself.
