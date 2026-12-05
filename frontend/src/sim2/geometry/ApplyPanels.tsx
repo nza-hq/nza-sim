@@ -46,9 +46,12 @@ export function ChooseList(props: {
   return (
     <div className="gl-sec ap-choose">
       {nav && (
-        <div className="ap-navby" role="tablist" aria-label="Navigate by">
-          {nav.tabs.map((t) => <button key={t.key} type="button" role="tab" aria-selected={nav.by === t.key} onClick={() => nav.onBy(t.key)} title={t.name}>{t.icon && <Icon name={t.icon} size={18} />}<span>{t.name}</span></button>)}
-        </div>
+        // One dropdown (it was a row of icon tabs; Linzie 25 Nov: "just have it as a dropdown"): rooms, or one kind.
+        <label className="ap-groupby">
+          <select value={nav.by} onChange={(e) => nav.onBy(e.target.value)} aria-label="Show">
+            {nav.tabs.map((t) => <option key={t.key} value={t.key}>{t.name}</option>)}
+          </select>
+        </label>
       )}
       <h3>{nav && nav.by !== 'rooms' ? 'In this project' : 'Choose'} <small>{chosen.size ? `${chosen.size} of ${rows.length} rooms` : nav && nav.by !== 'rooms' ? '' : 'nothing yet'}{chosen.size > 0 && <button type="button" className="ap-link" onClick={props.onNone}>Clear</button>}</small></h3>
       {nav && nav.by !== 'rooms' ? <NavItems sections={nav.sections} rows={rows} chosen={chosen} onChoose={props.onChoose} /> : (
@@ -107,11 +110,16 @@ export function EditName({ name, onRename }: { name: string; onRename?: (name: s
   return <input className="ap-rename" autoFocus defaultValue={name} aria-label="Name" onFocus={(e) => e.currentTarget.select()} onClick={(e) => e.stopPropagation()} onBlur={(e) => done(e.currentTarget.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = name; setEd(false) } }} />
 }
 
+/** Opens the details panel (phase 1, Linzie 19 Nov 2026: choosing only shows the thing on the drawing; the ⤢ beside it
+ * opens its details). Null where there is no panel to open. */
+export const ExpandDetails = createContext<(() => void) | null>(null)
+
 /** The navigator's list: each thing with the rooms it reaches. A tap chooses its rooms (and shows it on the right);
  * Ctrl or Shift adds them to what is chosen. Rooms with none of the kind are listed last, so they can be chosen too. */
 function NavItems({ sections, rows, chosen, onChoose }: { sections: NavSection[]; rows: Row[]; chosen: ReadonlySet<string>; onChoose: (ids: string[], add: boolean) => void }) {
   const tick = (on: boolean, part = false) => <span className={`ap-tick${on ? ' on' : part ? ' part' : ''}`} aria-hidden="true" />
   const nameOf = (id: string) => rows.find((r) => r.id === id)?.name ?? id
+  const expand = useContext(ExpandDetails)
   if (!sections.some((s) => s.items.length || s.onNew || s.add)) return <p className="gl-hint">Nothing of this kind in the project yet.</p>
   return (
     <div className="ap-rows" role="listbox" aria-multiselectable="true" aria-label="Navigate">
@@ -120,13 +128,16 @@ function NavItems({ sections, rows, chosen, onChoose }: { sections: NavSection[]
           {s.title && <div className="ap-navsec">{s.title}</div>}
           {s.items.map((it) => {
             const on = it.rooms.length > 0 && it.rooms.every((id) => chosen.has(id))
+            const pickIt = (add: boolean) => { if (it.choose) it.choose(); else onChoose(it.rooms, add); it.onPick?.() }
             return (
               <div key={it.id} className={`ap-row ap-navit${it.active ? ' active' : ''}`} role="option" aria-selected={on}
-                onClick={(e) => { if (it.choose) it.choose(); else onChoose(it.rooms, e.shiftKey || e.ctrlKey || e.metaKey); it.onPick?.() }}>
+                onClick={(e) => pickIt(e.shiftKey || e.ctrlKey || e.metaKey)}>
                 {tick(on, it.rooms.some((id) => chosen.has(id)))}
                 <Sw s={it.swatch} />
                 <span className="ap-name"><EditName name={it.name} onRename={it.onRename} /><small>{it.rooms.length ? it.rooms.map(nameOf).join(', ') : it.count || it.elsewhere ? '' : 'not used'}{it.elsewhere ? `${it.rooms.length ? '; ' : ''}${it.elsewhere}` : ''}</small></span>
                 <span className="ap-count" title={it.what ? `${it.count} ${it.what}s` : `${it.rooms.length} rooms`}>{it.what ? it.count : it.rooms.length}</span>
+                {expand && <button type="button" className="ap-expand" aria-label={`Open the details of ${it.name}`} title="Open its details"
+                  onClick={(e) => { e.stopPropagation(); if (!it.active) pickIt(false); expand() }}>⤢</button>}
               </div>
             )
           })}
@@ -142,6 +153,8 @@ function NavItems({ sections, rows, chosen, onChoose }: { sections: NavSection[]
 /** Where the Apply bar goes: the middle, over the drawing (Linzie, 17 Nov 00:31: do most of it in the middle). Null:
  * at the foot of the right, as before (the standalone lab, or the middle showing results). */
 export const ApplyBarTarget = createContext<HTMLElement | null>(null)
+/** Brief 128: the selection bar's Clear (chooses nothing). Null: no Clear button. */
+export const ClearChoice = createContext<(() => void) | null>(null)
 
 export type Kind = { key: string; name: string; icon: IconName }
 export type Item = { id: string; name: string; swatch: Swatch; line: string; used: string; removable: boolean }
@@ -173,14 +186,21 @@ export function GivePanel(props: {
 }) {
   const active = props.items.find((x) => x.id === props.active)
   const barTo = useContext(ApplyBarTarget)
+  const expand = useContext(ExpandDetails)
+  const clear = useContext(ClearChoice)
   const g = props.give
   return (
     <aside className="gl-panel gl-right ap-give" aria-label="Give">
       {g && !g.preview && barTo && createPortal(
-        <div className="ap-bar" role="region" aria-label="Apply">
+        // Brief 128: the selection bar: what is chosen, then Apply, Edit (the details), Clear.
+        <div className="ap-bar" role="region" aria-label="Chosen">
           <span className="ap-bar-what">{g.what}{g.now && <small>{g.now}</small>}</span>
           <button type="button" className="gl-btn ap-apply" disabled={!!g.why} onClick={g.onApply} title={g.why ?? g.label}>{g.label}</button>
-          <button type="button" className="ap-link" onClick={g.onAll}>To the whole building</button>
+          <span className="ap-bar-more">
+            {expand && <button type="button" className="ap-link" onClick={expand} title="Open the details of the type in hand">Edit</button>}
+            {clear && !g.why?.startsWith('Choose') && <button type="button" className="ap-link" onClick={clear} title="Choose nothing">Clear</button>}
+            <button type="button" className="ap-link" onClick={g.onAll}>To the whole building</button>
+          </span>
         </div>,
         barTo,
       )}

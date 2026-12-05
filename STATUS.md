@@ -157,6 +157,45 @@ Brief: `docs/briefs/active/135_moisture-and-latent-loads.md`. Referee record: `d
     - The sensible run (`airflow.ts humidityRatio`) uses Magnus from the dew point, for air density, the wet bulb and the window films. The two differ by about 1e-4 kg/kg (mean absolute; bias +6e-5).
   - The moisture paths' air densities also use the Magnus value.
   - A brief of its own should move the sensible run to the one Hyland–Wexler read, with a regression note, because it moves existing numbers slightly.
+## 🔧 Brief 129 left pillar and working profiles — IN REVIEW 25 Nov 2026 on `sim2/four-areas` (PR #80)
+
+Linzie 25 Nov 10:32/10:35: a left pillar exactly like today's NZA Sim, nothing along the top; Site is "Project"; "Group by" just a dropdown; every profile type, window opening included, proven to work in the model; a design system next.
+- Pillar: Projects; Project, Building, Fabric, Profiles, Spaces, Systems, Controls; a line; Results; Library at the bottom (`Sidebar.jsx`, `steps.ts INPUT_STEPS/OUTPUT_STEPS`). The Building view tabs from Brief 128 are gone. Site is named Project and Shape is named Building (ids unchanged); on-screen hints follow.
+- The left list's grouping is one unlabelled dropdown.
+- Engine: hot water may follow a hot water profile (`thermal/engine/hotWater.ts`: `services.dhw.load_shape` may name a schedule profile; yearly total unchanged, shared out by its hours). Before this, the Hot water profile type was offered in the editor but ignored by the run. Systems > Hot water "Used" lists the hot water profiles; `toDocument` writes the profile. Test `hotWaterProfile.test.ts`.
+- Library: window opening template `general_window_opening_day` drafted in `docs/audit/102/library_additions.json` (pending Chris), snapshot regenerated.
+- Proof on the clubhouse (sample Chicago weather; `__tests__/profileProof.ts`, opt-in test `profileTypesProof.test.ts`, script `scripts/sim2_profile_proof.ts`): each type's template moves its figure (occupancy, lighting, equipment, hot water timing, heating and cooling setpoints, window opening, availability). Table in `/mnt/project-files/nza-sim/design-system/profile_proof.json`.
+- Design system proposal for Linzie: https://claude.ai/artifact/6qepSJFap8MVEJK8bhn5YP (not yet built into the code).
+- Checks: vitest 637 passed / 7 skipped; vite build clean; pillar checked in the browser at 1440×900.
+
+## 🔧 Brief 128 four areas and the building canvas — IN REVIEW 25 Nov 2026 on `sim2/four-areas` (off `sim2/phase1-cleanup`)
+
+Linzie 25 Nov 10:11 ("four areas is right … don't take the prototype's full look … NZA Sim"), from the ChatGPT/Codex design review. UI only; no engine, schema or Plan change. Brief `docs/briefs/active/128_four-areas-canvas.md`.
+- Four areas in the sidebar: Site, Building, Library, Results (`steps.ts AREAS/areaOf`, `Sidebar.jsx`); the bottom link is now "NZA library". Building reopens its last view (localStorage `nza-sim.building-view`). `?step=` addresses unchanged.
+- Building's five views (Shape, Fabric, Spaces, Systems, Controls) are a view switch over the canvas (`ModelWorkspace .mw-views`).
+- Results is a new step `results`: whole model, Heat flow / Monthly / Load profiles / Explore; left list "Results for" whole building or a zone. Load profiles and Explore left the Building views (`layout.ts STEP_TABS`, test updated).
+- Group by: the icon tabs are one list (`ApplyPanels.ChooseList .ap-groupby`).
+- Selection bar: what's chosen, Apply (Linzie's word kept, not "Assign"), Edit (opens the details), Clear, To the whole building (`ClearChoice` context).
+- Details lie over the drawing's edge instead of narrowing it (`.mw-over`).
+- 3D "Floors apart": floors lifted, roofs off, every floor's room colours (`Plan3D apart`).
+- Checks: vitest 635 passed / 6 skipped; vite build clean; browser on the clubhouse at 1440×900 (Systems, Results heat flow + load profiles, Spaces floors apart).
+
+## 🔧 Phase 1 clean-up — IN REVIEW 19 Nov 2026 on `sim2/phase1-cleanup` (off `sim2/explore-tab`)
+
+Linzie 19 Nov 19:16 ("Start building phase one"), from the close-out plan (https://claude.ai/artifact/SccdEWHkakPyyQxkhtFX38). UI only; no engine change.
+- No "Results include" switch: the step decides (Fabric the fabric alone, Spaces adds use, Systems/Controls the whole model). Fabric keeps "Rooms at __ °C" in the bar (`ResultsPanel.LevelSwitch`).
+- Status as one chip (`ResultsPanel.StatusChip`): "3 inputs to set", "No weather file", "Run failed"; it opens to the list and the way to fix it (Show on Heat flow, Go to Site).
+- The centre tabs are one "View" dropdown at the end of the results bar (`ModelWorkspace`), wrapping under it when the middle is narrow.
+- Details panel on demand: each step opens with it shut (Shape keeps it); choosing an item only shows it on the drawing; ⤢ beside an item opens its details (`ApplyPanels.ExpandDetails`). Choosing a thing whose rooms are all on another floor moves to that floor (`GeometryLab.toFloorOf`).
+- Flat 3D: no shadows, even light, unlit ground (`Plan3D`).
+- Saving and examples in one row; "Examples" is the one way to open an example (`ModelExamples`).
+- Drawing tool bar and its tip only on Shape; elsewhere Undo/Redo sit in the drawing's corner.
+- Check and Interventions hidden from the navigation until built (`steps.ts SHOWN_STEPS`); their addresses still open the placeholder.
+- Checked: `vitest run` 634 pass; build clean; browser on the clubhouse at 1280×800 (Systems, ⤢ details, 3D caretaker's combi jumps to the first floor, Fabric, Spaces, Site).
+
+## ✅ Merge day: #74, #75, #77, #76 into main — 19 Nov 2026
+
+Linzie 19 Nov 15:27: "merge everything that's been done so far". Merged in order #74 (clubhouse, stacked floors), #75 (step clean-up, saving without sign-in), #77 (inputs), #76 (Explore); 632 tests pass on the combination, build clean; Bridgewater 133.2 on IT15. Fix after the merge: #75's per-step tab lists (`workspace/layout.ts STEP_TABS`) had no 'explore', so the Explore tab showed nowhere; it is now on Systems and Controls beside Load profiles (`workspace/__tests__/layout.test.ts`).
 
 ## 🔧 Brief 127: the results explorer (Explore tab): IN REVIEW 19 Nov 2026 on `sim2/127-results-explorer`
 

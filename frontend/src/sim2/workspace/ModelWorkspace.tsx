@@ -38,6 +38,10 @@ export default function ModelWorkspace({ render, header }: { header?: React.Reac
   const setCentre = (c: CentreTab) => setLayout((l) => ({ ...l, centre: c }))
   // The right closes (Linzie, 17 Nov 00:31: "Shouldn't the right be able to close?"); choosing something opens it again.
   const setRightOpen = (on: boolean) => setLayout((l) => (l.rightOpen === on ? l : { ...l, rightOpen: on }))
+  // Phase 1 (Linzie, 19 Nov 2026 12:44): the details panel is not always there. Choosing something only shows it on the
+  // drawing; the ⤢ button beside an item opens its details. Each step opens with it shut, except Shape, whose panel
+  // holds the drawing's own settings.
+  useEffect(() => { setRightOpen(step === 'shape') }, [step])
 
   // The panes the steps render into (callback refs, so the steps mount once the boxes exist).
   const [left, setLeftEl] = useState<HTMLElement | null>(null)
@@ -52,7 +56,7 @@ export default function ModelWorkspace({ render, header }: { header?: React.Reac
   // A step that comes later has nothing to give, so its right pane stays shut (18 Nov 2026: it showed an empty column).
   // Site (19 Nov 2026) is one page in the middle, so it has no right pane either; nor has Profiles, whose list is on the
   // left and whose profile fills the middle (it was listed twice, left and right).
-  const noRight = !!later || step === 'site' || step === 'profiles'
+  const noRight = !!later || step === 'site' || step === 'profiles' || step === 'results'
   const rightShown = layout.rightOpen && !noRight
 
   return (
@@ -64,34 +68,36 @@ export default function ModelWorkspace({ render, header }: { header?: React.Reac
       </aside>
       <ResizeHandle onResize={setLeft} />
       <section className="flex-1 min-w-0 flex flex-col bg-off-white">
-        <div className="mw-strip flex-shrink-0" ref={setStripEl} hidden={!results} />
-        {tabs.length > 1 && <div className="flex-shrink-0 flex items-center border-b border-light-grey bg-white px-2 pt-2" role="tablist" aria-label="View">
-          {tabs.map((t) => {
-            const on = t.id === centreTab
-            return (
-              <button key={t.id} type="button" role="tab" aria-selected={on} onClick={() => setCentre(t.id)}
-                className={`px-3 py-1.5 text-caption transition-colors border-b-2 -mb-px ${on ? 'border-navy text-navy font-medium' : 'border-transparent text-mid-grey hover:text-navy'}`}>
-                {t.label}
-              </button>
-            )
-          })}
-        </div>}
-        <div className="mw-centre flex-1 min-h-0 relative overflow-hidden" ref={setCentreEl}>
-          {later && (
-            <div className="mw-empty-over"><div className="mw-empty">
-              <h2>{later.title}</h2>
-              <p>{later.text}</p>
-              <p>Today's tool does this on the <Link to={later.to}>{later.page}</Link> page.</p>
-            </div></div>
-          )}
+        {/* Phase 1 (Linzie, 19 Nov 2026): one bar above the middle: the results (or one status chip) and what the middle
+            shows, as one choice with a sensible default (it was a row of tabs under the results). */}
+        <div className="mw-bar flex-shrink-0 flex items-stretch bg-white border-b border-light-grey" hidden={!results && tabs.length <= 1}>
+          <div className="mw-strip flex-1 min-w-0" ref={setStripEl} hidden={!results} />
+          {tabs.length > 1 && <label className="mw-view">
+            <span>View</span>
+            <select value={centreTab} onChange={(e) => setCentre(e.target.value as CentreTab)} aria-label="What the middle shows">
+              {tabs.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+            </select>
+          </label>}
+        </div>
+        {/* Brief 128: the details lie over the drawing's edge instead of narrowing it. */}
+        <div className="flex-1 min-h-0 relative">
+          <div className="mw-centre absolute inset-0 overflow-hidden" ref={setCentreEl}>
+            {later && (
+              <div className="mw-empty-over"><div className="mw-empty">
+                <h2>{later.title}</h2>
+                <p>{later.text}</p>
+                <p>Today's tool does this on the <Link to={later.to}>{later.page}</Link> page.</p>
+              </div></div>
+            )}
+          </div>
+          <aside className={`mw-right mw-over bg-white min-h-0${rightShown ? '' : ' mw-shut'}`} style={{ width: rightShown ? layout.right : 0 }} aria-hidden={!rightShown}>
+            {rightShown && <div className="mw-over-grip"><ResizeHandle onResize={setRight} /></div>}
+            <button type="button" className="mw-close" aria-label="Close the details" title="Close" onClick={() => setRightOpen(false)}>›</button>
+            <div className="mw-slot h-full overflow-hidden" ref={setRightEl} />
+          </aside>
+          {!rightShown && !noRight && <button type="button" className="mw-open" onClick={() => setRightOpen(true)} title="Open the details">‹ Details</button>}
         </div>
       </section>
-      {rightShown && <ResizeHandle onResize={setRight} />}
-      <aside className={`mw-right flex-shrink-0 bg-white border-l border-light-grey min-h-0 overflow-visible relative${rightShown ? '' : ' mw-shut'}`} style={{ width: rightShown ? layout.right : 0 }} aria-hidden={!rightShown}>
-        <button type="button" className="mw-close" aria-label="Close the right panel" title="Close" onClick={() => setRightOpen(false)}>›</button>
-        <div className="mw-slot h-full overflow-hidden" ref={setRightEl} />
-      </aside>
-      {!rightShown && !noRight && <button type="button" className="mw-open" onClick={() => setRightOpen(true)} title="Open the right panel">‹ Details</button>}
       {left && centre && right && strip && render?.({ step, slots: { left, centre, right, strip }, centre: centreTab, setCentre, openRight: () => setRightOpen(true) })}
      </div>
     </div>
