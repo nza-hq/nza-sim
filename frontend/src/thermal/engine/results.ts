@@ -86,7 +86,7 @@ export interface ZoneResults {
   conductances: {
     /** H = U·A per element, W/K, with U the stated (ISO 6946) U the element carries. */
     elements: { surface_id: string; kind: string; area_m2: number; u_w_per_m2k: number; h_w_per_k: number }[]
-    glazing: { surface_id: string; g_value: number; frame_fraction: number; shading_factor: number }[]
+    glazing: { surface_id: string; g_value: number; frame_fraction: number; shading_factor: number; /** Hours the window's blind was closed (3 Dec 2026). */ blind_closed_hours?: number }[]
     infiltration: Infiltration
     /** Each vent's flow per unit wind speed, m³/s per m/s; H = ρc · Σ coefficient · v each hour. */
     vents: { surface_id: string; area_m2: number; cd: number; flow_mode: string; m3s_per_ms: number }[]
@@ -103,7 +103,9 @@ export interface ZoneResults {
    * to the balance. The one exposure; Systems and the translator pass it back to zoneVentilation.
    */
   co2_air?: { m3s: Float64Array; leakage: 'counted' | 'not_counted' }
-  air?: { inflow_kg_per_h: Float64Array; window_open_fraction: Float64Array; hours_windows_open: number; leakage: 'weather' | 'q50_over_20' }
+  air?: { inflow_kg_per_h: Float64Array; window_open_fraction: Float64Array; hours_windows_open: number; leakage: 'weather' | 'q50_over_20'
+    /** True where an extract fan's air is in the room's pressure balance (in inflow_kg_per_h); false for a room with no outside paths, whose fan keeps its own conductance (review F4). */
+    extract_in_balance?: boolean }
   /**
    * Brief 138: openings to other rooms that carry air: the methods (labels shown with the line) and each opening's mean
    * flow (both ways, plus any transfer, m³/h over the year) and hours with flow. The heat is the breakdown's

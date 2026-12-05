@@ -1191,7 +1191,7 @@ export interface InstantEstimate {
 }
 export type InstantResult = { ok: true; estimate: InstantEstimate } | { ok: false; missing: Missing[] }
 
-export const MONTHLY_OPTIONS: MonthlyOptions = { solar: RUN_OPTIONS.solar, glazing_solar: RUN_OPTIONS.glazing_solar ?? 'g_value', internal_gains: 'profiles' }
+export const MONTHLY_OPTIONS: MonthlyOptions = { solar: RUN_OPTIONS.solar, glazing_solar: RUN_OPTIONS.glazing_solar ?? 'g_value', internal_gains: 'profiles', coupling: 'iso13790_zones', ventilation: 'document', outside_film: 'doe2' }
 
 export function instantEstimate(doc: ModelDocument, deps: { weather: WeatherChoice | null; constructions?: readonly LibraryItem[] }): InstantResult {
   const pre = preflight(doc, deps.weather, deps.constructions ?? CONSTRUCTIONS)

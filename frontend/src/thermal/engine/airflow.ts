@@ -433,7 +433,7 @@ export function turbulenceFlow(A: number): number { return 0.5 * A * Math.sqrt(A
 
 interface DocLike {
   building: { air: { method: string; exponent: number | null; single_sided_turbulence: boolean | null }; site: { terrain?: string | null } }
-  zones: { id: string; floor: number; storeys: number; height_m: number; infiltration_q50: number | null; infiltration_ach: number | null; conditioning?: string }[]
+  zones: { id: string; floor: number; storeys: number; height_m: number; infiltration_q50: number | null; infiltration_ach: number | null; conditioning?: string; name?: string }[]
   surfaces: { id: string; kind: string; zone_a: string; zone_b: string; area_m2: number; azimuth_deg: number | null; tilt_deg: number; openings: any[] }[]
   controls: { id: string; target: { kind: string; ref: string }; hours_ref?: string | null; rule: string | null; open_fraction: number | null; open_above_ref: string | null; open_above_c?: number | null; min_open_h: number | null; min_closed_h: number | null; modulation: { full_open_below_dk: number; min_open_above_dk: number; min_fraction: number } | null; open_min_outdoor_c?: number | null }[]
 }
@@ -518,7 +518,7 @@ export function buildAirModels(doc: DocLike, envelopeArea: number[], hoursOf: (r
     let rule: WindowRule | null = null
     if (windows.length) {
       const ci = doc.controls.findIndex((c) => c.target.kind === 'window' && c.target.ref === zone.id)
-      if (ci < 0) throw new AirflowError(`zone "${zone.id}" has opening windows: give it a window rule on the control map`, `${zp}`)
+      if (ci < 0) throw new AirflowError(`"${zone.name || zone.id}" has opening windows: give it a window rule on the control map (Controls, Windows for its space type)`, `${zp}`)
       const c = doc.controls[ci], cp = `controls[${ci}]`
       if (c.rule == null) throw new AirflowError('the window rule: temperature or timetable', `${cp}.rule`)
       if (c.rule === 'adaptive') throw new AirflowError('adaptive window rules are not modelled yet (Brief 115 follow-up); use temperature or timetable', `${cp}.rule`)

@@ -123,7 +123,8 @@ describe('Brief 133: the run and the monthly estimate', () => {
       const r = runModel(doc, W, lib, REFEREE_OPTIONS)
       expect(r.zones[0].annual.heating_kwh).toBe(want[walls][0])
       expect(r.ground).toBeUndefined()
-      expect(runMonthly(doc, W, lib, MONTHLY_OPTIONS).zones[0].heating_kwh).toBe(want[walls][1])
+      // The instant estimate as it was at ab836e7: ISO's fixed outside film (PR 86 made the product's the run's DOE-2 film, Linzie 3 Dec).
+      expect(runMonthly(doc, W, lib, { ...MONTHLY_OPTIONS, outside_film: 'iso6946' }).zones[0].heating_kwh).toBe(want[walls][1])
     }
   })
 

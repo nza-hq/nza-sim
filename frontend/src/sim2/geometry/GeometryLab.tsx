@@ -41,9 +41,9 @@ import { CLOSE_PX, SNAP_PX, createDrawCore } from './ported/drawCore'
 import { type Hit, ccw, labelAt, nearestEdge, squareCut, zoneAt, zoneTint } from './ported/zones'
 import { FinishInfo, FinishRows } from './Finishes'
 import { carpetIn } from './toDocument'
-import { copyFloor, FRESH_AIR_BASES, LIGHTING_BY, type LightingBy, type LuminaireType, lightingBy, roomLuminaires } from './plan'
+import { copyFloor, FRESH_AIR_BASES, LIGHTING_BY, type LightingBy, type LuminaireType, lightingBy, roomLuminaires, roomHeight, floorHeights } from './plan'
 import { roomAsks, roomPeople } from './asks'
-import { ALWAYS, newPlan, AIR_TERRAINS, WINDOW_STYLES, type WindowOpening, type WindowRule, type WindowStyle, type TrickleVent, type BuildingInputs, type DhwInputs, EMITTER_KINDS, type EmitterKind, type EmitterType, isWet, coolingKind, noDhw, FABRIC_ELEMENTS, type FabricElement, noBuildingInputs, type FabricType, type OtherLoadInput, type OwnProfile, type ProfileType, type ProjectInfo, removeFloor, FLOOR_NAMES, isTemperature, tempRange, newOwnProfile, type Plan, type PlanControl, type PlanPumps, CONTROLLERS, MONTHS, monthsText, noPumps, type PlanSystem, SERVICES, type Service, type SpaceType, type Span, USES, type XY, floorsOf, onFloor, allWindows, along, blankZone, compass16, dist, emptyPlan, floorArea, ringArea, profileOf, profilesOfKind, upgradePlan, wallRuns } from './plan'
+import { ALWAYS, newPlan, AIR_TERRAINS, WINDOW_STYLES, type WindowOpening, type WindowRule, type WindowStyle, type TrickleVent, type WindowBlind, type BuildingInputs, type DhwInputs, EMITTER_KINDS, type EmitterKind, type EmitterType, isWet, coolingKind, noDhw, FABRIC_ELEMENTS, type FabricElement, noBuildingInputs, type FabricType, type OtherLoadInput, type OwnProfile, type ProfileType, type ProjectInfo, removeFloor, FLOOR_NAMES, isTemperature, tempRange, newOwnProfile, type Plan, type PlanControl, type PlanPumps, CONTROLLERS, MONTHS, monthsText, noPumps, type PlanSystem, SERVICES, type Service, type SpaceType, type Span, USES, type XY, floorsOf, onFloor, allWindows, along, blankZone, compass16, dist, emptyPlan, floorArea, ringArea, profileOf, profilesOfKind, upgradePlan, wallRuns } from './plan'
 import { ApplyBarTarget, ChooseList, ClearChoice, ExpandDetails, GivePanel, type Item, type Kind, type NavSection, Sw, type Swatch } from './ApplyPanels'
 import Icon, { type IconName } from '../icons/Icon'
 import { LIBRARY, construction, constructionsFor, system, systemsFor } from '../library/library'
@@ -1935,6 +1935,18 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
               )}
               <p className="gl-hint">The maker's equivalent area for one vent (2,500 to 5,000 mm² is common). Always open. {wd ? 'Placed at the window head; the room\'s pressure decides which way air goes.' : 'Today\'s method needs whether air crosses the room.'}</p>
             </>}
+            <h4>Blind</h4>
+            <label className="gl-row gl-librow"><span>Each window has a blind people close</span><input type="checkbox" aria-label={`${at.name} have blinds`} checked={!!at.blind} onChange={(e) => setFT(at.id, { blind: e.target.checked ? { solar_transmittance: 0.1, solar_reflectance: 0.5, closes_above_w_per_m2: 200 } : null })} /></label>
+            {at.blind && (() => {
+              const bl = at.blind!
+              const setB = (q: Partial<WindowBlind>) => setFT(at.id, { blind: { ...bl, ...q } })
+              return <>
+                {n('Closed when the sun on the window is above', bl.closes_above_w_per_m2, (x) => setB({ closes_above_w_per_m2: x }), 25, 'W/m²')}
+                {n('Blind fabric: solar transmittance', bl.solar_transmittance, (x) => setB({ solar_transmittance: x }), 0.05, undefined, 1)}
+                {n('Blind fabric: solar reflectance (window side)', bl.solar_reflectance, (x) => setB({ solar_reflectance: x }), 0.05, undefined, 1)}
+                <p className="gl-hint">On the inside of the glass. Ticking fills a light roller blind (transmittance 0.1, reflectance 0.5) closed above 200 W/m² of sun on the window; change any you know. A closed blind sends part of the sun back out through the glass; the rest still warms the room. EnergyPlus checks it as an interior shade.</p>
+              </>
+            })()}
           </>
         })()}
         <p className="gl-hint">{usage(at).n ? `Used on ${usage(at).text}: a change here changes all of it. Copy it for an exception.` : 'Not used yet.'}{elem === 'door' ? " The library's door is a draft awaiting Chris's review; type a U if you know the door's." : ''}{elem === 'partition' ? " Every wall between zones takes this type. The library's internal wall is a draft (plaster, block, plaster from existing library layers) waiting for Chris to check." : ''}</p>
@@ -3700,6 +3712,20 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
                   <span>Storey height</span>
                   <Num value={plan.storey_height_m} unit="m" step={0.1} min={2} onCommit={(v) => v > 0 && commit({ ...plan, storey_height_m: v })} />
                 </div>
+                {(plan.floors?.length ?? 0) > 1 && (() => {
+                  // 3 Dec 2026: this floor's own height (a tall ground floor); blank keeps the building's.
+                  const i = plan.active_floor ?? 0, f = plan.floors![i]!
+                  const setFH = (v: number | undefined) => commit({ ...plan, floors: plan.floors!.map((x, k) => (k === i ? (v == null ? (({ height_m: _h, ...rest }) => rest)(x) : { ...x, height_m: v }) : x)) })
+                  return (
+                    <>
+                      <div className="gl-row">
+                        <span>{f.name} height</span>
+                        <Num value={f.height_m ?? plan.storey_height_m} unit="m" step={0.1} min={2} onCommit={(v) => v > 0 && setFH(v)} />
+                      </div>
+                      {f.height_m != null && <p className="gl-hint"><button type="button" className="gl-btn quiet" onClick={() => setFH(undefined)}>Use the storey height</button></p>}
+                    </>
+                  )
+                })()}
                 <div className="gl-btns">
                   <button type="button" className="gl-btn quiet" onClick={() => fitTo(plan.blocks.flat())}>Fit to screen</button>
                   <button type="button" className="gl-btn quiet" onClick={() => { commit({ ...newPlan(), storey_height_m: plan.storey_height_m }); setSel(null); toMode('outline'); setTool('rect') }}>Clear all</button>
@@ -4020,7 +4046,7 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
                 ) : (
                   <b>{selRooms.length} rooms</b>
                 )}
-                <small>{f1(selRooms.reduce((t, r) => t + ringArea(r.ring), 0))} m² · ground floor</small>
+                <small>{f1(selRooms.reduce((t, r) => t + ringArea(r.ring), 0))} m² · {(floorsOf(plan)[plan.active_floor ?? 0]?.name ?? 'Ground floor').toLowerCase()}</small>
               </div>
               <button type="button" className="gl-x" aria-label="Close" onClick={() => setSel(null)}>×</button>
             </div>
@@ -4036,6 +4062,22 @@ export default function GeometryLab({ slots, step: railStep, onStep, centreTab, 
                 </div>
                 <p className="gl-hint">A zone is a group of rooms the model treats as one space.</p>
               </div>
+              {(() => {
+                // 3 Dec 2026 (office stress test): a room's own floor-to-floor height (a wing built at another height).
+                const fh = floorHeights(plan)[plan.active_floor ?? 0] ?? plan.storey_height_m
+                const hs = [...new Set(selRooms.map((r) => roomHeight({ storey_height_m: fh }, r)))]
+                const own = selRooms.some((r) => r.height_m != null)
+                const setH = (v: number | undefined) => commit({ ...plan, rooms: plan.rooms.map((r) => (selRooms.some((x) => x.id === r.id) ? (v == null ? (({ height_m: _h, ...rest }) => rest)(r) : { ...r, height_m: v }) : r)) })
+                return (
+                  <div className="gl-sec">
+                    <div className="gl-row">
+                      <span>Height, floor to floor</span>
+                      <Num value={hs.length === 1 ? hs[0]! : ""} unit="m" step={0.1} min={2} onCommit={(v) => v > 0 && setH(v)} />
+                    </div>
+                    <p className="gl-hint">{own ? <>Set for {one ? 'this room' : 'these rooms'}. <button type="button" className="gl-btn quiet" onClick={() => setH(undefined)}>Use the floor's {fh} m</button></> : `The floor's height, ${fh} m. Type another for a part of the building built at a different height.`}</p>
+                  </div>
+                )
+              })()}
               <div className="gl-sec">
                 <div className="gl-btns">
                   {selRooms.length > 1 && (

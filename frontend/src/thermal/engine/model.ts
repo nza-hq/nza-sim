@@ -20,6 +20,7 @@ import type { BreakdownLine, DistributionResult, ModelResults, PlantResults, Zon
 import { checkFrame, frameBeamFraction, frameDiffuseFactor, shadingFactor } from './shading'
 import { solarOnSurface, sunTrack, type SolarOptions } from './solar'
 import { obstructFace, siteShading } from './obstructions'
+import { BlindError, blindClosed, blindOptics, checkBlind } from './blinds'
 import { simpleGlazingAngular, simpleGlazingOptics } from './glazing'
 import type { Weather } from './types'
 import { runZone } from './zone'
@@ -291,6 +292,9 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
           fd = frameDiffuseFactor(fr)
         }
         let sf = fr ? 1 : facade ? shadingFactor(facade, s.shading) : 1
+        const blind = s.blind ?? null
+        let blindHours = 0
+        if (blind) { try { checkBlind(blind, `${path}.blind`) } catch (e) { if (e instanceof BlindError) throw new ModelError(e.message.slice(e.path.length + 2), e.path); throw e } }
         const optical = options.glazing_solar === 'optical'
         if (options.glazing_solar != null && options.glazing_solar !== 'g_value' && !optical) throw new ModelError("'g_value' or 'optical'", 'options.glazing_solar')
         const op = optical ? simpleGlazingOptics(u, g, path) : null
@@ -325,30 +329,33 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
             opticalCache.set(ok, o)
           }
           const share = (1 - ff) * sf
-          if (fb) {
-            // Shaded by the frame: the beam's transmitted and absorbed parts by the sunlit share, diffuse by the view.
-            let shaded = 0, open = 0
-            for (let h = 0; h < H; h++) {
+          // A blind people close (blinds.ts): in an hour it is closed, part of the sun through the glass goes back out
+          // and part into the glass; the rest stays in the room as diffuse (no beam on the floor). With a frame
+          // (geometric shading), the frame shades first and the blind closes on the sun that reaches the glass.
+          const bo = blind ? blindOptics(blind, ang) : null
+          let shaded = 0, open = 0
+          for (let h = 0; h < H; h++) {
+            let t: number, beamT: number, aa: number, incident: number
+            if (fb) {
+              // Shaded by the frame: the beam's transmitted and absorbed parts by the sunlit share, diffuse by the view.
               const dif = sun.diffuse[h] + sun.reflected[h], difS = sun.diffuse[h] * fd + sun.reflected[h]
               const tb = o.beam[h], ab = o.a[h] - dif * ang.a_dif
-              const t = tb * fb[h] + difS * ang.t_dif
-              w[h] = t * share * s.area_m2
-              Z.solarTransmitted[h] += w[h]
-              if (sp?.beam_on_floor) Z.solarBeam[h] += tb * fb[h] * share * s.area_m2
-              a[h] = (ab * fb[h] + difS * ang.a_dif) * share
+              t = tb * fb[h] + difS * ang.t_dif; beamT = tb * fb[h]; aa = ab * fb[h] + difS * ang.a_dif
+              incident = sun.direct[h] * fb[h] + difS
               shaded += t; open += o.t[h]
-            }
-            sf = open > 0 ? shaded / open : 1
-          } else {
-            for (let h = 0; h < H; h++) {
-              w[h] = o.t[h] * share * s.area_m2
-              Z.solarTransmitted[h] += w[h]
-              if (sp?.beam_on_floor) Z.solarBeam[h] += o.beam[h] * share * s.area_m2
-              // Absorbed in the pane, per m² of window: the glass share of the opening only (the frame takes no solar here).
-              a[h] = o.a[h] * share
-            }
+            } else { t = o.t[h]; beamT = o.beam[h]; aa = o.a[h]; incident = sun.total[h] * sf }
+            const closed = blind != null && blindClosed(blind, incident)
+            const through = t * share
+            w[h] = through * s.area_m2 * (closed ? 1 - bo!.out - bo!.glass : 1)
+            Z.solarTransmitted[h] += w[h]
+            if (sp?.beam_on_floor && !closed) Z.solarBeam[h] += beamT * share * s.area_m2
+            // Absorbed in the pane, per m² of window: the glass share of the opening only (the frame takes no solar here).
+            a[h] = aa * share + (closed ? through * bo!.glass : 0)
+            if (closed && sun.total[h] > 0) blindHours++
           }
+          if (fb) sf = open > 0 ? shaded / open : 1
         } else if (sun && fb) {
+          if (blind) throw new ModelError("a blind needs the optical window model (glazing_solar 'optical')", `${path}.blind`)
           const f = g * fw * (1 - ff) * s.area_m2
           let shaded = 0, open = 0
           for (let h = 0; h < H; h++) {
@@ -360,12 +367,13 @@ function buildElements(doc: ModelDocument, weather: Weather, library: Record<str
           }
           sf = open > 0 ? shaded / open : 1
         } else if (sun) {
+          if (blind) throw new ModelError("a blind needs the optical window model (glazing_solar 'optical')", `${path}.blind`)
           const f = g * fw * (1 - ff) * sf * s.area_m2
           for (let h = 0; h < H; h++) { w[h] = sun.total[h] * f; Z.solarTransmitted[h] += w[h] }
           if (sp?.beam_on_floor) for (let h = 0; h < H; h++) Z.solarBeam[h] += Math.min(sun.direct[h] * f, w[h])
         }
         Z.transmittedBySurface.push({ id: s.id, w })
-        Z.glazingInfo.push({ surface_id: s.id, g_value: g, frame_fraction: ff, shading_factor: sf })
+        Z.glazingInfo.push({ surface_id: s.id, g_value: g, frame_fraction: ff, shading_factor: sf, ...(blind ? { blind_closed_hours: blindHours } : {}) })
         Z.glazingAreas.push(s.area_m2)
         // The schema's window_count is across the facade on each storey: the surface has that many on each of its zone's storeys.
         Z.glazingCounts.push(s.window_count != null && s.window_count > 0 ? s.window_count * doc.zones[za].storeys : null)
@@ -1041,7 +1049,7 @@ export function runModel(doc: ModelDocument, weather: Weather, library: Record<s
       emitters: em ? { cap_w: em.cap_w, radiant_fraction: em.radiant_fraction, hours_at_cap: atCap, emitters: em.emitters, slab: em.slab } : null,
       cooling_units: cu ? { cap_w: cu.cap_w, hours_at_cap: atCoolCap, units: cu.units } : null,
       ...(co2Air[zi] ? { co2_air: co2Air[zi]! } : {}),
-      ...(weatherAir ? { air: { inflow_kg_per_h: airInflow[zi], window_open_fraction: airOpen[zi], hours_windows_open: airOpen[zi].reduce((t, x) => t + (x > 0 ? 1 : 0), 0), leakage: airModels![zi].fixed_leakage ? 'q50_over_20' as const : 'weather' as const } } : {}),
+      ...(weatherAir ? { air: { inflow_kg_per_h: airInflow[zi], window_open_fraction: airOpen[zi], hours_windows_open: airOpen[zi].reduce((t, x) => t + (x > 0 ? 1 : 0), 0), extract_in_balance: mevInBalance[zi], leakage: airModels![zi].fixed_leakage ? 'q50_over_20' as const : 'weather' as const } } : {}),
       ...(izOpen.length ? { interzone_air: { method: { buoyancy: INTERZONE_METHOD.buoyancy, transfer: INTERZONE_METHOD.transfer, air: INTERZONE_METHOD.air, make_up: INTERZONE_METHOD.make_up }, openings: izOpen } } : {}),
       ...(moisture ? { moisture } : {}),
       breakdown: lines,

@@ -26,7 +26,7 @@ import { energyToDocument } from './energy'
 import { type Bands, obstructionsToDocument, withCapabilities } from './capabilities'
 import { ModelDocument, SCHEMA_VERSION } from '../../thermal/schema/model'
 import { TODAY } from '../../thermal/schema/upgrade'
-import { ALWAYS, FINISH_KEY, finishesOf, floorsOf, type PlanFloor, WINDOW_STYLES, allWindows, edgesOf, facade4, type FabricElement, hotWaterOnSpaces, isWet, lightingBy, roomLuminaires, coolingKind, profileOf, isTemperature, tempRange, noDhw, type Plan, type PlanSystem, SERVICES, type Service, type SpaceType, ringArea, wallRuns, noBuildingInputs } from './plan'
+import { ALWAYS, FINISH_KEY, finishesOf, floorsOf, type PlanFloor, WINDOW_STYLES, allWindows, edgesOf, facade4, type FabricElement, hotWaterOnSpaces, isWet, lightingBy, roomLuminaires, coolingKind, profileOf, isTemperature, tempRange, noDhw, type Plan, type PlanSystem, SERVICES, type Service, type SpaceType, ringArea, wallRuns, noBuildingInputs, roomHeight } from './plan'
 import { crossing, firstType, roomType, typeAt, typeOfSpan, wallPieces } from './facade'
 import { construction, efficiencyFor, system } from '../library/library'
 import { cleanRing } from './outline'
@@ -111,7 +111,8 @@ function buildStacked(plan0: Plan, floors: PlanFloor[]): Built {
     const top = k === floors.length - 1
     const roof = f.roof && f.roof.style !== 'flat' && !top && !f.roof_parts?.length ? { style: 'flat' as const } : f.roof ?? { style: 'flat' as const }
     if (roof !== f.roof && f.roof) notes.push(`${f.name}: its pitched roof covers whole blocks, which the floor above stands on; give it roof parts instead (each a rectangle), so it is flat for now`)
-    const sub: Plan = { ...plan0, floors: undefined, active_floor: undefined, blocks: f.blocks, rooms: mine, windows: f.windows, wall_spans: f.wall_spans, roof, roof_parts: f.roof_parts }
+    // 3 Dec 2026: a floor may state its own floor-to-floor height (a tall ground floor); its rooms may state theirs.
+    const sub: Plan = { ...plan0, floors: undefined, active_floor: undefined, blocks: f.blocks, rooms: mine, windows: f.windows, wall_spans: f.wall_spans, roof, roof_parts: f.roof_parts, ...(f.height_m != null && f.height_m > 0 ? { storey_height_m: f.height_m } : {}) }
     return buildFloor(sub, undefined, { loftPrefix: `f${k}_`, partialRoof: true })
   })
   // Gather: zones (on their floor), surfaces, system groups (their zones joined), profiles, controls, library refs.
@@ -220,6 +221,18 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
   const notes: string[] = []
   const h = plan.storey_height_m
   const { shares: roomShares, open } = edgesOf(plan.blocks, plan.rooms)
+  // 3 Dec 2026 (office stress test): each zone's floor-to-floor height, from its rooms (room.height_m, else the floor's).
+  // A zone's rooms should share one; where they do not, the zone takes their area-weighted mean and a note says so.
+  const zoneH = new Map<string, number>()
+  for (const z of plan.zones) {
+    const rs = plan.rooms.filter((r) => r.zone === z.id)
+    if (!rs.length) continue
+    const hs = rs.map((r) => roomHeight(plan, r)), as = rs.map((r) => ringArea(r.ring)), A = as.reduce((t, a) => t + a, 0)
+    const mean = A > 0 ? hs.reduce((t, x, i) => t + x * as[i]!, 0) / A : hs[0]!
+    if (Math.max(...hs) - Math.min(...hs) > 1e-6) notes.push(`${z.name}: its rooms have different heights (${[...new Set(hs)].join(', ')} m); the zone takes their area-weighted mean, ${r3(mean)} m`)
+    zoneH.set(z.id, r3(mean))
+  }
+  const hOf = (zid: string) => zoneH.get(zid) ?? h
   const { windows, problems } = allWindows(plan)
   problems.forEach((p) => notes.push(`A window is left out: ${p.why}`))
   const roomOf = new Map(plan.rooms.map((r) => [r.id, r]))
@@ -245,6 +258,16 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
   // A fabric type's construction: its library key, or `unassigned:<element>` while none is chosen (a type other than
   // the element's first adds its id, so the types stay apart); a U-value the user typed rides on it as an override.
   const typeOf = new Map(plan.fabric_types.map((t) => [t.id, t]))
+  const blindNoted = new Set<string>()
+  const blindOf = (typeId: string | null | undefined) => {
+    const b = typeId ? typeOf.get(typeId)?.blind : null
+    if (!b) return {}
+    if (b.solar_transmittance == null || b.solar_reflectance == null || b.closes_above_w_per_m2 == null) {
+      if (!blindNoted.has(typeId!)) { blindNoted.add(typeId!); notes.push(`${typeOf.get(typeId!)!.name}: give the blind's solar transmittance, reflectance and the sun it closes above (Fabric, Windows); until then it is left out`) }
+      return {}
+    }
+    return { blind: { position: 'interior' as const, solar_transmittance: b.solar_transmittance, solar_reflectance: b.solar_reflectance, closes_above_w_per_m2: b.closes_above_w_per_m2 } }
+  }
   const UNSET: Record<FabricElement, string> = { wall: 'external_wall', glazing: 'glazing', door: 'external_door', roof: 'roof', floor: 'ground_floor', partition: 'internal_wall', intermediate: 'interior_floor' }
   const constructionOf = (type: string) => {
     const t = typeOf.get(type)
@@ -378,7 +401,10 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
     windowsPlaced += mine.length
     const doors = mine.filter((x) => x.door)
     const wins = mine.filter((x) => !x.door)
-    const gross = w.length_m * h
+    const hz = hOf(w.zone)
+    const gross = w.length_m * hz
+    const tall = mine.filter((x) => x.sill_m + x.height_m > hz + 1e-9)
+    if (tall.length) notes.push(`${plan.zones.find((z) => z.id === w.zone)?.name ?? w.zone}: ${tall.length} window(s) or door(s) reach above its ${hz} m height`)
     const glz = wins.reduce((s, x) => s + x.width_m * x.height_m, 0)
     const doorM2 = doors.reduce((s, x) => s + x.width_m * x.height_m, 0)
     const wallId = uid(`${w.zone}_wall_${w.run + 1}`)
@@ -409,6 +435,8 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
         // Same mapping as today's tool (building.shading_overhang → overhang, offset 0); one depth per glazing surface,
         // so it is written only when every window on it has the same depth.
         ...(shade(wins)),
+        // 3 Dec 2026: the window type's blind (closed above a stated sun on the window), every figure typed.
+        ...blindOf(w.glazing),
       }, 'glazing'))
     }
   }
@@ -419,8 +447,12 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
   const partitionRef = pt ? constructionOf(pt.id) : { key: 'unassigned:internal_wall' }
   for (const s of shares) {
     const id = uid(`partition_${s.a}_${s.b}`)
+    // Rooms of different heights side by side: the wall between them is as tall as the lower one; the taller room's
+    // wall above it (facing outside or the floor above next door) is not modelled, and a note says how much.
+    const dh = Math.abs(hOf(s.a) - hOf(s.b))
+    if (dh > 1e-6) notes.push(`Between ${plan.zones.find((z) => z.id === s.a)?.name ?? s.a} and ${plan.zones.find((z) => z.id === s.b)?.name ?? s.b}: the rooms' heights differ by ${r3(dh)} m; the ${r3(s.length_m * dh)} m² of the taller room's wall above the other is left out`)
     const surf = ext({
-      id, kind: 'partition', zone_a: s.a, zone_b: s.b, facade: null, area_m2: r3(s.length_m * h),
+      id, kind: 'partition', zone_a: s.a, zone_b: s.b, facade: null, area_m2: r3(s.length_m * Math.min(hOf(s.a), hOf(s.b))),
       azimuth_deg: null, tilt_deg: 90, construction_ref: partitionRef, g_value: null, openings: [],
     }, 'other')
     surfaces.push(surf)
@@ -791,7 +823,7 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
     storeys: 1,
     polygon: outlineOf(z.id).map(([x, y]) => [r3(x), r3(y)]),
     area_m2: r3(floorOf.get(z.id)!),
-    height_m: h,
+    height_m: hOf(z.id),
     use_type: spaceOf.get(z.id)?.use ?? 'unassigned',
     rooms: plan.rooms.filter((r) => r.zone === z.id).length,
     profile_refs: refsOf(z.id),
@@ -829,7 +861,7 @@ function buildFloor(plan0: Plan, roofsIn?: readonly BlockRoof[], opts: { loftPre
   // Warm roof: a room open to the slope holds the roof space above it too.
   for (const z of zones) {
     const v = roofSpace.get(z.id as string)
-    if (v && (z.area_m2 as number) > 0) z.height_m = r3(h + v / (z.area_m2 as number))
+    if (v && (z.area_m2 as number) > 0) z.height_m = r3(hOf(z.id as string) + v / (z.area_m2 as number))
   }
   // Brief 123 P4 (the engine thread's schema): an unheated loft is an unconditioned zone with no setpoint and no
   // system of any kind (Rule 8: absent, not muted); its air is its own air changes (ISO 13789, ventilated loft).

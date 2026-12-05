@@ -22,6 +22,8 @@ import type { ModelDocument } from '../schema/model'
 import type { ConstructionBody, Element, Layer } from './elements'
 import { ElementError, innerElement, opaqueElement, windowElement } from './elements'
 import { AirError, infiltration, ventCoefficient, type Vent } from './air'
+import { siteTerrain } from './airflow'
+import { outsideFace, outsideFaceZ, radiantH, rainInputs, skyInfrared } from './outsideConvection'
 import { BridgingError, computeBridging, exposedOutline } from './bridging'
 import { ENGINE_CONSTANTS as K, heatFlowDirection } from './constants'
 import { GainsError, zoneGains } from './gains'
@@ -30,6 +32,8 @@ import { finishLayers, groundTemperature, ModelError, surfaceLayers, zoneSetpoin
 import { GroundError, groundPlan } from './ground'
 import type { BreakdownLine } from './results'
 import { shadingFactor } from './shading'
+import { VentilationError, zoneVentilation, type ZoneVentilation } from './ventilation'
+import { BlindError, blindClosed, blindOptics, checkBlind, type Blind } from './blinds'
 import { solarOnSurface, type SolarOptions } from './solar'
 import { siteShading, type SiteShading } from './obstructions'
 import type { SurfaceIrradiance, Weather } from './types'
@@ -62,6 +66,25 @@ export interface MonthlyOptions {
   solar: SolarOptions
   glazing_solar: 'g_value' | 'optical'
   internal_gains: 'none' | 'profiles'
+  /**
+   * 3 Dec 2026 (extended office stress test): 'alone' (the default) takes each room alone, heat between rooms not
+   * counted. 'iso13790_zones' takes rooms that touch (a partition, floor or ceiling between them) and whose setpoints
+   * differ by no more than 4 K as one zone, after ISO 13790:2008 6.3.2's zoning condition: their losses, gains and heat
+   * capacity are summed, the month is worked once, and the result is shared back in proportion to what each room asks.
+   * What a room gives to or takes from the others of its zone is its 'interzone' line.
+   */
+  coupling?: 'alone' | 'iso13790_zones'
+  /** 3 Dec 2026 (student tower thread): 'document' counts each zone's mechanical ventilation (MVHR at its flow ×
+   * (1 − recovery), extract and supply fans, natural entries) hour by hour, as the hourly run's ventilation.ts gives it;
+   * absent or 'none' leaves it out (the referees). */
+  ventilation?: 'none' | 'document'
+  /**
+   * 3 Dec 2026 (Linzie, decision card 23:31, "Yes, match the hourly run"): 'doe2' takes each outside face's film as the
+   * hourly run does, EnergyPlus's DOE-2 convection from the wind at the face's height and the site's terrain (1,000 W/m²K
+   * while it rains) plus long-wave at the hour's air temperature, hour by hour; the month uses the mean of the hourly U.
+   * Absent or 'iso6946' keeps ISO 6946's fixed R_se 0.04 (the referees).
+   */
+  outside_film?: 'iso6946' | 'doe2'
 }
 
 export interface MonthlyZone {
@@ -131,8 +154,8 @@ function sunOn(weather: Weather, W: MonthlyWeather, solar: SolarOptions, az: num
   return s
 }
 
-function opticsOn(weather: Weather, W: MonthlyWeather, sun: MonthlySun, az: number, tilt: number, u: number, g: number, path: string, tag = ''): MonthlyOptics {
-  const k = `${az}|${tilt}|${u}|${g}${tag}`
+function opticsOn(weather: Weather, W: MonthlyWeather, sun: MonthlySun, az: number, tilt: number, u: number, g: number, path: string, tag = '', blind: Blind | null = null, sf = 1): MonthlyOptics {
+  const k = `${az}|${tilt}|${u}|${g}${tag}|${blind ? JSON.stringify(blind) + '|' + sf : ''}`
   let o = W.optics.get(k)
   if (o) return o
   const op = simpleGlazingOptics(u, g, path), ang = simpleGlazingAngular(u, g, op, path)
@@ -144,7 +167,10 @@ function opticsOn(weather: Weather, W: MonthlyWeather, sun: MonthlySun, az: numb
     const dif = irr.diffuse[h] + irr.reflected[h]
     let tb = 0, ab = 0
     if (irr.direct[h] > 0) { const p = ang.at(irr.cos_incidence[h]); tb = irr.direct[h] * p.t; ab = irr.direct[h] * (1 - p.t - p.r) }
-    o.t[m] += tb + dif * ang.t_dif; o.beam[m] += tb; o.a[m] += ab + dif * ang.a_dif
+    const t = tb + dif * ang.t_dif
+    // A blind closed this hour (blinds.ts, as the hourly run): part back out, part into the glass, no beam on the floor.
+    if (blind && blindClosed(blind, irr.total[h] * sf)) { const bo = blindOptics(blind, ang); o.t[m] += t * (1 - bo.out - bo.glass); o.a[m] += ab + dif * ang.a_dif + t * bo.glass; continue }
+    o.t[m] += t; o.beam[m] += tb; o.a[m] += ab + dif * ang.a_dif
   }
   W.optics.set(k, o)
   return o
@@ -275,15 +301,110 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
 
   // Per zone: conductances, mass, monthly gains (Wh), and the lines.
   interface ZB {
-    lossLines: { term: BreakdownLine['term']; surface_id: string | null; profile_id?: string; h: number; ground: boolean; tgm?: number[] }[]
+    lossLines: { term: BreakdownLine['term']; surface_id: string | null; profile_id?: string; h: number; ground: boolean; hm?: number[]; tgm?: number[] }[]
     gainLines: { term: BreakdownLine['term']; surface_id: string | null; profile_id?: string; wh: number[] }[]
     cm: number; envelopeArea: number; glazingAreas: number[]; glazingGroups: string[]; hasRoof: boolean; hasGround: boolean; sharedSlabs: number; slabAbove: boolean; slabBelow: boolean; glazingCounts: (number | null)[]
     vents: number; inside: { area: number; alpha: number | null; window: { t: number; a: number; n: number } | null; floor: boolean }[]
     tr: number[]; beam: number[]; paneIn: number[]
   }
+  // The hourly run's outside film, per face, as monthly means of U and of U·R_se (for the sun and sky on the face).
+  const doe2 = options.outside_film === 'doe2'
+  const terrain = doe2 ? siteTerrain(doc.building.site).terrain : null
+  const rain = doe2 ? rainInputs(weather.hours) : null
+  const tSky = doe2 ? Float64Array.from(skyInfrared(weather.hours).ir, (ir) => Math.pow(ir / K.sigma, 0.25) - 273.15) : null
+  if (doe2) notes.push('Outside film as the hourly run: EnergyPlus\'s DOE-2 convection from the wind at each face\'s height and the site\'s terrain (1,000 W/m²K while it rains), plus long-wave at the outdoor air temperature, and the sky from the weather file\'s infrared, hour by hour; the month takes the mean U. The face\'s temperature for the still-air part is a steady estimate, and the wet bulb is taken as the dry bulb.')
+  // Faces alike (wind at the same height, same way, same U and setpoint) share one hourly sum. For speed (the instant
+  // tier), the weather's part of DOE-2 is worked once per hour and each face's part once per face: V^b = f^b · v^b and
+  // ∛|ΔT| = ∛|θ − θe| · ∛(U·R_se). The same arithmetic as doe2Film and naturalFilm (outsideConvection.ts), checked
+  // against them in the tests.
+  const filmCache = new Map<string, { um: number[]; rseU: number[]; sky: number[]; mean: number }>()
+  const H = weather.hours, NH = H.count
+  const fw = doe2 ? (() => {
+    const wet = new Uint8Array(NH), vW = new Float64Array(NH), vL = new Float64Array(NH)
+    for (let h = 0; h < NH; h++) {
+      wet[h] = +((rain!.rain_code != null && rain!.rain_code[h] >= K.rain_code_at_least) || (rain!.precipitation_mm != null && rain!.precipitation_mm[h] >= K.rain_precipitation_mm))
+      const v = Math.max(0, H.wind_speed[h])
+      vW[h] = v > 0 ? Math.pow(v, K.doe2_windward_b) : 0; vL[h] = v > 0 ? Math.pow(v, K.doe2_leeward_b) : 0
+    }
+    return { wet, vW, vL, byEps: new Map<number, { hr: Float64Array; sky: Float64Array }>(), byTheta: new Map<number, Float64Array>() }
+  })() : null
+  const epsArrays = (eps: number) => {
+    let a = fw!.byEps.get(eps)
+    if (!a) {
+      a = { hr: new Float64Array(NH), sky: new Float64Array(NH) }
+      for (let h = 0; h < NH; h++) { const te = H.dry_bulb[h], ts = tSky![h]; a.hr[h] = radiantH(eps, te, te); a.sky[h] = radiantH(eps, te, ts) * (ts - te) }
+      fw!.byEps.set(eps, a)
+    }
+    return a
+  }
+  const thetaCbrt = (theta: number) => {
+    let a = fw!.byTheta.get(theta)
+    if (!a) { a = Float64Array.from(H.dry_bulb, (te) => Math.sign(theta - te) * Math.cbrt(Math.abs(theta - te))); fw!.byTheta.set(theta, a) }
+    return a
+  }
+  const filmMonths = (zi: number, s: { tilt_deg: number; azimuth_deg?: number | null }, e: Element, uIso: number) => {
+    const z = doc.zones[zi]
+    const face = outsideFace(outsideFaceZ(z, s.tilt_deg), terrain!, s.azimuth_deg ?? 0, s.tilt_deg, e.kind === 'window', e.h_re / K.h_re_per_emissivity)
+    const theta = z.setpoints.heat_c ?? z.setpoints.cool_c ?? null  // an unconditioned loft: no face-to-air difference
+    const key = `${face.wind_factor}|${face.azimuth_deg}|${face.cos_tilt}|${face.roughness}|${face.emissivity}|${uIso}|${theta}`
+    const hit = filmCache.get(key)
+    if (hit) return hit
+    const rRest = 1 / uIso - K.R_se
+    const { hr, sky: skyH } = epsArrays(face.emissivity)
+    const cb = theta == null ? null : thetaCbrt(theta), cbU = Math.cbrt(uIso * K.R_se)
+    const c = Math.abs(face.cos_tilt)
+    // naturalFilm: ΔT > 0 is unstable on a face looking up, ΔT < 0 on one looking down; a wall (cos 0) is stable both ways.
+    const kPos = face.cos_tilt > 0 ? K.tarp_unstable_a / (K.tarp_unstable_b - c) : K.tarp_stable_a / (K.tarp_stable_b + c)
+    const kNeg = face.cos_tilt < 0 ? K.tarp_unstable_a / (K.tarp_unstable_b - c) : K.tarp_stable_a / (K.tarp_stable_b + c)
+    const horiz = c >= K.doe2_horizontal_cos
+    const fW = K.doe2_windward_a * Math.pow(face.wind_factor, K.doe2_windward_b), fL = K.doe2_leeward_a * Math.pow(face.wind_factor, K.doe2_leeward_b)
+    const R = face.roughness, vs = face.view_sky
+    const um = zeros(), rseU = zeros(), sky = zeros()
+    for (let h = 0; h < NH; h++) {
+      const m = H.month[h] - 1
+      let hc: number
+      if (fw!.wet[h]) hc = K.h_ce_rain
+      else {
+        const x = cb ? cb[h] * cbU : 0
+        const hn = x > 0 ? kPos * x : x < 0 ? -kNeg * x : 0
+        let windward = horiz
+        if (!windward) { let d = Math.abs(H.wind_direction[h] - face.azimuth_deg); if (d > 180) d = 360 - d; windward = d <= K.doe2_leeward_beyond_deg }
+        const hf = windward ? fW * fw!.vW[h] : fL * fw!.vL[h]
+        hc = Math.max(K.h_ce_min, hn + R * (Math.sqrt(hn * hn + hf * hf) - hn))
+      }
+      const ho = hc + hr[h]
+      const u = 1 / (1 / ho + rRest), q = u / ho
+      um[m] += u; rseU[m] += q
+      // The sky's long-wave on the face (EnergyPlus's view to the sky), the share that reaches the room, Wh/m².
+      sky[m] += q * vs * skyH[h]
+    }
+    for (let m = 0; m < 12; m++) { const n = W.hours[m]; um[m] = n > 0 ? um[m] / n : uIso; rseU[m] = n > 0 ? rseU[m] / n : uIso * K.R_se }
+    const out = { um, rseU, sky, mean: um.reduce((t, x, m) => t + x * W.hours[m], 0) / NH }
+    filmCache.set(key, out)
+    return out
+  }
   const Z: ZB[] = doc.zones.map(() => ({ lossLines: [], gainLines: [], cm: 0, envelopeArea: 0, glazingAreas: [], glazingGroups: [], hasRoof: false, hasGround: false, sharedSlabs: 0, slabAbove: false, slabBelow: false, glazingCounts: [], vents: 0, inside: [], tr: zeros(), beam: zeros(), paneIn: zeros() }))
   let nullFlowMode = false
   const ceilings: { room: number; loft: number; surface_id: string; h: number }[] = []
+  /** Conditioned zones that touch (an inside surface between them), for 'iso13790_zones'. */
+  const links: [number, number][] = []
+  // Permanent vents (trickle vents, louvres) on any outside surface, a window's frame included (3 Dec 2026: the
+  // vents on windows were skipped, so a trickle vent changed nothing in this estimate).
+  const addVents = (s: (typeof doc.surfaces)[number], path: string) => {
+    const T = Z[zIndex.get(s.zone_a)!]
+    s.openings.forEach((o, j) => {
+        if (o.kind !== 'permanent_vent' || !(o.area_m2 > 0)) return
+        const p = `${path}.openings[${j}]`
+        if (o.cd == null) throw new ModelError('required', `${p}.cd`)
+        let mode = o.flow_mode
+        if (mode == null) {
+          if (!weatherAir) throw new ModelError('required', `${p}.flow_mode`)
+          mode = 'single_sided'; nullFlowMode = true
+        }
+        const v: Vent = { surface_id: s.id, area_m2: o.area_m2, cd: o.cd, flow_mode: mode as Vent['flow_mode'] }
+        T.vents += wrap(() => ventCoefficient(v, doc.building.site.exposure, p))
+    })
+  }
   const seen = new Set<string>()
   doc.zones.forEach((zone, zi) => {
     for (const id of zone.surfaces) {
@@ -313,10 +434,12 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
           Z[room].envelopeArea += s.area_m2
           ceilings.push({ room, loft, surface_id: s.id, h: e.u_w_per_m2k * s.area_m2 })
         } else if ((s.kind === 'floor' || s.kind === 'ceiling') && zb !== za) {
+          links.push([za, zb])
           // A level counts once (as the hourly run, model.ts).
           if (s.kind === 'ceiling') { Z[za].slabAbove = true; Z[zb].slabBelow = true } else { Z[za].slabBelow = true; Z[zb].slabAbove = true }
           for (const q of [za, zb]) Z[q].sharedSlabs = +Z[q].slabAbove + +Z[q].slabBelow
         }
+        if (!ua && !ub && zb !== za && s.kind !== 'floor' && s.kind !== 'ceiling') links.push([za, zb])
         continue
       }
       const T = Z[za]
@@ -331,11 +454,15 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
         const hasShading = !!(s.shading?.overhang?.depth_m || s.shading?.fins?.left_depth_m || s.shading?.fins?.right_depth_m || s.shading?.frame?.depth_m)
         if (hasShading && s.facade == null) throw new ModelError('shading needs the facade label', `${path}.facade`)
         const sf = s.facade ? shadingFactor(s.facade, s.shading) : 1
+        if (s.blind) { try { checkBlind(s.blind, `${path}.blind`) } catch (e) { if (e instanceof BlindError) throw new ModelError(e.message.slice(e.path.length + 2), e.path); throw e } }
         const optical = options.glazing_solar === 'optical'
         const e: Element = wrap(() => windowElement({ id: s.id, area_m2: s.area_m2, tilt_deg: s.tilt_deg, u, emissivity: s.thermal_emissivity, path, optics: optical ? { interior_transmitted: 0, interior_absorbed: 0 } : null }))
-        T.lossLines.push({ term: 'conduction', surface_id: s.id, h: u * s.area_m2, ground: false })
         const rse = 1 / e.g_boundary
-        if (e.f_sky > 0) T.gainLines.push({ term: 'sky_longwave', surface_id: s.id, wh: W.hours.map((n) => -rse * u * s.area_m2 * e.f_sky * e.h_re * K.delta_theta_sky_k * n) })
+        const fm = doe2 ? filmMonths(za, s, e, u) : null
+        T.lossLines.push(fm ? { term: 'conduction', surface_id: s.id, h: fm.mean * s.area_m2, hm: fm.um.map((x) => x * s.area_m2), ground: false } : { term: 'conduction', surface_id: s.id, h: u * s.area_m2, ground: false })
+        const rseUg = (m: number) => (fm ? fm.rseU[m] : rse * u)
+        if (fm) T.gainLines.push({ term: 'sky_longwave', surface_id: s.id, wh: fm.sky.map((x) => x * s.area_m2) })
+        else if (e.f_sky > 0) T.gainLines.push({ term: 'sky_longwave', surface_id: s.id, wh: W.hours.map((n, m) => -rseUg(m) * s.area_m2 * e.f_sky * e.h_re * K.delta_theta_sky_k * n) })
         const up = s.tilt_deg <= 90 + 1e-9
         const sun = up ? sunOn(weather, W, options.solar, s.azimuth_deg ?? 0, s.tilt_deg, shade && { s: shade, i }) : null
         const share = (1 - ff) * sf
@@ -346,13 +473,14 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
           const r = 2 / e.g[0], n = (rse + r / 2) * u
           win = { t: (1 - ff) * ang.t_dif, a: (1 - ff) * ang.a_dif + ff, n }
           if (sun) {
-            const o = wrap(() => opticsOn(weather, W, sun, s.azimuth_deg ?? 0, s.tilt_deg, u, g, path, shade?.key(i) ?? ''))
+            const o = wrap(() => opticsOn(weather, W, sun, s.azimuth_deg ?? 0, s.tilt_deg, u, g, path, shade?.key(i) ?? '', s.blind ?? null, sf))
             const tr = o.t.map((x) => x * share * s.area_m2)
             T.gainLines.push({ term: 'solar_transmitted', surface_id: s.id, wh: tr })
             T.gainLines.push({ term: 'glazing_solar_absorbed', surface_id: s.id, wh: o.a.map((x) => x * share * s.area_m2 * n) })
             for (let m = 0; m < 12; m++) { T.tr[m] += tr[m]; T.beam[m] += o.beam[m] * share * s.area_m2 }
           }
         } else if (sun) {
+          if (s.blind) throw new ModelError("a blind needs the optical window model (glazing_solar 'optical')", `${path}.blind`)
           const tr = sun.total.map((x) => x * g * K.glazing_angle_factor * share * s.area_m2)
           T.gainLines.push({ term: 'solar_transmitted', surface_id: s.id, wh: tr })
           for (let m = 0; m < 12; m++) T.tr[m] += tr[m]
@@ -362,6 +490,7 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
         // The schema's window_count is across the facade on each storey: the surface has that many on each of its zone's storeys.
         T.glazingCounts.push(s.window_count != null && s.window_count > 0 ? s.window_count * doc.zones[za].storeys : null)
         T.glazingGroups.push(`${s.facade ?? ''}|${s.azimuth_deg ?? ''}|${s.tilt_deg}`)
+        addVents(s, path)
         continue
       }
       const outside = (s.kind === 'wall' || s.kind === 'roof' || s.kind === 'floor') && s.zone_b === 'outside'
@@ -373,33 +502,25 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
       const fin = wrap(() => finishLayers(s.inside_finish, library, `${path}.inside_finish`))
       const e = wrap(() => opaqueElement({ id: s.id, area_m2: s.area_m2, tilt_deg: s.tilt_deg, boundary: ground ? 'ground' : 'outside', layers, stated_u: stated, emissivity: ground ? null : s.thermal_emissivity, path, inside_finish: fin, ...(ground && gFloor.has(s.id) ? { outer_layers: gFloor.get(s.id)!.outer_layers } : {}) }))
       const ua = e.u_w_per_m2k * s.area_m2
-      T.lossLines.push({ term: 'conduction', surface_id: s.id, h: ua, ground, ...(ground && gFloor.has(s.id) ? { tgm: gFloor.get(s.id)!.theta_virtual_c } : {}) })
+      const fm = doe2 && !ground ? filmMonths(za, s, e, e.u_w_per_m2k) : null
+      T.lossLines.push(fm ? { term: 'conduction', surface_id: s.id, h: fm.mean * s.area_m2, hm: fm.um.map((x) => x * s.area_m2), ground } : { term: 'conduction', surface_id: s.id, h: ua, ground, ...(ground && gFloor.has(s.id) ? { tgm: gFloor.get(s.id)!.theta_virtual_c } : {}) })
       T.cm += faceKappa([...layers, ...fin].reverse(), rsi(s.tilt_deg), ground ? 0 : K.R_se, s.area_m2)
       if (s.inside_solar_absorptance == null) throw new ModelError('required', `${path}.inside_solar_absorptance`)
       T.inside.push({ area: s.area_m2, alpha: s.inside_solar_absorptance, window: null, floor: s.tilt_deg > 120 })
       if (outside) {
         const rse = 1 / e.g_boundary
+        const rseUA = (m: number) => (fm ? fm.rseU[m] * s.area_m2 : rse * ua)
         const alpha = s.solar_absorptance
         if (alpha == null) throw new ModelError('required', `${path}.solar_absorptance`)
         const up = s.tilt_deg <= 90 + 1e-9
         if (alpha > 0 && up) {
           const sun = sunOn(weather, W, options.solar, s.azimuth_deg ?? 0, s.tilt_deg, shade && { s: shade, i })
-          T.gainLines.push({ term: 'opaque_solar_absorbed', surface_id: s.id, wh: sun.total.map((x) => alpha * rse * ua * x) })
+          T.gainLines.push({ term: 'opaque_solar_absorbed', surface_id: s.id, wh: sun.total.map((x, m) => alpha * rseUA(m) * x) })
         } else T.gainLines.push({ term: 'opaque_solar_absorbed', surface_id: s.id, wh: zeros() })
-        if (e.f_sky > 0) T.gainLines.push({ term: 'sky_longwave', surface_id: s.id, wh: W.hours.map((n) => -rse * ua * e.f_sky * e.h_re * K.delta_theta_sky_k * n) })
+        if (fm) T.gainLines.push({ term: 'sky_longwave', surface_id: s.id, wh: fm.sky.map((x) => x * s.area_m2) })
+        else if (e.f_sky > 0) T.gainLines.push({ term: 'sky_longwave', surface_id: s.id, wh: W.hours.map((n, m) => -rseUA(m) * e.f_sky * e.h_re * K.delta_theta_sky_k * n) })
       }
-      s.openings.forEach((o, j) => {
-        if (o.kind !== 'permanent_vent' || !(o.area_m2 > 0)) return
-        const p = `${path}.openings[${j}]`
-        if (o.cd == null) throw new ModelError('required', `${p}.cd`)
-        let mode = o.flow_mode
-        if (mode == null) {
-          if (!weatherAir) throw new ModelError('required', `${p}.flow_mode`)
-          mode = 'single_sided'; nullFlowMode = true
-        }
-        const v: Vent = { surface_id: s.id, area_m2: o.area_m2, cd: o.cd, flow_mode: mode as Vent['flow_mode'] }
-        T.vents += wrap(() => ventCoefficient(v, doc.building.site.exposure, p))
-      })
+      addVents(s, path)
     }
   })
   if (nullFlowMode) notes.push('Vents with no flow mode (weather-driven air) are taken as single-sided here.')
@@ -409,6 +530,19 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
   for (const T of Z) T.glazingGroups.forEach((g, j) => facadeArea.set(g, (facadeArea.get(g) ?? 0) + T.glazingAreas[j]))
   let gains: ReturnType<typeof zoneGains> = doc.zones.map(() => null)
   if (options.internal_gains === 'profiles') gains = wrap(() => zoneGains(doc, weather.hours, weather.header))
+  // Mechanical ventilation, the hourly run's own conductances (ventilation.ts), summed by month as Σ H and Σ H·θe, so
+  // each month's loss at a setpoint θ is θ·ΣH − ΣH·θe, hour by hour.
+  let mech: { id: string; sumH: number[]; sumHte: number[] }[][] = doc.zones.map(() => [])
+  if (options.ventilation === 'document') {
+    let zv: ZoneVentilation[][]
+    try { zv = zoneVentilation(doc, weather.hours) } catch (e) { if (e instanceof VentilationError) throw new ModelError(e.message.slice(e.path.length + 2), e.path); throw e }
+    mech = zv.map((list) => list.map((v) => {
+      const sumH = zeros(), sumHte = zeros()
+      for (let h = 0; h < weather.hours.count; h++) { const m = weather.hours.month[h] - 1; sumH[m] += v.h_w_per_k[h]; sumHte[m] += v.h_w_per_k[h] * weather.hours.dry_bulb[h] }
+      return { id: v.id, sumH, sumHte }
+    }))
+    if (mech.some((l) => l.length)) notes.push('Mechanical ventilation: each system\'s air hour by hour at its schedule, flow and heat recovery, as the hourly run takes it (an extract fan at its own flow here, not through the room\'s pressure balance).')
+  } else notes.push('Mechanical ventilation is not in this estimate.')
 
   const P = MONTHLY_CONSTANTS
   const exposed = exposedOutline(doc.zones)
@@ -442,7 +576,10 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
   for (const c of ceilings) Z[c.room].lossLines.push({ term: 'interzone', surface_id: c.surface_id, h: c.h * loftB.get(c.loft)!.b, ground: false })
   if (loftB.size) notes.push('An unheated loft is taken by ISO 13789\'s adjustment factor: solar on a cold roof\'s slopes is not counted in this estimate.')
   const roomTheta = (zi: number) => doc.zones[zi].setpoints.heat_c ?? doc.zones[zi].setpoints.cool_c
-  const zones: MonthlyZone[] = doc.zones.map((zone, zi) => {
+  type MonthData = { qhtH: number; qhtC: number; qgn: number; h: number }
+  const pending = new Map<number, { mo: MonthData[]; cm: number; heatC: number | null; coolC: number | null; add: (term: BreakdownLine['term'], surface_id: string | null, kwh: number, extra?: Partial<BreakdownLine>) => void }>()
+  const P0 = MONTHLY_CONSTANTS
+  const zones: (MonthlyZone & { lines?: Map<string, BreakdownLine> })[] = doc.zones.map((zone, zi) => {
     const T = Z[zi], path = `zones[${zi}]`
     const { volume, inf, br } = pre[zi]
     const areaUA = pre[zi].areaUA
@@ -508,26 +645,27 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
     const heatC = zone.setpoints.heat_c, coolC = zone.setpoints.cool_c
     const lines = new Map<string, BreakdownLine>()
     const add = (term: BreakdownLine['term'], surface_id: string | null, kwh: number, extra: Partial<BreakdownLine> = {}) => {
-      const k = `${term}|${surface_id}|${extra.profile_id ?? ''}`
+      const k = `${term}|${surface_id}|${extra.profile_id ?? ''}|${extra.ventilation_id ?? ''}`
       const l = lines.get(k) ?? { term, surface_id, ...extra, kwh: 0 }
       l.kwh += kwh
       lines.set(k, l)
     }
-    const heat = zeros(), cool = zeros()
     let tauH = 0
+    const mo: MonthData[] = []
     for (let m = 0; m < 12; m++) {
       const n = W.hours[m]
-      if (n === 0) continue
-      const te = W.theta_e[m], Hve = inf.h_w_per_k + ventH[m]
-      const tau = cm / 3600 / (Htr + Hve)
+      if (n === 0) { mo.push({ qhtH: 0, qhtC: 0, qgn: 0, h: 0 }); continue }
+      const te = W.theta_e[m], Hve = inf.h_w_per_k + ventH[m] + mech[zi]!.reduce((t, v) => t + v.sumH[m]! / n, 0)
+      const HtrM = Htr + T.lossLines.reduce((t, l) => t + (l.hm ? l.hm[m]! - l.h : 0), 0)
+      const tau = cm / 3600 / (HtrM + Hve)
       tauH += tau * n / weather.hours.count
-      const a = P.a_0 + tau / P.tau_0_h
       // Losses at a setpoint (positive Wh = heat out), by line.
       const lossAt = (theta: number) => {
-        const out: { term: BreakdownLine['term']; surface_id: string | null; wh: number }[] = T.lossLines.map((l) => ({ term: l.term, surface_id: l.surface_id, wh: l.h * (theta - (l.ground ? (l.tgm ? l.tgm[m] : W.tg) : te)) * n }))
+        const out: { term: BreakdownLine['term']; surface_id: string | null; ventilation_id?: string; wh: number }[] = T.lossLines.map((l) => ({ term: l.term, surface_id: l.surface_id, wh: (l.hm ? l.hm[m]! : l.h) * (theta - (l.ground ? (l.tgm ? l.tgm[m]! : W.tg) : te)) * n }))
         out.push({ term: 'bridging', surface_id: null, wh: br.total_w_per_k * (theta - te) * n })
         out.push({ term: 'infiltration', surface_id: null, wh: inf.h_w_per_k * (theta - te) * n })
         out.push({ term: 'permanent_vents', surface_id: null, wh: ventH[m] * (theta - te) * n })
+        for (const v of mech[zi]!) out.push({ term: 'mechanical_ventilation', surface_id: null, ventilation_id: v.id, wh: theta * v.sumH[m]! - v.sumHte[m]! })
         return out
       }
       const Qgn = T.gainLines.reduce((s, l) => s + l.wh[m], 0)
@@ -535,37 +673,102 @@ export function runMonthly(doc: ModelDocument, weather: Weather, library: Record
       if (shown == null) throw new ModelError('the monthly estimate needs a heating or cooling setpoint', `${path}.setpoints.heat_c`)
       const lossH = lossAt(shown)
       const QhtH = lossH.reduce((s, l) => s + l.wh, 0)
-      let QH = 0, QC = 0
-      let saved = 0
-      if (heatC != null && QhtH > 0) {
-        const cont = Math.max(0, QhtH - util(Qgn / QhtH, a) * Qgn)
-        const fhr = atSetpoint[zi]![m]!
-        const aRed = fhr >= 1 ? 1 : Math.max(fhr, Math.min(1, 1 - P.b_red * (P.tau_H0_h / tau) * (Qgn / QhtH) * (1 - fhr)))
-        QH = aRed * cont
-        saved = cont - QH
-      }
-      if (coolC != null) {
-        const QhtC = lossAt(coolC).reduce((s, l) => s + l.wh, 0)
-        QC = QhtC > 0 ? Math.max(0, Qgn - util(QhtC / Qgn, a) * QhtC) : Math.max(0, Qgn - QhtC)
-        if (!(Qgn > 0)) QC = Math.max(0, -QhtC)
-      }
-      heat[m] = QH / 1000; cool[m] = QC / 1000
-      for (const l of lossH) add(l.term, l.surface_id, -l.wh / 1000)
+      const QhtC = coolC != null ? lossAt(coolC).reduce((s, l) => s + l.wh, 0) : 0
+      mo.push({ qhtH: QhtH, qhtC: QhtC, qgn: Qgn, h: HtrM + Hve })
+      for (const l of lossH) add(l.term, l.surface_id, -l.wh / 1000, l.ventilation_id ? { ventilation_id: l.ventilation_id } : {})
       for (const l of T.gainLines) add(l.term, l.surface_id, l.wh[m] / 1000, l.profile_id ? { profile_id: l.profile_id } : {})
-      add('heating', null, QH / 1000)
-      if (saved > 0) add('intermittent_heating', null, saved / 1000)
-      add('cooling', null, -QC / 1000)
-      // Closes the month (Rule 9): the gain not used at the heating setpoint, less what cooling removed.
-      add('gains_not_used', null, (QhtH - Qgn - QH - saved + QC) / 1000)
     }
     const sum = (a: number[]) => a.reduce((s, x) => s + x, 0)
+    pending.set(zi, { mo, cm, heatC, coolC, add })
     return {
-      zone_id: zone.id, floor_m2: zone.area_m2, heating_kwh: sum(heat), cooling_kwh: sum(cool),
-      monthly: { heating_kwh: heat, cooling_kwh: cool }, breakdown: [...lines.values()],
+      zone_id: zone.id, floor_m2: zone.area_m2, heating_kwh: 0, cooling_kwh: 0,
+      monthly: { heating_kwh: zeros(), cooling_kwh: zeros() }, breakdown: [] as BreakdownLine[], lines,
       h_tr_w_per_k: Htr, h_ve_w_per_k: inf.h_w_per_k + K.rho_c_air * T.vents * (sum(W.wind.map((v, m) => v * W.hours[m])) / weather.hours.count),
       c_m_j_per_k: cm, tau_h: tauH,
     }
   })
+
+  // Zones worked together (options.coupling): rooms alone by default; with 'iso13790_zones', rooms that touch and whose
+  // setpoints differ by no more than 4 K (ISO 13790:2008 6.3.2), joined room by room.
+  const root = doc.zones.map((_, i) => i)
+  const find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i]!)))
+  if (options.coupling === 'iso13790_zones') {
+    const range = new Map<number, { h: [number, number] | null; c: [number, number] | null }>()
+    for (const [i, P] of pending) range.set(i, { h: P.heatC != null ? [P.heatC, P.heatC] : null, c: P.coolC != null ? [P.coolC, P.coolC] : null })
+    const join = (a: [number, number] | null, b: [number, number] | null): [number, number] | null | false => {
+      if ((a == null) !== (b == null)) return false
+      if (a == null || b == null) return null
+      const r: [number, number] = [Math.min(a[0], b[0]), Math.max(a[1], b[1])]
+      return r[1] - r[0] <= 4 + 1e-9 ? r : false
+    }
+    for (const [a, b] of links) {
+      if (!pending.has(a) || !pending.has(b)) continue
+      const ra = find(a), rb = find(b)
+      if (ra === rb) continue
+      const A = range.get(ra)!, B = range.get(rb)!
+      const h = join(A.h, B.h), c = join(A.c, B.c)
+      if (h === false || c === false) continue
+      root[rb] = ra
+      range.set(ra, { h, c })
+    }
+  }
+  const groups = new Map<number, number[]>()
+  for (const i of pending.keys()) { const r = find(i); groups.set(r, [...(groups.get(r) ?? []), i]) }
+  if ([...groups.values()].some((g) => g.length > 1)) notes.push(`Rooms that touch and whose setpoints are within 4 K are worked as one zone (ISO 13790 6.3.2): ${groups.size} zones from ${pending.size} rooms. Heat between them is each room's "between rooms" line.`)
+  for (const members of groups.values()) {
+    const Ps = members.map((i) => pending.get(i)!)
+    const cmG = Ps.reduce((s, P) => s + P.cm, 0)
+    for (let m = 0; m < 12; m++) {
+      if (W.hours[m] === 0) continue
+      const hG = Ps.reduce((s, P) => s + P.mo[m]!.h, 0)
+      const QhtH = Ps.reduce((s, P) => s + P.mo[m]!.qhtH, 0)
+      const QhtC = Ps.reduce((s, P) => s + P.mo[m]!.qhtC, 0)
+      const Qgn = Ps.reduce((s, P) => s + P.mo[m]!.qgn, 0)
+      const tau = cmG / 3600 / hG
+      const a = P0.a_0 + tau / P0.tau_0_h
+      const heated = Ps[0]!.heatC != null, cooled = Ps[0]!.coolC != null
+      let QH = 0, QC = 0, saved = 0, etaH = 1, etaC = 1
+      if (heated && QhtH > 0) {
+        etaH = util(Qgn / QhtH, a)
+        const cont = Math.max(0, QhtH - etaH * Qgn)
+        // The share of hours at the heating setpoint, weighted by each room's conductance.
+        const fhr = Ps.reduce((s, P, k) => s + P.mo[m]!.h * atSetpoint[members[k]!]![m]!, 0) / hG
+        const aRed = fhr >= 1 ? 1 : Math.max(fhr, Math.min(1, 1 - P0.b_red * (P0.tau_H0_h / tau) * (Qgn / QhtH) * (1 - fhr)))
+        QH = aRed * cont
+        saved = cont - QH
+      }
+      if (cooled) {
+        etaC = QhtC > 0 && Qgn > 0 ? util(QhtC / Qgn, a) : 1
+        QC = QhtC > 0 ? Math.max(0, Qgn - etaC * QhtC) : Math.max(0, Qgn - QhtC)
+        if (!(Qgn > 0)) QC = Math.max(0, -QhtC)
+      }
+      // Shared back in proportion to what each room asks at the zone's utilisation.
+      const share = (w: number[], total: number) => { const t = w.reduce((s, x) => s + x, 0); return w.map((x) => (t > 0 ? (total * x) / t : total / w.length)) }
+      const hW = share(Ps.map((P) => Math.max(0, P.mo[m]!.qhtH - etaH * P.mo[m]!.qgn)), QH)
+      const sW = share(Ps.map((P) => Math.max(0, P.mo[m]!.qhtH - etaH * P.mo[m]!.qgn)), saved)
+      const cW = share(Ps.map((P) => Math.max(0, P.mo[m]!.qgn - etaC * P.mo[m]!.qhtC)), QC)
+      // The zone's gain not used (Rule 9: it closes the zone's month), shared by each room's gains.
+      const unused = QhtH - Qgn - QH - saved + QC
+      const uW = Qgn > 0 ? Ps.map((P) => (unused * P.mo[m]!.qgn) / Qgn) : share(Ps.map((P) => Math.max(0, P.mo[m]!.qhtH)), unused)
+      Ps.forEach((P, k) => {
+        const zr = zones[members[k]!]!
+        zr.monthly.heating_kwh[m] = hW[k]! / 1000
+        zr.monthly.cooling_kwh[m] = cW[k]! / 1000
+        P.add('heating', null, hW[k]! / 1000)
+        if (sW[k]! > 0) P.add('intermittent_heating', null, sW[k]! / 1000)
+        P.add('cooling', null, -cW[k]! / 1000)
+        P.add('gains_not_used', null, uW[k]! / 1000)
+        // What the room gives to (negative) or takes from the other rooms of its zone; the zone's lines sum to zero.
+        const own = P.mo[m]!.qhtH - P.mo[m]!.qgn - hW[k]! - sW[k]! + cW[k]! - uW[k]!
+        if (Ps.length > 1) P.add('interzone', null, own / 1000)
+      })
+    }
+  }
+  for (const z of zones as (MonthlyZone & { lines?: Map<string, BreakdownLine> })[]) {
+    if (z.lines) { z.breakdown = [...z.lines.values()]; delete z.lines }
+    z.heating_kwh = z.monthly.heating_kwh.reduce((s, x) => s + x, 0)
+    z.cooling_kwh = z.monthly.cooling_kwh.reduce((s, x) => s + x, 0)
+  }
   void Zn
   return { engine: 'monthly-static', method: 'ISO 52016-1 monthly quasi-steady', constants: MONTHLY_CONSTANTS, zones, notes, run_ms: now() - t0 }
 }

@@ -179,6 +179,7 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
   const airOf = (zi: number) => (weatherAir && ours.zones[zi].air?.leakage === 'weather' ? ours.zones[zi].air! : null)
   if (weatherAir && ours.zones.some((z) => !z.air)) throw new EnergyPlusInputError('the hourly run has no weather-driven air for every room (run it again)', 'building.air.method')
   const shaded: string[] = []
+  const blindControls = new Map<string, { zone: string; mat: string; setpoint: number; windows: string[] }>()
   const ep: Record<string, Record<string, Obj>> = {}
   const put = (type: string, name: string, o: Obj) => { (ep[type] ??= {})[name] = o }
   const cols = new Columns(H)
@@ -385,6 +386,7 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
   }
   const spAll = zoneSetpointHours(doc, weather.hours)
   const emAll = zoneEmitters(doc)
+  let singleRoomCap = false
   const coolAll = zoneCooling(doc)
   let anyMass = false
 
@@ -522,6 +524,22 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
           const gn = epName(pane.j === 0 ? g.id : `${g.id}_w${pane.j + 1}`)
           put('FenestrationSurface:Detailed', gn, { surface_type: 'Window', construction_name: glazing(gu, gg), building_surface_name: sname, multiplier: 1, ...windowVertices(rect(o, f, x, pane.y, wg, pane.hh)) })
           if (wf > 0) put('FenestrationSurface:Detailed', `${gn}_frame`, { surface_type: 'Window', construction_name: glazing(gu, 0.0001), building_surface_name: sname, multiplier: 1, ...windowVertices(rect(o, f, x + wg, pane.y, wf, pane.hh)) })
+          // 3 Dec 2026: a blind people close (blinds.ts) as EnergyPlus's InteriorShade, closed when the sun on the
+          // window is above the stated W/m² (OnIfHighSolarOnWindow). The frame strip takes none.
+          if (g.blind) {
+            const b = g.blind
+            const mat = epName(`Blind t${b.solar_transmittance} r${b.solar_reflectance}`)
+            put('WindowMaterial:Shade', mat, {
+              solar_transmittance: b.solar_transmittance, solar_reflectance: b.solar_reflectance,
+              visible_transmittance: b.solar_transmittance, visible_reflectance: b.solar_reflectance,
+              infrared_hemispherical_emissivity: 0.9, infrared_transmittance: 0, thickness: 0.001, conductivity: 0.1,
+            })
+            const key = `${zn}|${mat}|${b.closes_above_w_per_m2}`
+            const c = blindControls.get(key) ?? { zone: zn, mat, setpoint: b.closes_above_w_per_m2, windows: [] as string[] }
+            c.windows.push(gn)
+            blindControls.set(key, c)
+            note('Blinds: each closes as EnergyPlus\'s interior shade (WindowShadingControl, OnIfHighSolarOnWindow at the stated W/m²); EnergyPlus also works the blind\'s own temperature and the air behind it, which the run does not.')
+          }
           if (pane.frame) {
             const d = pane.frame.depth_m, x0 = x, x1 = x + pane.w, y0 = pane.y, y1 = pane.y + pane.hh
             const piece = (name: string, pts: Vec[]) => put('Shading:Building:Detailed', `${gn}_${name}`, { number_of_vertices: 4, vertices: vertices(pts) })
@@ -659,8 +677,9 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
         for (let h = 0; h < H; h++) oaRun[h] += q * v.running[h]
         continue
       }
-      // Weather-driven air: an extract fan's air is in the room's air above (its make-up air through the openings).
-      if (v.kind === 'mev' && airOf(zi)) continue
+      // Weather-driven air: an extract fan's air is in the room's air above (its make-up air through the openings),
+      // except in a room with no outside paths, where the run keeps the fan's own air (3 Dec 2026: an inner WC had none).
+      if (v.kind === 'mev' && airOf(zi) && ours.zones[zi].air!.extract_in_balance !== false) continue
       const vn = epName(`${zn}_${v.id}`)
       let running = v.running
       if (drawn && v.kind === 'mev' && v.flow_m3s > 0) {
@@ -717,6 +736,17 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
         if (em.slab) note('Underfloor heating: EnergyPlus gives its heat to the room\'s air, not into the floor slab.')
       }
       if (cu) il.maximum_total_cooling_capacity = r6(cu.cap_w)
+      // 3 Dec 2026 (office stress test): a system with a capacity that is the only one of its service in one room limits
+      // that room as the run does (a server room's 8 kW split). Systems shared by several rooms are not passed (noted).
+      for (const svc of ['heating', 'cooling'] as const) {
+        const own = doc.system_groups.filter((g) => g.enabled && g.service === svc && g.zones.includes(zone.id))
+        const g = own.length === 1 ? own[0]! : null
+        if (!g || g.capacity_kw == null || g.zones.length !== 1) continue
+        const w = g.capacity_kw * 1000
+        if (svc === 'heating') { il.heating_limit = 'LimitCapacity'; il.maximum_sensible_heating_capacity = r6(Math.min(w, em ? em.cap_w : Infinity)) }
+        else { il.cooling_limit = 'LimitCapacity'; il.maximum_total_cooling_capacity = r6(Math.min(w, cu ? cu.cap_w : Infinity)) }
+        singleRoomCap = true
+      }
       if (oaFlow > 0) {
         const oaName = `${zn} MVHR`
         const runFrac = Float64Array.from(oaRun, (x) => x / oaFlow)
@@ -809,8 +839,9 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
   }
   if (losses.some((e) => e.zone_index != null)) note('Hot water stores and pipework: each in its room as EnergyPlus\'s own water heater (WaterHeater:Mixed, stand-alone) held at the water\'s temperature, with its loss coefficient to the room and all of the loss to the room\'s air, as the hourly run has it. Its heating energy is the loss.')
   if (losses.some((e) => e.zone_index == null)) note('Hot water stores and pipework outside the rooms (a stated or outdoor temperature) warm no room, so EnergyPlus is not given them; their loss is the hourly run\'s.')
-  if (doc.system_groups.some((g) => g.enabled && (g.service === 'heating' || g.service === 'cooling') && g.capacity_kw != null)) {
-    note('System capacity (kW) is not given to EnergyPlus yet: its rooms are limited only by their own emitters and units.')
+  if (singleRoomCap) note('System capacity (kW): a system that is the only heating or cooling in one room limits that room in EnergyPlus as in the hourly run.')
+  if (doc.system_groups.some((g) => g.enabled && (g.service === 'heating' || g.service === 'cooling') && g.capacity_kw != null && g.zones.length > 1)) {
+    note('System capacity (kW) of a system serving several rooms is not given to EnergyPlus yet: those rooms are limited only by their own emitters and units.')
   }
   // Brief 130 (review M1): a performance curve's hour-by-hour output is not carried either; said by name, never silent.
   for (const g of doc.system_groups) {
@@ -833,6 +864,17 @@ export function toEnergyPlus(doc: ModelDocument, weather: Weather, library: Reco
   if (losses.some((e) => e.zone_index != null)) vars.push('Water Heater Heating Energy', 'Water Heater Heat Loss Energy', 'Water Heater Tank Temperature')
   vars.forEach((v, i) => put('Output:Variable', `Output:Variable ${i + 1}`, { key_value: '*', variable_name: v, reporting_frequency: 'Hourly' }))
 
+  // One shading control per room and blind, numbered within the room (EnergyPlus takes several per zone in sequence).
+  const seq = new Map<string, number>()
+  for (const c of blindControls.values()) {
+    const n = (seq.get(c.zone) ?? 0) + 1
+    seq.set(c.zone, n)
+    put('WindowShadingControl', epName(`${c.zone} blinds ${n}`), {
+      zone_name: c.zone, shading_control_sequence_number: n, shading_type: 'InteriorShade', shading_device_material_name: c.mat,
+      shading_control_type: 'OnIfHighSolarOnWindow', setpoint: c.setpoint, shading_control_is_scheduled: 'No', glare_control_is_active: 'No',
+      multiple_surface_control_type: 'Sequential', fenestration_surfaces: c.windows.map((w) => ({ fenestration_surface_name: w })),
+    })
+  }
   // Dec 2026 (BB101 school test): each zone's long-wave view factors, given. The model holds no plan for a room's
   // inside surfaces (partitions and floors between rooms are placed as rectangles facing one way), so EnergyPlus's own
   // approximate view factors could not see between a corridor's many same-facing partitions: its ScriptF exchange then

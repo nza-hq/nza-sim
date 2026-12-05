@@ -12,7 +12,7 @@ import { Canvas, type ThreeEvent, useThree } from '@react-three/fiber'
 import { type ReactElement, useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
 import pc from 'polygon-clipping'
-import { type Plan, type PlacedWindow, type PlanFloor, type PlanRoom, type Span, type WallRun, type XY, allWindows, edgesOf, floorsOf, wallRuns } from './plan'
+import { type Plan, type PlacedWindow, type PlanFloor, type PlanRoom, type Span, type WallRun, type XY, allWindows, edgesOf, floorHeights, floorsOf, wallRuns } from './plan'
 import { labelAt, zoneTint } from './ported/zones'
 import { type BlockRoof, type RoofPiece, blockRoof, roofPieces } from './roof'
 import { type WallCurve, curvedWalls, displayRing, displayRoomRing } from './curves'
@@ -58,14 +58,15 @@ type Props = {
 }
 
 export default function Plan3D({ plan, runs, placed, chosen, crossers, bands, onPickWall, roofOn = false, floorOn = false, roofs, labels = true, solidRoofs = false, roomColour, chosenRooms, apart = false }: Props) {
-  const H = plan.storey_height_m
-  /** Each floor's base: stacked, or lifted apart by a storey and a half per floor. */
-  const GAP = apart ? H * 1.5 : 0
-  const baseOf = (i: number) => i * (H + GAP)
+  /** Floors apart: each lifted by a storey and a half (of the plan's storey height) above the one below. */
+  const GAP = apart ? plan.storey_height_m * 1.5 : 0
   // Stacked floors (18 Nov 2026, Linzie: "see the whole building in 3D"): every floor at its height, the one being
   // edited as before (walls to choose, labels), the others drawn with their walls, windows and roofs.
   const floors = useMemo(() => floorsOf(plan), [plan])
   const act = plan.active_floor ?? 0
+  // 3 Dec 2026: each floor at its own floor-to-floor height (floorHeights); a room's own height is in the model, not drawn yet.
+  const hs = useMemo(() => floorHeights(plan), [plan])
+  const yAt = (i: number) => hs.slice(0, i).reduce((t, x) => t + x, 0) + i * GAP
   // The camera starts on the building as it was when 3D opened; edits after that do not move it.
   const [start] = useState(() => {
     const pts = floorsOf(plan).flatMap((f) => f.blocks.flat())
@@ -75,9 +76,10 @@ export default function Plan3D({ plan, runs, placed, chosen, crossers, bands, on
     const c: XY = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]
     return { c, r: Math.max(10, Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) }
   })
-  const target: [number, number, number] = [start.c[0], ((H + GAP) * floors.length) / 3, -start.c[1]]
+  const H = hs[act] ?? plan.storey_height_m
+  const target: [number, number, number] = [start.c[0], yAt(floors.length) / 3, -start.c[1]]
   // Floors apart: a lower, side-on view, so the gaps between the floors read.
-  const tall = (H + GAP) * floors.length
+  const tall = yAt(floors.length)
   const cam: [number, number, number] = apart
     ? [start.c[0] + start.r * 0.6, start.r * 0.5 + tall * 0.6, -start.c[1] + start.r * 1.1]
     : [start.c[0] + start.r * 0.55, start.r * 0.95, -start.c[1] + start.r * 0.95]
@@ -116,8 +118,8 @@ export default function Plan3D({ plan, runs, placed, chosen, crossers, bands, on
         <meshBasicMaterial color={C.ground} />
       </mesh>
 
-      {floors.map((f, i) => (i === act ? null : <OtherFloor key={`f${i}`} plan={plan} floor={f} above={floors[i + 1]} y={baseOf(i)} H={H} solid={solidRoofs} roomColour={roomColour} noRoof={apart} />))}
-      <group position={[0, baseOf(act), 0]}>
+      {floors.map((f, i) => (i === act ? null : <OtherFloor key={`f${i}`} plan={plan} floor={f} above={floors[i + 1]} y={yAt(i)} H={hs[i]!} solid={solidRoofs} roomColour={roomColour} noRoof={apart} />))}
+      <group position={[0, yAt(act), 0]}>
       {plan.blocks.map((b, i) => <Slab key={`s${i}`} ring={smooth(b, i)} on={floorOn} />)}
       {plan.rooms.map((r) => (
         <RoomFloor key={r.id} ring={curves.length ? displayRoomRing(r.ring, plan.blocks, curves) : r.ring} colour={roomColour?.(r) ?? zoneTint(zoneIndex(r.zone)).fill} tone={!!roomColour?.(r)} lit={!!chosenRooms?.has(r.id)} />

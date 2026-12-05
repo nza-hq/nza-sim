@@ -126,3 +126,70 @@ describe('runModel with ventilation and gains', () => {
     })
   }
 })
+
+describe('the instant (monthly) estimate counts ventilation (3 Dec 2026, student tower thread)', () => {
+  it('one line per entry, ρc·q·(1 − η) × Σ(θ − θe) by hand; MVHR recovery changes the estimate', async () => {
+    const { runMonthly } = await import('../monthly')
+    const doc = await bridgewater()
+    const opts = { solar: REFEREE_OPTIONS.solar, glazing_solar: 'optical' as const, internal_gains: 'none' as const }
+    const without = runMonthly(doc, WEATHER, LIB, opts).zones[0]!
+    const withV = runMonthly(doc, WEATHER, LIB, { ...opts, ventilation: 'document' }).zones[0]!
+    const lines = withV.breakdown.filter((l) => l.term === 'mechanical_ventilation')
+    expect(lines.map((l) => l.ventilation_id)).toHaveLength(3)
+    const theta = doc.zones[0]!.setpoints.heat_c!
+    const v = zoneVentilation(doc, WEATHER.hours)[0]!
+    let hand = 0
+    for (const x of v) for (let h = 0; h < WEATHER.hours.count; h++) hand += x.h_w_per_k[h] * (theta - WEATHER.hours.dry_bulb[h])
+    expect(-lines.reduce((s, l) => s + l.kwh, 0)).toBeCloseTo(hand / 1000, 3)
+    expect(withV.heating_kwh).toBeGreaterThan(without.heating_kwh)
+    expect(Math.abs(withV.breakdown.reduce((s, l) => s + l.kwh, 0))).toBeLessThan(1e-6)
+    const noRec = structuredClone(doc)
+    for (const e of noRec.zones[0]!.ventilation as any[]) if (e.recovery_sensible_pct) e.recovery_sensible_pct = 0
+    const r0 = runMonthly(noRec, WEATHER, LIB, { ...opts, ventilation: 'document' }).zones[0]!
+    expect(r0.heating_kwh).toBeGreaterThan(withV.heating_kwh)
+  })
+})
+
+describe("the instant estimate's outside film as the hourly run's (3 Dec 2026, Linzie: match the hourly run)", () => {
+  it('closes every month; calm air gives less conduction than ISO R_se, a gale more', async () => {
+    const { runMonthly } = await import('../monthly')
+    const doc = await bridgewater()
+    const opts = { solar: REFEREE_OPTIONS.solar, glazing_solar: 'optical' as const, internal_gains: 'none' as const }
+    const cond = (r: ReturnType<typeof runMonthly>) => r.zones[0]!.breakdown.filter((l) => l.term === 'conduction' && l.surface_id).reduce((s, l) => s + l.kwh, 0)
+    const iso = runMonthly(doc, WEATHER, LIB, opts)
+    const withWind = (v: number) => ({ ...WEATHER, hours: { ...WEATHER.hours, wind_speed: new Float64Array(WEATHER.hours.count).fill(v), present_weather_observation: null, liquid_precipitation_mm: null } })
+    const calm = runMonthly(doc, withWind(0), LIB, { ...opts, outside_film: 'doe2' })
+    const gale = runMonthly(doc, withWind(25), LIB, { ...opts, outside_film: 'doe2' })
+    for (const r of [calm, gale]) expect(Math.abs(r.zones[0]!.breakdown.reduce((s, l) => s + l.kwh, 0))).toBeLessThan(1e-6)
+    expect(-cond(calm)).toBeLessThan(-cond(iso))
+    expect(-cond(gale)).toBeGreaterThan(-cond(iso))
+    expect(calm.notes.some((n) => n.startsWith('Outside film as the hourly run'))).toBe(true)
+  })
+
+  it("a wall's conduction is the hour-by-hour U from doe2Film and radiantH, by hand", async () => {
+    const { runMonthly } = await import('../monthly')
+    const { doe2Film, outsideFace, outsideFaceZ, radiantH, rainInputs } = await import('../outsideConvection')
+    const { siteTerrain } = await import('../airflow')
+    const doc = await bridgewater()
+    const opts = { solar: REFEREE_OPTIONS.solar, glazing_solar: 'optical' as const, internal_gains: 'none' as const }
+    const wall = doc.surfaces.find((s) => s.kind === 'wall' && s.zone_b === 'outside')!
+    const line = (r: ReturnType<typeof runMonthly>) => r.zones[0]!.breakdown.find((l) => l.term === 'conduction' && l.surface_id === wall.id)!.kwh
+    const H = WEATHER.hours, theta = doc.zones[0]!.setpoints.heat_c!
+    const nm = new Array(12).fill(0), tm = new Array(12).fill(0)
+    for (let h = 0; h < H.count; h++) { nm[H.month[h] - 1]++; tm[H.month[h] - 1] += H.dry_bulb[h] }
+    const dd = nm.reduce((s, n, m) => s + (n ? (theta - tm[m] / n) * n : 0), 0)
+    const uIso = -line(runMonthly(doc, WEATHER, LIB, opts)) * 1000 / (wall.area_m2 * dd)
+    const eps = wall.thermal_emissivity ?? 0.9
+    const face = outsideFace(outsideFaceZ(doc.zones[0]!, wall.tilt_deg), siteTerrain(doc.building.site).terrain, wall.azimuth_deg ?? 0, wall.tilt_deg, false, eps)
+    const rain = rainInputs(H)
+    const um = new Array(12).fill(0)
+    for (let h = 0; h < H.count; h++) {
+      const te = H.dry_bulb[h]
+      const wet = (rain.rain_code?.[h] ?? 0) >= K.rain_code_at_least || (rain.precipitation_mm?.[h] ?? 0) >= K.rain_precipitation_mm
+      const ho = (wet ? K.h_ce_rain : doe2Film(face, (theta - te) * uIso * K.R_se, H.wind_speed[h], H.wind_direction[h])) + radiantH(eps, te, te)
+      um[H.month[h] - 1] += 1 / (1 / ho + 1 / uIso - K.R_se)
+    }
+    const hand = -um.reduce((s, u, m) => s + (nm[m] ? (u / nm[m]) * wall.area_m2 * (theta - tm[m] / nm[m]) * nm[m] : 0), 0) / 1000
+    expect(line(runMonthly(doc, WEATHER, LIB, { ...opts, outside_film: 'doe2' }))).toBeCloseTo(hand, 3)
+  })
+})
